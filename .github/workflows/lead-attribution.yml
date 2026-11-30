@@ -17,6 +17,8 @@ jobs:
         run: php landing-page-leads/tests/status-options-test.php
       - name: Bridge AJAX review permissions
         run: php landing-page-leads/tests/review-ajax-test.php
+      - name: Form drop-off review and attribution contract
+        run: php landing-page-leads/tests/dropoff-review-test.php
       - name: Bridge sync animation JavaScript syntax
         run: node --check landing-page-leads/sync-feedback.js
       - name: SCM question validation and verification

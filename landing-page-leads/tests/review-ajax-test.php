@@ -52,4 +52,10 @@ $_POST=['id'=>1,'operation'=>'resolve','lead_status'=>'potential','note'=>'Local
 rejected_review(400,'The review endpoint must not execute another form action.');
 $_POST=['id'=>1,'sync_call_notes'=>['1'],'lead_status'=>'potential','note'=>'Local fixture'];
 rejected_review(400,'Structured button actions must be rejected.');
+$_POST=['id'=>1,'operation'=>'draft_review','lead_status'=>['invalid'],'note'=>'Local fixture'];
+rejected_review(400,'Drop-off qualification must also be scalar.');
+$_POST=['id'=>1,'operation'=>'draft_review','lead_status'=>'potential','note'=>['invalid']];
+rejected_review(400,'Drop-off notes must also be scalar.');
+$_POST=['id'=>1,'operation'=>'draft_review','sync_call_notes'=>'1','note'=>'Local fixture'];
+rejected_review(400,'Drop-offs must use the combined review action.');
 echo "PASS: AJAX capability, method, nonce and input checks reject invalid requests before any database or HTTP call.\n";

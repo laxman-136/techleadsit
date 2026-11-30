@@ -24,6 +24,16 @@ The updated review field shows **18 lead statuses available** below the dropdown
 
 TeleCRM enrollment dates and payment fields remain manual. Syncing the `Enrolled` status does not create a payment record.
 
+## Form drop-off reviews
+
+Open **Conversion Bridge → Form drop-offs → Manage lead** to review the captured data, choose one of the 18 qualifications and add call notes. The single **Save review & sync lead** button uses the existing TeleCRM connection and rocket/success feedback in both themes. A captured name and valid mobile number are required; email is optional. New and Junk Lead save locally.
+
+Opening a journey never creates a lead or sends a request. An explicit review links the journey to one managed lead without changing its OTP state, completion classification or last visitor activity. Complete answers, original attribution, the FD reference and the unverified phone state remain visible in Remarks. A later verified form completion enriches that same managed lead, keeps its review and remote identity, and does not automatically sync. Repeat saves and notes-only edits use the existing revision and identity protections. Separate sessions are not associated by phone alone.
+
+The journey editing page does not poll or replace its review controls. The drop-off list retains live updates.
+
+Run `php landing-page-leads/tests/dropoff-review-test.php` for the offline capture contract, and `php landing-page-leads/tests/dropoff-review-wordpress-test.php /path/to/local-bootstrap.php` for the isolated database checks. The latter requires localhost with external HTTP blocked and mocks every provider response, including updates, timeouts and OTP completion of a managed journey.
+
 ## Sync feedback
 
 The lead review form progressively enhances to an authenticated, nonce-protected WordPress AJAX request. It uses the same review service as the original form action; the normal form still works when JavaScript is unavailable. Both the selected qualification and call notes are captured before the single save button is disabled. A second click cannot send a second in-flight request.

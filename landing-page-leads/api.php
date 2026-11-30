@@ -186,7 +186,11 @@ trait TLIT_LP_API {
         $otp_lock=false;
         try {
             $existing=$wpdb->get_row($wpdb->prepare('SELECT id,otp_verified,payload FROM '.self::table().' WHERE request_id=%s',$id));
-            if($existing) { $context['otp_verified']=!empty($existing->otp_verified);if($financials){$old=json_decode($existing->payload,true)?:[];if(isset($old['details']['phone_verification']))$p['details']['phone_verification']=$old['details']['phone_verification'];else unset($p['details']['phone_verification']);}return self::ingest($p,$context); }
+            $existing_data=$existing?(json_decode($existing->payload,true)?:[]):[];
+            $managed_draft=!empty($existing_data['dropoff_reference'])&&empty($existing_data['dropoff_completed_at']);
+            // A counsellor-managed drop-off is not a completed form receipt.
+            // Its eventual submission must still satisfy this form's OTP policy.
+            if($existing&&!$managed_draft) { $context['otp_verified']=!empty($existing->otp_verified);if($financials){$old=$existing_data;if(isset($old['details']['phone_verification']))$p['details']['phone_verification']=$old['details']['phone_verification'];else unset($p['details']['phone_verification']);}return self::ingest($p,$context); }
             if(!self::rate('submit-'.($_SERVER['REMOTE_ADDR']??''),30,3600)) { return self::error('Too many requests. Please try later.',429); }
             if($otp_required) {
                 $challenge=$p['challenge']??'';$code=$p['otp']??'';

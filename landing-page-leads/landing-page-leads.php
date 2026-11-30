@@ -12,8 +12,9 @@ require_once __DIR__.'/api.php';
 require_once __DIR__.'/scm-otp.php';
 require_once __DIR__.'/integration.php';
 require_once __DIR__.'/financials-bant.php';
+require_once __DIR__.'/dropoff-review.php';
 final class TLIT_LP_Leads {
-    use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP;
+    use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP, TLIT_LP_Dropoff_Review;
     const VERSION = '0.5.4';
     const OPTION = 'tlit_lp_integration';
     static function table() { global $wpdb; return $wpdb->prefix.'tlit_landing_leads'; }
@@ -310,6 +311,13 @@ final class TLIT_LP_Leads {
     }
     /** Called only after the owning form adapter has validated its verification policy. Never sends to CRM. */
     static function ingest(array $p,array $context=[]) {
+        $id=self::clean($p['request_id']??'',80);
+        if(!preg_match('/^[A-Za-z0-9_.:-]{8,80}$/D',$id)) { return self::error('A valid form session is required.'); }
+        $lock=self::lock('lead-capture-'.$id);
+        if(!$lock) { return self::error('This enquiry is being saved. Please retry.',409); }
+        try { return self::ingest_locked($p,$context); } finally { delete_option($lock); }
+    }
+    private static function ingest_locked(array $p,array $context=[]) {
         global $wpdb;
         $id=self::clean($p['request_id']??'',80);
         $name=self::clean($p['name']??'',80);$phone=self::canonical_phone($p['phone']??'');
@@ -328,7 +336,18 @@ final class TLIT_LP_Leads {
         try {
             $existing=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.self::table().' WHERE request_id=%s',$id));
             if($wpdb->last_error!=='') { return self::error('Your request could not be saved. Please retry.',503); }
-            if($existing) { $result=self::existing($existing,$fingerprint,[$name,$phone,$email,$source,$data,$p]);if(!is_wp_error($result)){self::complete_draft($id,(int)$existing->id);}return $result; }
+            if($existing) {
+                if(!hash_equals($existing->fingerprint,$fingerprint)) {
+                    $completed=self::complete_managed_draft($existing,[$name,$phone,$email,$source,$data],$fingerprint,$verified);
+                    if(is_wp_error($completed)) { return $completed; }
+                    if($completed) {
+                        self::complete_draft($id,(int)$completed->id);
+                        try { do_action('tlit_lp_lead_created',(int)$completed->id); } catch(Throwable $error) { update_option('tlit_teams_queue_error',1,false); }
+                        return self::existing($completed,$fingerprint);
+                    }
+                }
+                $result=self::existing($existing,$fingerprint,[$name,$phone,$email,$source,$data,$p]);if(!is_wp_error($result)){self::complete_draft($id,(int)$existing->id);}return $result;
+            }
             $now=current_time('mysql',true);$data['captured_at']=gmdate('c');
             $ok=$wpdb->insert(self::table(),['request_id'=>$id,'fingerprint'=>$fingerprint,'created_at'=>$now,'updated_at'=>$now,'name'=>$name,'phone'=>$phone,'email'=>$email,'source'=>$source,'page_variant'=>$variant,'submission_url'=>$url,'payload'=>wp_json_encode($data),'otp_verified'=>$verified?1:0,'advisor_note'=>'','review_history'=>'[]']);
             if($ok===1) {
@@ -513,16 +532,17 @@ final class TLIT_LP_Leads {
     }
     static function admin() { if(!current_user_can('manage_options')) { wp_die('Access denied.','',['response'=>403]); } }
     static function render() { self::admin();if(class_exists('TLIT_LP_Admin')) { TLIT_LP_Admin::render(); }else { echo '<div class="wrap"><h1>Landing Page Leads</h1><p>The lead inbox interface is unavailable.</p></div>'; } }
-    static function form_start($operation,$id=0) { echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"'.($operation==='status'?' data-lp-review-form data-ajax-url="'.esc_url(admin_url('admin-ajax.php')).'"':'').'><input type="hidden" name="action" value="tlit_lp_action"><input type="hidden" name="operation" value="'.esc_attr($operation).'"><input type="hidden" name="id" value="'.(int)$id.'">';wp_nonce_field('tlit_lp_action'); }
+    static function form_start($operation,$id=0) { echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"'.(in_array($operation,['status','draft_review'],true)?' data-lp-review-form data-ajax-url="'.esc_url(admin_url('admin-ajax.php')).'"':'').'><input type="hidden" name="action" value="tlit_lp_action"><input type="hidden" name="operation" value="'.esc_attr($operation).'"><input type="hidden" name="id" value="'.(int)$id.'">';wp_nonce_field('tlit_lp_action'); }
     static function review_submission($id,array $input) {
         $note=$input['note']??'';
         if(!is_string($note)) { return self::error('Enter valid call notes.'); }
         $notes_only=$input['sync_call_notes']??'';
         if(!is_string($notes_only) || !in_array($notes_only,['','1'],true)) { return self::error('Choose a valid review action.'); }
-        if($notes_only==='1') { return self::save_note($id,$note,true); }
+        $draft_review=($input['operation']??'status')==='draft_review';
+        if($notes_only==='1') { return $draft_review?self::error('Use the single review save button.'):self::save_note($id,$note,true); }
         $status=$input['lead_status']??($input['status']??'');
         if(!is_string($status)) { return self::error('Choose a valid counsellor status.'); }
-        return self::save_status($id,sanitize_key($status),$note,get_current_user_id());
+        return $draft_review?self::save_draft_review($id,sanitize_key($status),$note,get_current_user_id()):self::save_status($id,sanitize_key($status),$note,get_current_user_id());
     }
     static function ajax_review() {
         if(!current_user_can('manage_options')) { wp_send_json_error(['message'=>'Access denied.'],403); }
@@ -530,7 +550,7 @@ final class TLIT_LP_Leads {
         if(!check_ajax_referer('tlit_lp_action','_wpnonce',false)) { wp_send_json_error(['message'=>'Your session has expired. Refresh this page before saving.'],403); }
         $input=wp_unslash($_POST);
         $id=$input['id']??'';
-        if(!is_scalar($id) || !ctype_digit((string)$id) || (int)$id<1 || ($input['operation']??'status')!=='status') { wp_send_json_error(['message'=>'Use a valid lead review form.'],400); }
+        if(!is_scalar($id) || !ctype_digit((string)$id) || (int)$id<1 || !in_array($input['operation']??'status',['status','draft_review'],true)) { wp_send_json_error(['message'=>'Use a valid lead review form.'],400); }
         $result=self::review_submission(absint($id),$input);
         if(is_wp_error($result)) {
             $data=$result->get_error_data();$status=is_array($data)?(int)($data['status']??400):400;
@@ -543,14 +563,14 @@ final class TLIT_LP_Leads {
         $p=wp_unslash($_POST);$operation=sanitize_key($p['operation']??'');$id=absint($p['id']??0);$result=true;
         if($operation==='settings') { $result=self::save_settings($p); }
         elseif($operation==='test_connection') { $result=self::test_connection(); }
-        elseif($operation==='status') { $result=self::review_submission($id,$p); }
+        elseif(in_array($operation,['status','draft_review'],true)) { $result=self::review_submission($id,$p); }
         elseif($operation==='note') { $result=self::save_note($id,$p['note']??''); }
         elseif($operation==='resolve' && !empty($p['confirmed'])) { $result=self::reconcile($id,($p['resolution']??'')==='received'); }
         elseif($operation==='push') { $row=self::get($id);$result=$row?self::save_status($id,$row->lead_status,$row->advisor_note,get_current_user_id()):self::error('Lead not found.',404); }
         else { $result=self::error('Unknown action.'); }
         if(is_wp_error($result)) { wp_die(esc_html($result->get_error_message())); }
         $notice=$operation==='test_connection'?'configuration_checked':'saved';
-        wp_safe_redirect(admin_url('admin.php?page=tlit-landing-leads'.($id?'&lead='.$id:'').($operation==='settings'||$operation==='test_connection'?'&view=integrations':'').'&notice='.$notice));exit;
+        wp_safe_redirect(admin_url('admin.php?page=tlit-landing-leads'.($operation==='draft_review'?'&view=dropoffs&draft='.$id:($id?'&lead='.$id:'')).($operation==='settings'||$operation==='test_connection'?'&view=integrations':'').'&notice='.$notice));exit;
     }
     static function export() {
         self::admin();check_admin_referer('tlit_lp_export');global $wpdb;$id=absint($_GET['lead']??0);$where=$id?$wpdb->prepare(' WHERE id=%d',$id):self::filters();

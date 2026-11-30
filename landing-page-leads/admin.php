@@ -50,9 +50,9 @@ final class TLIT_LP_Admin {
         TLIT_LP_Leads::admin();
         wp_enqueue_style('tlit-lp-admin',plugin_dir_url(__FILE__).'admin.css',array(),TLIT_LP_Leads::VERSION.'-workspace8');
         wp_enqueue_script('tlit-lp-theme',plugins_url('../conversation-bridge/assets/admin.js',__FILE__),array(),'1.5.3-workspace6',true);
-        if(absint(self::input('lead'))) {
+        if(absint(self::input('lead')) || (self::input('view')==='dropoffs' && absint(self::input('draft')))) {
             wp_enqueue_style('tlit-lp-sync',plugin_dir_url(__FILE__).'sync-feedback.css',array(),'1.0.0');
-            wp_enqueue_script('tlit-lp-sync',plugin_dir_url(__FILE__).'sync-feedback.js',array(),'1.0.1',true);
+            wp_enqueue_script('tlit-lp-sync',plugin_dir_url(__FILE__).'sync-feedback.js',array(),'1.0.2',true);
         }
         $view = self::input('view');$dropoffs=$view==='dropoffs';
         $is_light_theme=isset($_COOKIE['tlit_bridge_theme'])&&$_COOKIE['tlit_bridge_theme']==='light';
@@ -68,11 +68,13 @@ final class TLIT_LP_Admin {
         }
         // Old bookmarks continue to open the inbox; there is no second CRM setup.
         if($dropoffs) {
-            wp_enqueue_script('tlit-lp-dropoffs-live',plugin_dir_url(__FILE__).'dropoffs-live.js',array(),'1.0.0',true);
-            echo '<p class="lp-help"><button type="button" class="button" id="lp-live-toggle" aria-pressed="true">Pause live updates</button> <span id="lp-live-status" role="status">Updates every 5 seconds while this tab is visible.</span></p><div id="lp-live-content">';
             if($draft_id=absint(self::input('draft'))) { self::dropoff_detail($draft_id); }
-            else { self::dropoffs(); }
-            echo '</div>';
+            else {
+                wp_enqueue_script('tlit-lp-dropoffs-live',plugin_dir_url(__FILE__).'dropoffs-live.js',array(),'1.0.0',true);
+                echo '<p class="lp-help"><button type="button" class="button" id="lp-live-toggle" aria-pressed="true">Pause live updates</button> <span id="lp-live-status" role="status">Updates every 5 seconds while this tab is visible.</span></p><div id="lp-live-content">';
+                self::dropoffs();
+                echo '</div>';
+            }
         } elseif ($id = absint(self::input('lead'))) { self::detail($id); }
         else { self::inbox(); }
         echo '</div>';
@@ -110,7 +112,7 @@ final class TLIT_LP_Admin {
             echo '<a class="lp-dropoff-stat" href="'.esc_url(self::url(array('view'=>'dropoffs','lifecycle_status'=>$status))).'"><span>'.esc_html($label).'</span><strong>'.esc_html(number_format_i18n($counts[$status]??0)).'</strong><small>'.esc_html($notes[$status]).'</small></a>';
         }
         echo '</section>';
-        echo '<section class="lp-panel lp-inbox"><div class="lp-panel-header"><div><h2>Saved form journeys <span class="lp-count">'.(int)$result['total'].'</span></h2><p>Progress saves after every completed step. These records never sync to TeleCRM until a verified lead is reviewed by a counsellor.</p></div></div>';
+        echo '<section class="lp-panel lp-inbox"><div class="lp-panel-header"><div><h2>Saved form journeys <span class="lp-count">'.(int)$result['total'].'</span></h2><p>Open Manage lead to review a saved journey, add call notes and sync a qualifying review to TeleCRM. A name and valid mobile number are required; OTP status stays recorded.</p></div></div>';
         echo '<form method="get" class="lp-filters lp-dropoff-filters"><input type="hidden" name="page" value="tlit-landing-leads"><input type="hidden" name="view" value="dropoffs"><label class="lp-search">Search sessions<input type="search" name="search" placeholder="Name, phone, email or session" value="'.esc_attr($filters['search']??'').'"></label>';
         self::select('lifecycle_status','Classification',TLIT_LP_Leads::draft_statuses(),$filters['lifecycle_status']??'','All states');
         self::select('page_variant','Landing page',self::variants(),$filters['page_variant']??'','All versions');
@@ -118,7 +120,7 @@ final class TLIT_LP_Admin {
         echo '<label>From (IST)<input type="date" name="from" value="'.esc_attr($filters['from']??'').'"></label><label>To (IST)<input type="date" name="to" value="'.esc_attr($filters['to']??'').'"></label><div class="lp-filter-actions"><button class="button button-primary">Apply filters</button><a href="'.esc_url(self::url(array('view'=>'dropoffs'))).'">Reset</a></div></form>';
         echo '<div class="lp-table-scroll"><table class="lp-table lp-dropoff-table"><thead><tr><th>Visitor</th><th>Page &amp; form</th><th>Progress</th><th>Classification</th><th>Last activity (IST)</th><th><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
         foreach($result['rows'] as $row){$data=json_decode($row->payload,true)?:array();$status=TLIT_LP_Leads::draft_status($row);$current=max(0,(int)$row->current_step);$total=max(1,(int)$row->total_steps);$percent=min(100,(int)round($current/$total*100));
-            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url(array('view'=>'dropoffs','draft'=>$row->id))).'">'.esc_html($row->name?:'Anonymous visitor').'</a><span>'.esc_html($row->phone?:'Phone not reached').'</span><span>'.esc_html($row->email?:'Email not reached').'</span></td><td><strong>'.esc_html(self::variants()[$row->page_variant]??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row->source]??$row->source).'</span><small>FD-'.(int)$row->id.'</small></td><td><div class="lp-progress"><span style="width:'.$percent.'%"></span></div><strong>Step '.$current.' of '.$total.'</strong><small>'.esc_html($row->last_field?ucwords(str_replace('_',' ',$row->last_field)):'Started').'</small></td><td>'.self::badge($status,TLIT_LP_Leads::draft_statuses()[$status]).($status==='verified'&&$row->lead_id?'<small><a href="'.esc_url(self::url(array('lead'=>$row->lead_id))).'">Open LP-'.(int)$row->lead_id.'</a></small>':'').'</td><td><time>'.esc_html(self::date($row->updated_at)).'</time></td><td><a class="button" href="'.esc_url(self::url(array('view'=>'dropoffs','draft'=>$row->id))).'">View journey →</a></td></tr>';
+            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url(array('view'=>'dropoffs','draft'=>$row->id))).'">'.esc_html($row->name?:'Anonymous visitor').'</a><span>'.esc_html($row->phone?:'Phone not reached').'</span><span>'.esc_html($row->email?:'Email not reached').'</span></td><td><strong>'.esc_html(self::variants()[$row->page_variant]??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row->source]??$row->source).'</span><small>FD-'.(int)$row->id.'</small></td><td><div class="lp-progress"><span style="width:'.$percent.'%"></span></div><strong>Step '.$current.' of '.$total.'</strong><small>'.esc_html($row->last_field?ucwords(str_replace('_',' ',$row->last_field)):'Started').'</small></td><td>'.self::badge($status,TLIT_LP_Leads::draft_statuses()[$status]).($row->lead_id?'<small><a href="'.esc_url(self::url(array('lead'=>$row->lead_id))).'">Open LP-'.(int)$row->lead_id.'</a></small>':'').'</td><td><time>'.esc_html(self::date($row->updated_at)).'</time></td><td><a class="button" href="'.esc_url(self::url(array('view'=>'dropoffs','draft'=>$row->id))).'">Manage lead →</a></td></tr>';
         }
         if(!$result['rows'])echo '<tr><td colspan="6" class="lp-empty"><h3>No form sessions found</h3><p>Try another filter. Financials demo journeys appear after a name and valid email are entered.</p></td></tr>';
         echo '</tbody></table></div><footer class="lp-pagination"><span>'.esc_html(number_format_i18n($result['total'])).' matching sessions · 25 per page</span><nav aria-label="Form journey pages">';
@@ -133,10 +135,16 @@ final class TLIT_LP_Admin {
         $captured=array('Name'=>$row->name,'Mobile number'=>$row->phone,'Email'=>$row->email);
         foreach($values as $key=>$value){if(in_array($key,array('name','phone','email'),true)||!is_scalar($value)||$value==='')continue;$captured[ucwords(str_replace('_',' ',$key))]=(string)$value;}
         self::fields($captured);echo '</section><section class="lp-panel"><h3>Page and campaign attribution</h3>';
-        $attribution=array('Submitted from'=>$row->submission_url);foreach($tracking as $key=>$value){if(is_scalar($value)&&$value!=='')$attribution[ucwords(str_replace('_',' ',$key))]=(string)$value;}self::fields($attribution);echo '</section></div><aside><section class="lp-panel"><h3>Journey status</h3>';
-        self::fields(array('Classification'=>TLIT_LP_Leads::draft_statuses()[$status],'Progress'=>'Step '.(int)$row->current_step.' of '.max(1,(int)$row->total_steps),'Last updated field'=>ucwords(str_replace('_',' ',$row->last_field)),'Form type'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'Page version'=>self::variants()[$row->page_variant]??'Not recorded','First activity'=>self::date($row->created_at),'Last activity'=>self::date($row->updated_at),'OTP requested'=>$row->otp_requested_at?self::date($row->otp_requested_at):'Not requested','OTP issue'=>$row->otp_error,'Verified lead'=>$row->lead_id?'LP-'.$row->lead_id:'Not created'));
-        if($row->lead_id)echo '<p><a class="button button-primary lp-full" href="'.esc_url(self::url(array('lead'=>$row->lead_id))).'">Open verified lead →</a></p>';
-        echo '<p class="lp-help">Incomplete and OTP-pending sessions stay outside TeleCRM. A verified lead can sync only after a counsellor saves a qualifying review.</p></section></aside></div>';
+        $attribution=array('Submitted from'=>$row->submission_url);foreach($tracking as $key=>$value){if(is_scalar($value)&&$value!=='')$attribution[ucwords(str_replace('_',' ',$key))]=(string)$value;}self::fields($attribution);echo '</section><section class="lp-panel"><h3>Journey status</h3>';
+        self::fields(array('Classification'=>TLIT_LP_Leads::draft_statuses()[$status],'Progress'=>'Step '.(int)$row->current_step.' of '.max(1,(int)$row->total_steps),'Last updated field'=>ucwords(str_replace('_',' ',$row->last_field)),'Form type'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'Page version'=>self::variants()[$row->page_variant]??'Not recorded','First activity'=>self::date($row->created_at),'Last activity'=>self::date($row->updated_at),'OTP requested'=>$row->otp_requested_at?self::date($row->otp_requested_at):'Not requested','OTP issue'=>$row->otp_error,'Managed lead'=>$row->lead_id?'LP-'.$row->lead_id:'Not created'));
+        if($row->lead_id)echo '<p><a class="button lp-full" href="'.esc_url(self::url(array('lead'=>$row->lead_id))).'">Open managed lead →</a></p>';
+        echo '<p class="lp-help">Saving a counsellor review does not verify an OTP or mark the visitor’s form complete. New and Junk Lead stay in Bridge.</p></section></div>';
+        $lead=TLIT_LP_Leads::draft_review_lead($row);
+        if(!$lead) { $lead=TLIT_LP_Leads::draft_review_candidate($row); }
+        if(is_wp_error($lead)) {
+            echo '<aside><section class="lp-panel"><h3>Manage lead</h3><p>'.esc_html($lead->get_error_message()).'</p><p class="lp-help">Captured form data and the journey remain saved here.</p></section></aside>';
+        } else { self::review_sidebar($lead,$id); }
+        echo '</div>';
     }
     private static function fields($values) {
         echo '<dl class="lp-fields">';
@@ -164,7 +172,6 @@ final class TLIT_LP_Admin {
     private static function detail($id) {
         $lead = TLIT_LP_Leads::get($id);
         if (!$lead || is_wp_error($lead)) { echo '<div class="lp-panel"><h2>Lead not found</h2></div>'; return; }
-        $sync=TLIT_LP_Leads::review_result($lead);
         $lead = (array)$lead; $data = json_decode($lead['payload'],true) ?: array();
         echo '<p><a href="'.esc_url(self::url()).'">← Back to leads</a></p><div class="lp-detail-heading"><div><p class="lp-eyebrow">LANDING PAGE LEAD / LP-'.(int)$id.'</p><h2>'.esc_html($lead['name']).'</h2><p>Received '.esc_html(self::date($lead['created_at'])).'</p></div><a class="button" href="'.esc_url(self::export_url(array('lead'=>$id))).'">Download lead CSV ↓</a></div><div class="lp-review-grid"><div><section class="lp-panel"><h3>Contact details</h3><div class="lp-contact"><a href="tel:'.esc_attr($lead['phone']).'">'.esc_html($lead['phone']).' ↗</a>';
         if ($lead['email'] !== '') { echo '<a href="mailto:'.esc_attr($lead['email']).'">'.esc_html($lead['email']).'</a>'; }
@@ -180,13 +187,20 @@ final class TLIT_LP_Admin {
         echo '</section><section class="lp-panel"><h3>Page and campaign attribution</h3>';
         $values = array('Submitted from'=>$lead['submission_url']??'');
         $values=array_merge($values,TLIT_Attribution::display($data['tracking']??array()));
-        self::fields($values); echo '</section></div><aside><section class="lp-panel lp-review"><h3>Counsellor review</h3><p>Call the learner, then choose their lead status.</p>';
-        self::form('status',$id);
+        self::fields($values); echo '</section></div>';
+        self::review_sidebar((object)$lead);
+        echo '</div>';
+    }
+    private static function review_sidebar($row,$draft_id=0) {
+        $sync=TLIT_LP_Leads::review_result($row);
+        $lead=(array)$row;$id=(int)$row->id;
+        echo '<aside><section class="lp-panel lp-review"><h3>Manage lead</h3><p>Call the learner, then choose their lead status.</p>';
+        self::form($draft_id?'draft_review':'status',$draft_id?:$id);
         self::qualification_field($lead['lead_status']??'new');
         self::call_notes_field($lead['advisor_note'],$lead['lead_status']??'new');
         echo '</form><details class="lp-help lp-advanced lp-guide" aria-label="Lead qualification guide"><summary>How to qualify a lead <span class="lp-read-more">— Read more</span><span class="lp-read-less">— Read less</span></summary><div class="lp-guide-content"><p><strong>below 50 % Potential:</strong> Interested, but not ready yet. Share useful course details and follow up later.</p><p><strong>50 % Potential:</strong> Exploring the course and asking questions. Understand their needs and offer a demo.</p><p><strong>60-80 Potential:</strong> Strong interest and planning to join soon. Confirm the batch, fees and next step.</p><p><strong>Potential Lead 100:</strong> A good course fit with clear intent to enrol. Confirm their requirements, budget and joining timeline.</p><p><strong>Junk Lead:</strong> Spam, invalid contact details or an irrelevant enquiry. No further sales follow-up needed.</p><p>Use the demo, next batch, contact outcome, course or requirement, trainer, Enrolled or Lost statuses when they match the review. Update the status as circumstances change. A missed call alone does not make a lead Junk Lead.</p></div></details></section><section class="lp-panel lp-sync-panel"><h3>TeleCRM sync</h3>'.self::badge($sync['badge_status'],$sync['crm_label']).'<p data-lp-sync-message>'.esc_html($sync['message']).'</p>';
         echo '<p class="lp-help" data-lp-sync-updated'.($sync['updated_label']===''?' hidden':'').'>Last update: '.esc_html($sync['updated_label']).'</p>';
-        echo '<p class="lp-help" data-lp-sync-refresh'.(in_array($sync['state'],array('uncertain','sending'),true)?'':' hidden').'><a href="'.esc_url(self::url(array('lead'=>$id))).'">Refresh delivery status</a></p>';
+        echo '<p class="lp-help" data-lp-sync-refresh'.(in_array($sync['state'],array('uncertain','sending'),true)?'':' hidden').'><a href="'.esc_url(self::url($draft_id?array('view'=>'dropoffs','draft'=>$draft_id):array('lead'=>$id))).'">Refresh delivery status</a></p>';
         $target_status = TLIT_LP_Leads::crm_statuses()[$lead['lead_status']]??'';
         echo '<p class="lp-help" data-lp-target-status'.($target_status===''?' hidden':'').'>TeleCRM status for this qualification: <strong>'.esc_html($target_status).'</strong>.</p>';
         if (in_array($lead['crm_status'],array('sending','uncertain'),true)) {
@@ -195,7 +209,7 @@ final class TLIT_LP_Admin {
             self::select('resolution','Result',array('received'=>'Latest update is present in TeleCRM','not_received'=>'Latest update was not applied'),'received');
             echo '<button class="button lp-full">Save delivery result</button></form>';
         }
-        echo '<details class="lp-help lp-advanced lp-guide"><summary>About CRM sync <span class="lp-read-more">— Read more</span><span class="lp-read-less">— Read less</span></summary><div class="lp-guide-content"><p>Uses the existing landing-page connection. Marking an already synced lead New or Junk stops further updates; it does not delete its existing TeleCRM record. Payment amounts and enrolment dates remain manual.</p></div></details></section></aside></div>';
+        echo '<details class="lp-help lp-advanced lp-guide"><summary>About CRM sync <span class="lp-read-more">— Read more</span><span class="lp-read-less">— Read less</span></summary><div class="lp-guide-content"><p>Uses the existing landing-page connection. Marking an already synced lead New or Junk stops further updates; it does not delete its existing TeleCRM record. Payment amounts and enrolment dates remain manual.</p></div></details></section></aside>';
         require __DIR__.'/sync-feedback.php';
     }
 }
