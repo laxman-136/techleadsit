@@ -9,6 +9,34 @@ updateTabTitle();
 
 const registrationEndpoint = window.SCM_REGISTRATION_ENDPOINT || '/wp-json/tlit-leads/v1/scm-registration';
 const otpEndpoint = window.SCM_OTP_ENDPOINT || '/wp-json/tlit-leads/v1/scm-otp';
+const trackedLeadReceipts = new Set();
+const leadTrackingStorageKey = 'tlit-scm-tracked-leads-v1';
+try {
+  const saved = JSON.parse(sessionStorage.getItem(leadTrackingStorageKey) || '[]');
+  if (Array.isArray(saved)) saved.filter(receipt => /^LP-[1-9]\d*$/.test(receipt)).forEach(receipt => trackedLeadReceipts.add(receipt));
+} catch { /* Tracking still works in memory when storage is unavailable. */ }
+
+function trackConfirmedLead(form, result, source, offer) {
+  if (trackedLeadReceipts.has(result.receipt)) return;
+  try {
+    // The existing GTM container maps this success event to Meta Lead.
+    // Keep contact details, OTPs and advertising identifiers out of this payload.
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({
+      event: 'form_submitted',
+      event_id: 'scm-' + result.receipt,
+      form_id: form.id,
+      form_name: 'scm_course_' + offer,
+      form_location: source,
+      lead_type: result.intent,
+      course: 'oracle_fusion_scm',
+      page_path: '/oracle-fusion-scm-course-it'
+    });
+    trackedLeadReceipts.add(result.receipt);
+    try { sessionStorage.setItem(leadTrackingStorageKey, JSON.stringify([...trackedLeadReceipts])); } catch { /* Retain in-memory deduplication. */ }
+  } catch { /* A blocked tracking provider must not interrupt a saved registration. */ }
+}
+
 const demoDate = document.querySelector('time[data-scm-time="demo"]');
 const demoTime = Date.parse(demoDate.dateTime);
 const demoSchedule = demoDate.textContent.trim();
@@ -378,7 +406,7 @@ function attachLeadForm(container, source, closeButton) {
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (pending) return;
+    if (pending || form.hidden) return;
     const contact = contactDetails();
     if (!validate(activeStep)) return;
     if (activeStep < steps.length - 1) {
@@ -424,6 +452,7 @@ function attachLeadForm(container, source, closeButton) {
         }
         throw new Error('Lead receipt did not match the request.');
       }
+      trackConfirmedLead(form, result, source, offer);
       form.hidden = true;
       resultPanel.hidden = false;
       resultPanel.querySelector('[data-result-title]').textContent = intent === 'brochure' ? 'Your brochure is ready' : 'You’re registered';

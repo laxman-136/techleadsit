@@ -105,6 +105,8 @@ async function main() {
     const base = 'http://127.0.0.1:' + server.address().port;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, acceptDownloads: true });
     const calls = [];
+    const receipts = new Map();
+    let repeatReceipt = '';
     const otpCalls = [];
     const challenges = new Map();
     let otpUnavailable = false;
@@ -151,11 +153,15 @@ async function main() {
       assert.equal(payload.targetPackage, '4-8');
       assert.equal(payload.countryCode + payload.mobile, payload.countryCode === '+91' ? '+919123456789' : '+12025550123');
       if (failure === 'unavailable') return route.fulfill({ status: 503, body: 'Unavailable' });
+      if (!receipts.has(payload.registrationId)) receipts.set(payload.registrationId, 'LP-' + (100 + receipts.size));
       return route.fulfill({
         status: 200,
-        json: { success: true, receipt: 'LP-100', registrationId: failure === 'mismatch' ? 'wrong-id' : payload.registrationId, intent: payload.intent }
+        json: { success: true, receipt: repeatReceipt || receipts.get(payload.registrationId), registrationId: failure === 'mismatch' ? 'wrong-id' : payload.registrationId, intent: payload.intent }
       });
     });
+    async function leadEvents() {
+      return page.evaluate(() => (window.dataLayer || []).filter(event => event.event === 'form_submitted'));
+    }
 
     await page.goto(base + '?utm_source=facebook&campaign_name=SCM+Campaign+QA&ad_name=SCM+Video+QA&adset_name=SCM+Freshers+QA');
     const headerCTA = page.locator('.site-header').getByRole('button', { name: 'Book a Free Class', exact: true });
@@ -453,6 +459,7 @@ async function main() {
     await hero.getByRole('status').filter({ hasText: 'Incorrect code' }).waitFor();
     assert.equal(await hero.getByRole('link', { name: 'Join the Free Demo' }).isVisible(), false);
     assert.equal(calls.length, 0);
+    assert.deepEqual(await leadEvents(), [], 'Opening, validation, Continue, SMS and wrong OTP never count as leads');
     const beforeResend = otpCalls.length;
     await page.evaluate(() => { window.scmRealNow = Date.now; Date.now = () => window.scmRealNow() + 31000; });
     await page.waitForFunction(() => !document.querySelector('#hero-demo-form [data-resend-otp]').disabled);
@@ -470,6 +477,14 @@ async function main() {
     assert.equal(calls.length, 1);
     assert.equal(calls[0].intent, 'demo');
     assert.equal(calls[0].source, 'inline');
+    assert.deepEqual(await leadEvents(), [{
+      event: 'form_submitted', event_id: 'scm-' + receipts.get(calls[0].registrationId),
+      form_id: 'hero-demo-form', form_name: 'scm_course_demo', form_location: 'inline',
+      lead_type: 'demo', course: 'oracle_fusion_scm', page_path: '/oracle-fusion-scm-course-it'
+    }]);
+    await heroForm.evaluate(form => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    assert.equal(calls.length, 1, 'A completed hidden form cannot submit twice');
+    assert.equal((await leadEvents()).length, 1);
     await reviewForm('success');
     assert.equal(await hero.getByRole('link', { name: 'Download the PDF' }).isVisible(), false);
 
@@ -494,6 +509,7 @@ async function main() {
       await form.getByRole('button', { name: 'Verify & download', exact: true }).click();
       await dialog.getByRole('status').filter({ hasText: 'couldn’t confirm' }).waitFor();
       assert.equal(await dialog.getByRole('link', { name: 'Download the PDF' }).isVisible(), false);
+      assert.equal((await leadEvents()).length, 1, 'Failed saves and mismatched receipts do not count');
     }
     failure = '';
     const downloadEvent = page.waitForEvent('download');
@@ -510,6 +526,9 @@ async function main() {
     assert.notEqual(calls[0].registrationId, calls[3].registrationId);
     assert.equal(await dialog.getByRole('link', { name: 'Download the PDF' }).isVisible(), true);
     assert.equal(await dialog.getByRole('link', { name: 'Join the Free Demo' }).isVisible(), false);
+    assert.equal((await leadEvents()).length, 2);
+    assert.equal((await leadEvents()).at(-1).form_name, 'scm_course_brochure');
+    assert.equal((await leadEvents()).at(-1).form_location, 'popup');
     await dialog.getByRole('button', { name: 'Close form' }).click();
 
     await page.locator('[data-lead-intent=ai-brochure]').click();
@@ -529,6 +548,8 @@ async function main() {
     assert.equal(calls[4].brochureType, 'ai');
     assert.equal(await dialog.getByRole('link', { name: 'Download the AI PDF' }).isVisible(), true);
     assert.equal(await dialog.getByRole('link', { name: 'Download the PDF' }).isVisible(), false);
+    assert.equal((await leadEvents()).length, 3);
+    assert.equal((await leadEvents()).at(-1).form_name, 'scm_course_ai-brochure');
     await dialog.getByRole('button', { name: 'Close form' }).click();
 
     // Changing a verified-flow phone to an international code returns to three
@@ -552,9 +573,23 @@ async function main() {
     assert.equal(otpCalls.length, beforeInternational);
     assert.equal(calls.at(-1).countryCode, '+1');
     assert.equal(calls.at(-1).otp, undefined);
+    assert.equal((await leadEvents()).length, 4, 'Successful international submission also counts once');
+    await dialog.getByRole('button', { name: 'Close form' }).click();
+
+    // A repeated backend receipt is one lead, even in a reopened popup.
+    repeatReceipt = receipts.get(calls[0].registrationId);
+    await page.locator('.closing [data-lead-intent=demo]').click();
+    await completeContacts(form, '+1', '2025550123');
+    await completeGoal(form);
+    await completeEnrollment(form);
+    await form.getByRole('checkbox').check();
+    await form.getByRole('button', { name: 'Register for demo', exact: true }).click();
+    await dialog.getByRole('link', { name: 'Join the Free Demo' }).waitFor();
+    assert.equal((await leadEvents()).length, 4);
     await dialog.getByRole('button', { name: 'Close form' }).click();
 
     await page.goto(base);
+    assert.deepEqual(await leadEvents(), [], 'Reloading the page does not create another lead event');
     for (const width of [740, 430, 390, 320]) {
       await page.setViewportSize({ width, height: 700 });
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -588,7 +623,7 @@ async function main() {
     assert.equal(await reviewTrack.evaluate(el => getComputedStyle(el).animationName), 'none');
     await video.scrollIntoViewIfNeeded();
     assert.equal(await video.evaluate(el => el.paused && el.currentTime === 0), true);
-    console.log('PASS: India-only SMS OTP, wrong-code rejection, international direct submission, country changes, mobile layout, Conversion Bridge receipts and both brochure downloads.');
+    console.log('PASS: India-only SMS OTP, wrong-code rejection, international direct submission, mobile layout, Bridge receipts, both brochures, confirmed-success tracking and duplicate suppression.');
   } finally {
     await browser.close();
     server.close();

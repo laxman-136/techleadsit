@@ -23,5 +23,7 @@ jobs:
         run: node --check landing-page-leads/sync-feedback.js
       - name: SCM question validation and verification
         run: php landing-page-leads/tests/scm-otp-test.php
+      - name: SCM confirmed-lead tracking and duplicate suppression
+        run: node oracle-fusion-scm-course-it/tests/lead-events.cjs
       - name: Browser collection and form decoration contract
         run: node tests/lead-attribution-test.cjs

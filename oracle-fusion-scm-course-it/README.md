@@ -47,6 +47,14 @@ The inline and popup enquiries share a restrained form layout, responsive phone 
 
 `form-controls.js` enhances native selects into accessible select-only comboboxes. Arrow keys, Home/End, Enter/Space, Escape, Tab and typeahead are supported; selected values and validation remain attached to the original form controls. Menus open above or below according to available room. Native selects remain available if the enhancement fails to load. The question values and India-only OTP policy are unchanged.
 
+## Confirmed lead conversion tracking
+
+After a successful response with a matching registration ID, intent and Conversion Bridge receipt, the inline form and both popup brochure flows push the existing `form_submitted` event. The published GTM container maps this to Meta's standard `Lead` event and the existing analytics tags; the page does not install another pixel or send a separate direct conversion.
+
+The event contains only a receipt-based event ID, form ID/name/location, lead type, course and page path. It excludes contact details, OTP/challenge values, qualification answers and advertising identifiers. Campaign attribution remains in the existing hidden-field and Bridge/TeleCRM contract.
+
+Receipts are deduplicated across the inline/popup forms and page reloads within the browser session. If session storage is blocked, in-memory deduplication still works. Opening the form, Continue, validation failures, SMS requests, incorrect OTPs, failed saves and mismatched receipts do not emit the success event. A blocked analytics provider cannot prevent the successful registration UI.
+
 Local checks (all registrations mocked):
 
 - C:/xampp/php/php.exe -l techleadsit.php
