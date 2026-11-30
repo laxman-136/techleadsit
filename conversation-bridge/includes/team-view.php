@@ -10,7 +10,7 @@ final class TLIT_CB_Team_View {
         self::$sync_assets=$sync;
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>'.esc_html($title).' · Tech Leads IT</title>';
         if($sync) { echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'../landing-page-leads/sync-feedback.css?v=1.0.0').'">'; }
-        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/team.css?v=2').'"></head><body class="team-page lp-workspace"><header class="team-brand"><img class="team-brand-mark" src="'.esc_url(TLIT_CB_URL.'assets/tech-leads-it-mark.png').'" alt="" width="44" height="44"><strong>Tech Leads IT</strong><span>Conversation Bridge</span></header><main class="team-main">';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/team.css?v=3').'"></head><body class="team-page lp-workspace"><header class="team-brand"><img class="team-brand-mark" src="'.esc_url(TLIT_CB_URL.'assets/tech-leads-it-mark.png').'" alt="" width="44" height="44"><strong>Tech Leads IT</strong><span>Conversation Bridge</span></header><main class="team-main">';
     }
     private static function end() {
         echo '</main><footer class="team-footer">Private team workspace <span>All times shown in IST</span></footer>';
