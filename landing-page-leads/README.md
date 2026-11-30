@@ -36,6 +36,8 @@ Run `php landing-page-leads/tests/dropoff-review-test.php` for the offline captu
 
 ## Sync feedback
 
+Private PIN-linked team reviews keep **only the typed call notes** in TeleCRM `Remarks` and `remarks`. The self-reported counsellor name is stored separately in the local review history. Original acquisition, answers and verification remain in Bridge, the dedicated CRM fields and the separate system note. This preference persists for later updates to that lead. Other review workflows retain their existing Remarks format until a private team review selects this mode. Saving a new preference does not trigger any historical background sync.
+
 The lead review form progressively enhances to an authenticated, nonce-protected WordPress AJAX request. It uses the same review service as the original form action; the normal form still works when JavaScript is unavailable. Both the selected qualification and call notes are captured before the single save button is disabled. A second click cannot send a second in-flight request.
 
 During a qualifying sync, a shaded SVG rocket with an engine plume appears in the current light or dark theme. A drawn success mark appears only when the latest saved payload has been accepted by TeleCRM. New/Junk saves say **Saved in Bridge**. Failures, stale notes and uncertain responses have distinct messages and never show the TeleCRM success animation. Network interruptions do not automatically retry. Reduced-motion preferences remove the animation while preserving the status text.

@@ -505,11 +505,11 @@ final class TLIT_LP_Leads {
         if($deliver && trim(sanitize_textarea_field((string)$note))==='') { return self::error('Enter call notes before syncing Remarks.'); }
         return self::save_review($id,null,$note,get_current_user_id(),$deliver);
     }
-    static function save_status($id,$status,$note,$actor=0,$deliver=true) {
+    static function save_status($id,$status,$note,$actor=0,$deliver=true,$review_context=[]) {
         if(!isset(self::statuses()[$status])) { return self::error('Choose a valid counsellor status.'); }
-        return self::save_review($id,$status,$note,$actor,$deliver);
+        return self::save_review($id,$status,$note,$actor,$deliver,$review_context);
     }
-    private static function save_review($id,$status,$note,$actor,$deliver) {
+    private static function save_review($id,$status,$note,$actor,$deliver,$review_context=[]) {
         global $wpdb;
         $lock=self::lock('lead-review-'.absint($id));if(!$lock) { return self::error('This lead is being reviewed. Please retry.',409); }
         try {
@@ -519,7 +519,16 @@ final class TLIT_LP_Leads {
             if(!isset(self::statuses()[$status])) { return self::error('Choose a valid counsellor status.'); }
             $history=json_decode($row->review_history??'[]',true)?:[];$now=current_time('mysql',true);
             $history[]=['from'=>$row->lead_status,'to'=>$status,'actor'=>(int)$actor,'at'=>$now];$history=array_slice($history,-100);
-            $saved=$wpdb->update(self::table(),['lead_status'=>$status,'advisor_note'=>substr(sanitize_textarea_field((string)$note),0,5000),'reviewed_by'=>absint($actor),'reviewed_at'=>$now,'updated_at'=>$now,'review_history'=>wp_json_encode($history)],['id'=>$row->id]);
+            $patch=['lead_status'=>$status,'advisor_note'=>substr(sanitize_textarea_field((string)$note),0,5000),'reviewed_by'=>absint($actor),'reviewed_at'=>$now,'updated_at'=>$now,'review_history'=>wp_json_encode($history)];
+            if(($review_context['remarks_mode']??'')==='call_notes_only') {
+                $data=json_decode($row->payload,true)?:[];
+                $reviewer=self::clean($review_context['reviewer']??'',80);
+                $data['team_review']=['remarks_mode'=>'call_notes_only','reviewer'=>$reviewer];
+                $history[count($history)-1]['reviewer']=$reviewer;
+                $history[count($history)-1]['origin']='private_team';
+                $patch['payload']=wp_json_encode($data);$patch['review_history']=wp_json_encode($history);
+            }
+            $saved=$wpdb->update(self::table(),$patch,['id'=>$row->id]);
             if($saved===false) { return self::error('The review could not be saved. TeleCRM was not contacted.',503); }
             if($deliver && isset(self::crm_statuses()[$status])) { self::push_locked($row->id); }
             do_action('tlit_lp_review_saved',$row->id,$status,(int)$actor);

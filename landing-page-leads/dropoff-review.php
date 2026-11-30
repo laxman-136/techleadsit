@@ -99,6 +99,7 @@ trait TLIT_LP_Dropoff_Review {
             $data['details'] = array_replace($previous['details'] ?? [], array_filter($data['details'], static function ($value) { return $value !== ''; }));
             foreach (['goal','status','timeline','question'] as $key) { if ($data[$key] === '') { $data[$key] = $previous[$key] ?? ''; } }
             $data['captured_at'] = $previous['captured_at'] ?? $data['captured_at'];
+            if (isset($previous['team_review'])) { $data['team_review'] = $previous['team_review']; }
             $patch = ['payload'=>wp_json_encode($data), 'name'=>$candidate->name];
             if ($candidate->email !== '') { $patch['email'] = $candidate->email; }
             return $wpdb->update(self::table(), $patch, ['id'=>$current->id]) === false ? self::error('Captured form data could not be saved. TeleCRM was not contacted.', 503) : true;
@@ -132,6 +133,7 @@ trait TLIT_LP_Dropoff_Review {
             foreach (['goal','status','timeline','question'] as $key) { if ($data[$key] === '') { $data[$key] = $previous[$key] ?? ''; } }
             $data['dropoff_reference'] = $previous['dropoff_reference'];
             $data['dropoff_completed_at'] = gmdate('c');
+            if (isset($previous['team_review'])) { $data['team_review'] = $previous['team_review']; }
             $data['captured_at'] = $previous['captured_at'] ?? gmdate('c');
             $patch = ['name'=>$name, 'phone'=>$phone, 'email'=>$email ?: $row->email, 'fingerprint'=>$fingerprint,
                 'payload'=>wp_json_encode($data), 'otp_verified'=>$verified ? 1 : (int)$row->otp_verified,

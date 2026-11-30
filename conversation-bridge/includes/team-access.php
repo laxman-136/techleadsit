@@ -233,13 +233,30 @@ final class TLIT_CB_Team_Access {
         if (!$grant || !self::record($grant)) { return self::error('This lead is unavailable.', 404); }
         $status = self::scalar($input['lead_status'] ?? '');
         if (!isset(TLIT_CB_Qualification::statuses()[$status])) { return self::error('Choose a valid counsellor status.'); }
+        if((isset($input['note'])&&!is_string($input['note']))||(isset($input['reviewer'])&&!is_string($input['reviewer']))) { return self::error('Enter valid call notes and a counsellor name.'); }
         $note = substr(sanitize_textarea_field(self::scalar($input['note'] ?? '')), 0, 4000);
         $reviewer = str_replace(array('[', ']'), '', substr(sanitize_text_field(self::scalar($input['reviewer'] ?? '')), 0, 80));
-        $note = preg_replace('/^\[Team Bridge[^\]\r\n]*\]\r?\n/', '', $note);
-        $note = '[Team Bridge' . ($reviewer !== '' ? ' — ' . $reviewer : '') . "]\n" . $note;
+        $context = array('remarks_mode'=>'call_notes_only', 'reviewer'=>$reviewer);
         return $grant['entity_type'] === 'chatbot'
-            ? TLIT_CB_Qualification::qualify((int) $grant['entity_id'], $status, $note, 0)
-            : TLIT_LP_Leads::save_status((int) $grant['entity_id'], $status, $note, 0);
+            ? TLIT_CB_Qualification::qualify((int) $grant['entity_id'], $status, $note, 0, $context)
+            : TLIT_LP_Leads::save_status((int) $grant['entity_id'], $status, $note, 0, true, $context);
+    }
+
+    /** Same PIN session and CSRF checks as a normal review; no browser lead ID. */
+    public static function review_response($grant, $token, array $input) {
+        $result=self::review($grant,$token,$input);
+        if(is_wp_error($result)) { return $result; }
+        $grant=self::fresh($grant);
+        if(!$grant||!self::session($grant,$token)) { return self::error('Your session has expired. Reopen this lead before checking its sync status.',403); }
+        $record=self::record($grant);
+        if(!$record) { return self::error('This lead is unavailable.',404); }
+        $linked=$grant['entity_type']==='chatbot'?TLIT_CB_Qualification::lead($record):(object)$record;
+        if($linked) { return TLIT_LP_Leads::review_result($linked); }
+        $status=$record['qualification_status']??'new';
+        if(!in_array($status,array('new','junk'),true)) { return self::error('Refresh this lead to check its latest delivery.',409); }
+        return array('state'=>'local','lead_id'=>0,'lead_status'=>$status,'lead_status_label'=>TLIT_CB_Qualification::statuses()[$status],
+            'note'=>$record['qualification_note']??'','crm_label'=>'Saved in Bridge','badge_status'=>'pending',
+            'message'=>'Your review is saved in Bridge. New and Junk Lead stay in WordPress.','updated_label'=>'','telecrm_status'=>'');
     }
 
     private static function cookie_name($grant) { return self::COOKIE . '_' . (int) $grant['id']; }
@@ -261,7 +278,7 @@ final class TLIT_CB_Team_Access {
         header('Referrer-Policy: no-referrer');
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
         require_once __DIR__ . '/team-view.php';
         $raw = isset($_GET['tlit_team_bridge']) && is_string($_GET['tlit_team_bridge']) ? wp_unslash($_GET['tlit_team_bridge']) : '';
         $grant = self::find($raw);
@@ -292,7 +309,12 @@ final class TLIT_CB_Team_Access {
                 if (is_wp_error($result)) { $error = $result->get_error_message(); status_header($result->get_error_data()['status'] ?? 409); }
                 else { wp_safe_redirect(add_query_arg('claimed', '1', self::url($raw)), 303); exit; }
             } elseif ($operation === 'review') {
-                $result = self::review($grant, $session_token, $p);
+                $json=self::scalar($p['response_format']??'')==='json';
+                $result = $json?self::review_response($grant,$session_token,$p):self::review($grant, $session_token, $p);
+                if($json) {
+                    if(is_wp_error($result)) { wp_send_json_error(array('message'=>$result->get_error_message()),$result->get_error_data()['status']??400); }
+                    wp_send_json_success($result);
+                }
                 if (is_wp_error($result)) { $error = $result->get_error_message(); status_header($result->get_error_data()['status'] ?? 400); }
                 else { wp_safe_redirect(add_query_arg('saved', '1', self::url($raw)), 303); exit; }
             } else { $error = 'This action is unavailable.'; status_header(400); }

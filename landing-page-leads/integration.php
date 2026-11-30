@@ -78,7 +78,9 @@ trait TLIT_LP_Integration {
         foreach(self::settings()['mapping'] as $field=>$key) {
             if(is_string($field)&&is_string($key)&&strtolower(trim($field))!=='status'&&!in_array(strtolower(trim($field)),self::protected_fields(),true)&&!preg_match('/enrol|enroll|payment|paid|receipt|fee/i',$field)&&in_array($key,self::mapping_keys(),true)) { $fields[$field]=$data[$key]??''; }
         }
-        $fields['Remarks']=$note;
+        // Private team reviews keep exactly the typed note in Remarks. Context
+        // remains in dedicated CRM fields and the separate system note.
+        $fields['Remarks']=($d['team_review']['remarks_mode']??'')==='call_notes_only'?(string)$row->advisor_note:$note;
         // Keep the existing endpoint's required schema and include the workspace's
         // real API field names. A note action alone is not enough for API clients.
         foreach(['Course Name'=>'course','Remarks'=>'remarks','Lead Source'=>'lead_source_1','City Name'=>'city_name','State Name'=>'state_name','Mode of Training'=>'mode_of_training','Exp Level'=>'exp_level','Your preferred time to call'=>'your_preferred_time_to_call','Facebook Campaign'=>'facebook_campaign','Facebook Ad'=>'facebook_ad','Facebook Ad set Name'=>'facebook_ad_set_name','Facebook Ad set ID'=>'facebook_ad_set_id','Facebook Lead ID'=>'facebook_lead_id','gclid'=>'google_gcl_id'] as $legacy=>$api_name) { $fields[$api_name]=$fields[$legacy]??''; }

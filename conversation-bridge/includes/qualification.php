@@ -89,7 +89,7 @@ final class TLIT_CB_Qualification {
         $overrides['details']=array_merge(self::data($row)['details'],array('brochure_requested'=>'Yes'));
         return self::sync($row,$overrides);
     }
-    public static function qualify($id, $status, $note, $actor) {
+    public static function qualify($id, $status, $note, $actor, $review_context=array()) {
         if (!isset(self::statuses()[$status])) { return self::error('Choose a valid lead qualification.'); }
         $row=TLIT_CB_Store::get((int)$id);
         if (!$row) { return self::error('Conversation not found. Reload the inbox and try again.'); }
@@ -97,11 +97,11 @@ final class TLIT_CB_Qualification {
         // Recheck linkage under the same parent lock as a concurrent brochure save.
         // New/Junk must also hold an existing canonical lead, even with incomplete contact data.
         if (in_array($status,array('new','junk'),true)) {
-            $saved_review = TLIT_CB_Store::with_locked_conversation($id,function($current) use($status,$note,$actor) {
+            $saved_review = TLIT_CB_Store::with_locked_conversation($id,function($current) use($status,$note,$actor,$review_context) {
                 $lead_id=(int)($current['lead_id']??0);
                 if ($lead_id) {
                     if (!self::ready()) { return self::error('Update the Landing Page Leads module before changing this linked lead.'); }
-                    $saved=TLIT_LP_Leads::save_status($lead_id,$status,$note,(int)$actor,false);
+                    $saved=TLIT_LP_Leads::save_status($lead_id,$status,$note,(int)$actor,false,$review_context);
                     if (is_wp_error($saved)) { return $saved; }
                 }
                 return TLIT_CB_Store::update_qualification($current['id'],$lead_id,$status,$note) ? true : self::error('The qualification could not be saved.');
@@ -111,7 +111,7 @@ final class TLIT_CB_Qualification {
         }
         $synced=self::sync($row);
         if (is_wp_error($synced)) { return $synced; }
-        $saved=TLIT_LP_Leads::save_status((int)$synced['lead_id'],$status,$note,(int)$actor);
+        $saved=TLIT_LP_Leads::save_status((int)$synced['lead_id'],$status,$note,(int)$actor,true,$review_context);
         if (is_wp_error($saved)) { return $saved; }
         // Canonical state remains in the lead service, including a failed or uncertain CRM result.
         if (!TLIT_CB_Store::update_qualification($id,$saved->id,$saved->lead_status,$saved->advisor_note)) {

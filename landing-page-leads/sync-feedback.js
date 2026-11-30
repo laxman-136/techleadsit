@@ -5,6 +5,7 @@
         const form = root && root.querySelector('[data-lp-review-form]');
         const dialog = root && root.querySelector('[data-lp-sync-dialog]');
         if (!form || !dialog || !window.fetch || !window.FormData) return;
+        const team = form.hasAttribute('data-lp-team-review');
         const title = dialog.querySelector('[data-lp-sync-title]');
         const description = dialog.querySelector('[data-lp-sync-description]');
         const close = dialog.querySelector('[data-lp-sync-close]');
@@ -35,7 +36,7 @@
         function updateAction() {
             const held = status.value === 'new' || status.value === 'junk';
             buttons[0].textContent = held ? 'Save review' : 'Save review & sync lead';
-            form.querySelector('#lp-notes-help').textContent = held ? 'Save the selected qualification and call notes together. New and Junk Lead stay in WordPress.' : 'Save the selected qualification and call notes together. Call notes appear first in TeleCRM Remarks.';
+            form.querySelector('#lp-notes-help').textContent = held ? 'Save the selected qualification and call notes together. New and Junk Lead stay in WordPress.' : team ? 'Saving sends only your call notes to TeleCRM Remarks.' : 'Save the selected qualification and call notes together. Call notes appear first in TeleCRM Remarks.';
         }
         status.addEventListener('change', updateAction);
         updateAction();
@@ -49,13 +50,13 @@
             if (!form.reportValidity()) return;
             // Capture both review fields before disabling the single save action.
             const payload = new FormData(form);
-            payload.set('action', 'tlit_lp_review');
+            if (team) payload.set('response_format', 'json'); else payload.set('action', 'tlit_lp_review');
             payload.delete('sync_call_notes');
             const local = status.value === 'new' || status.value === 'junk';
             busy = true; returnFocus = submitter;
             buttons.forEach(button => { button.disabled = true; });
             form.setAttribute('aria-busy', 'true');
-            show(local ? 'saving' : 'syncing', local ? 'Saving your call notes' : 'Syncing with TeleCRM',
+            show(local ? 'saving' : 'syncing', local ? 'Saving your review' : 'Syncing with TeleCRM',
                 local ? 'Keeping this review safely in Bridge.' : 'Saving your review and updating the same lead.');
             let response;
             try {
@@ -71,6 +72,8 @@
                 if (!data || !phases.includes(data.state) || !data.lead_status || typeof data.note !== 'string') throw new Error('Unconfirmed response');
                 status.value = data.lead_status;
                 note.value = data.note;
+                const qualification = root.querySelector('[data-lp-current-qualification]');
+                if (qualification) qualification.textContent = data.lead_status_label || status.options[status.selectedIndex].textContent;
                 updateAction();
                 const panel = root.querySelector('.lp-sync-panel');
                 const badge = panel.querySelector('.lp-badge');
