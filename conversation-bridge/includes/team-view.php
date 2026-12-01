@@ -38,12 +38,17 @@ final class TLIT_CB_Team_View {
         self::end();
     }
 
-    public static function login($url, $csrf, $error) {
-        self::start('Open a lead');
-        echo '<section class="team-gate"><span class="team-lock" aria-hidden="true">&#128274;</span><p class="team-eyebrow">YOUR TEAM’S NEXT CONVERSATION</p><h1>One lead.<br>One private code.</h1><p>Enter the four-digit PIN from this lead’s Teams message to view the details and save your review.</p>';
+    public static function reopen($url, $error) {
+        self::start('Reopen a lead');
+        echo '<section class="team-gate"><p class="team-eyebrow">PRIVATE LEAD ACCESS</p><h1>Reopen this lead</h1><p>Open the private link again to start a fresh session for this lead.</p>';
         self::message($error);
-        echo '<form method="post" action="' . esc_url($url) . '">'; self::hidden('operation', 'login'); self::hidden('csrf', $csrf);
-        echo '<label for="team-pin">Lead PIN</label><input class="team-pin" id="team-pin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" placeholder="••••" required autofocus><button class="team-button" type="submit">Open lead <span aria-hidden="true">→</span></button></form><p class="team-help">This link opens only its own lead. Your session ends after 30 minutes.</p></section>';
+        echo '<a class="team-button" href="'.esc_url($url).'">Reopen lead</a><p class="team-help">This link opens only its own lead. Sessions last 30 minutes.</p></section>';
+        self::end();
+    }
+
+    public static function closed($url) {
+        self::start('Lead closed');
+        echo '<section class="team-gate"><p class="team-eyebrow">PRIVATE LEAD ACCESS</p><h1>Lead closed</h1><p>You can close this tab or reopen the lead while its private link is valid.</p><a class="team-button" href="'.esc_url($url).'">Reopen lead</a></section>';
         self::end();
     }
 
@@ -67,7 +72,7 @@ final class TLIT_CB_Team_View {
         self::start('Lead ' . $grant['identity_key'],true);
         echo '<div class="team-page-top"><div><p class="team-eyebrow">' . esc_html($grant['identity_key']) . ' / ' . ($chat ? 'CHATBOT ENQUIRY' : 'LANDING PAGE LEAD') . '</p><h1>' . esc_html($row['name'] ?: 'Course enquiry') . '</h1><p>Received ' . esc_html(self::date($row['created_at'])) . '</p></div><form method="post" action="' . esc_url($url) . '">';
         self::hidden('operation', 'logout'); self::hidden('csrf', $session['csrf']);
-        echo '<button class="team-button team-button-secondary" type="submit">Lock this lead</button></form></div>';
+        echo '<button class="team-button team-button-secondary" type="submit">Close lead</button></form></div>';
         self::message($error); self::message($saved ? 'Review saved. The latest TeleCRM result is shown below.' : '', true);
         self::message($claimed ? 'This lead is now assigned to you. TeleCRM was not changed.' : '', true);
         echo '<div class="team-contact-bar"><a href="' . esc_url('tel:' . $row['phone']) . '">' . esc_html($row['phone'] ?: 'Mobile not provided') . '</a>';

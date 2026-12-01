@@ -102,3 +102,8 @@ php conversation-bridge/tests/teams-wordpress-test.php /path/to/isolated-wordpre
 ```
 
 Requires an isolated localhost WordPress/MariaDB installation with `WP_HTTP_BLOCK_EXTERNAL` enabled and the updated runtime plugin copies. The suite mocks every Teams and CRM HTTP request, covers all three notification types and all three page variants, and removes its disposable test records. A real Teams post still requires your saved workflow URL and an explicit connection test.
+
+
+## Open a lead from Teams
+
+The alert’s private Bridge link opens its own lead directly. No four-digit PIN is required. Existing unexpired links also work. New alerts retain the expiry fact without a PIN. Anyone holding or receiving a forwarded link has access to that one lead until expiry or administrator revocation. Opening does not assign a counsellor or send to TeleCRM; those remain explicit, CSRF-protected actions.

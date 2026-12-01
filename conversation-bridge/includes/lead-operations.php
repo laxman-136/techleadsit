@@ -95,7 +95,7 @@ final class TLIT_CB_Lead_Ops {
         global $wpdb;
         return $wpdb->query($wpdb->prepare('INSERT IGNORE INTO ' . self::table() . ' (reference) VALUES (%s)', $ref)) !== false;
     }
-    /** One recorded opening per authorized PIN session. Failed PINs and link previews never call this. */
+    /** One recorded opening per authorized lead-link session; identity is not verified. */
     public static function viewed($grant, $session) {
         if (empty($session['csrf']) || (int)($session['grant_id']??0) !== (int)($grant['id']??-1)) { return false; }
         $ref = self::reference($grant['entity_type'], $grant['entity_id']);
@@ -107,7 +107,8 @@ final class TLIT_CB_Lead_Ops {
             $wpdb->get_row($wpdb->prepare('SELECT reference FROM ' . self::table() . ' WHERE reference=%s FOR UPDATE', $ref));
             $key = hash_hmac('sha256', 'view|' . $ref . '|' . $session['csrf'], wp_salt('auth'));
             $now = gmdate('Y-m-d H:i:s');
-            $new = self::log($ref, 'pin_view', 'Lead opened after successful PIN verification. Viewer identity is not verified.', 'PIN access', $key, $now);
+            // Keep the historical event key so existing view counters and filters remain valid.
+            $new = self::log($ref, 'pin_view', 'Private lead link opened. Viewer identity is not verified.', 'Private link access', $key, $now);
             if ($wpdb->last_error !== '') { return false; }
             if ($new && $wpdb->query($wpdb->prepare('UPDATE ' . self::table() . ' SET first_view_at=COALESCE(first_view_at,%s),last_view_at=%s,view_count=view_count+1 WHERE reference=%s', $now, $now, $ref)) === false) { return false; }
             if ($wpdb->query('COMMIT') === false) { return false; } $started = false; return true;
@@ -147,7 +148,7 @@ final class TLIT_CB_Lead_Ops {
     public static function actor($id, $note = '') {
         if ($id && ($user = get_userdata($id))) { return $user->display_name . ' (WordPress)'; }
         if (preg_match('/^\[Team Bridge — ([^\]\r\n]+)\]/u',$note,$m)) { return $m[1] . ' (self-reported)'; }
-        return 'Team PIN session (identity not verified)';
+        return 'Team link session (identity not verified)';
     }
     public static function form_reviewed($id, $status, $actor) {
         $row = TLIT_LP_Leads::get($id); if (!$row) { return; }

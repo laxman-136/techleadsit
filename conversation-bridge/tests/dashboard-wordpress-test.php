@@ -33,12 +33,12 @@ try {
     dash_check(TLIT_CB_Dashboard_Data::query(array_merge($filtered,array('from'=>'2026-10-02','to'=>'2026-10-02')))['total']===1,'IST date filtering includes previous UTC evening');
     dash_check(TLIT_CB_Dashboard_Data::record('LP-'.$b)['viewed']==='unknown','historical lead never falsely says it was not viewed');
     TLIT_CB_Team_Access::save_settings(array('enabled'=>1,'days'=>7));$invite=TLIT_CB_Team_Access::issue('LP-'.$a);parse_str(wp_parse_url($invite['url'],PHP_URL_QUERY),$parts);$grant=TLIT_CB_Team_Access::find($parts['tlit_team_bridge']);
-    $bad=TLIT_CB_Team_Access::login($grant,'not-a-pin','qa-'.$run);
-    dash_check(is_wp_error($bad)&&TLIT_CB_Lead_Ops::state('LP-'.$a)['view_count']===0,'failed PIN never marks a lead opened');
-    $session=TLIT_CB_Team_Access::login($grant,$invite['pin'],'qa-'.$run);$sessions[]=$session['token'];
-    dash_check(TLIT_CB_Lead_Ops::viewed($grant,$session),'authorized PIN opening is saved');
+    $bad=TLIT_CB_Team_Access::open(str_repeat('0',64));
+    dash_check(is_wp_error($bad)&&TLIT_CB_Lead_Ops::state('LP-'.$a)['view_count']===0,'invalid private link never marks a lead opened');
+    $session=TLIT_CB_Team_Access::open($parts['tlit_team_bridge']);$sessions[]=$session['token'];
+    dash_check(TLIT_CB_Lead_Ops::viewed($grant,$session),'authorized link opening is saved');
     TLIT_CB_Lead_Ops::viewed($grant,$session);$row=TLIT_CB_Dashboard_Data::record('LP-'.$a);
-    dash_check($row['viewed']==='opened'&&(int)$row['view_count']===1&&$row['owner_key']==='','refresh deduplicates the PIN session and leaves lead unassigned');
+    dash_check($row['viewed']==='opened'&&(int)$row['view_count']===1&&$row['owner_key']==='','refresh deduplicates the link session and leaves lead unassigned');
     $before=$calls;
     dash_check(is_wp_error(TLIT_CB_Team_Access::claim($grant,$session['token'],array('csrf'=>'wrong','member'=>$keys[0],'version'=>0))),'claim requires the current scoped CSRF token');
     $claimed=TLIT_CB_Team_Access::claim($grant,$session['token'],array('csrf'=>$session['csrf'],'member'=>$keys[0],'version'=>0,'lead_id'=>$b));
@@ -91,7 +91,7 @@ try {
     dash_check($calls===$before_render_calls,'dashboard navigation and rendering never call CRM or notification services');
     require_once dirname(__DIR__).'/includes/team-view.php';ob_start();TLIT_CB_Team_View::detail($grant,(array)TLIT_LP_Leads::get($a),$session,$invite['url'],'',false);$html=ob_get_clean();
     dash_check(str_contains($html,'QA B')&&!str_contains($html,'name="operation" value="claim"'),'private lead page shows owner without offering to steal assignment');
-    dash_check(!str_contains(wp_json_encode(TLIT_CB_Lead_Ops::history('LP-'.$a)),$invite['pin'])&&!str_contains(wp_json_encode(TLIT_CB_Lead_Ops::history('LP-'.$a)),$parts['tlit_team_bridge']),'activity never stores PIN or private URL');
+    dash_check(!str_contains(wp_json_encode(TLIT_CB_Lead_Ops::history('LP-'.$a)),$parts['tlit_team_bridge']),'activity never stores private URL or session credentials');
     $result=TLIT_CB_Lead_Ops::erase(true,$cid);dash_check($result===true&&!TLIT_CB_Lead_Ops::history('CB-'.$cid),'privacy erase removes corresponding operations history');
     echo 'PASS '.$checks." dashboard checks.\n";
 } finally {

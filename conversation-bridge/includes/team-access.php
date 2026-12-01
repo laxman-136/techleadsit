@@ -1,11 +1,10 @@
 <?php
-/** Scoped team access: a private, expiring link plus a different PIN for each lead. */
+/** Scoped team access: a private, expiring bearer link restricted to its own lead. */
 if (!defined('ABSPATH')) { exit; }
 
 final class TLIT_CB_Team_Access {
     const OPTION = 'tlit_cb_team_access';
     const SESSION_SECONDS = 1800;
-    const RATE_SECONDS = 900;
     const COOKIE = 'tlit_bridge_team';
 
     public static function register() {
@@ -68,9 +67,6 @@ final class TLIT_CB_Team_Access {
     public static function save_settings(array $input) {
         $old = self::options();
         $enabled = !empty($input['enabled']) ? 1 : 0;
-        if ($enabled && (!function_exists('openssl_encrypt') || !function_exists('openssl_decrypt'))) {
-            return self::error('OpenSSL is required to send private team access codes.');
-        }
         if ($enabled && !TLIT_CB_Qualification::ready()) { return self::error('Update the Landing Page Leads module before enabling team reviews.'); }
         $days = isset($input['days']) && is_scalar($input['days']) ? (int) $input['days'] : 7;
         if (!in_array($days, array(1, 7, 30), true)) { return self::error('Choose a valid link lifetime.'); }
@@ -81,20 +77,6 @@ final class TLIT_CB_Team_Access {
         }
         update_option(self::OPTION, array('enabled' => $enabled, 'days' => $days, 'generation' => $generation), false);
         return true;
-    }
-
-    private static function seal($value) {
-        $iv = random_bytes(12); $tag = '';
-        $body = openssl_encrypt($value, 'aes-256-gcm', hash('sha256', wp_salt('auth') . 'team-bridge-pin', true), OPENSSL_RAW_DATA, $iv, $tag);
-        return $body === false ? '' : base64_encode($iv . $tag . $body);
-    }
-
-    private static function unseal($value) {
-        if (!function_exists('openssl_decrypt')) { return ''; }
-        $raw = base64_decode($value, true);
-        if (!is_string($raw) || strlen($raw) < 29) { return ''; }
-        $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', hash('sha256', wp_salt('auth') . 'team-bridge-pin', true), OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
-        return is_string($plain) ? $plain : '';
     }
 
     private static function token($row) { return self::hash('link|' . $row['identity_key'] . '|' . $row['generation'] . '|' . $row['nonce']); }
@@ -113,7 +95,7 @@ final class TLIT_CB_Team_Access {
         $wpdb->query($wpdb->prepare('DELETE FROM ' . self::table() . ' WHERE expires_at<=%s OR generation<>%s', gmdate('Y-m-d H:i:s'), $o['generation']));
     }
 
-    /** Allocate once per lead. Retries retain the same URL/PIN until expiry. Never puts a PIN in a URL. */
+    /** Allocate once per lead. Retries retain the same private URL until expiry. */
     public static function issue($reference) {
         if (!self::enabled()) { return self::error('Team access is disabled.', 403); }
         if (!is_string($reference) || !preg_match('/^(LP|CB)-([1-9][0-9]{0,17})$/D', $reference, $parts)) { return self::error('Invalid lead reference.'); }
@@ -127,23 +109,16 @@ final class TLIT_CB_Team_Access {
                 $row = array('identity_key' => $reference, 'entity_type' => $parts[1] === 'CB' ? 'chatbot' : 'form', 'entity_id' => (int) $parts[2], 'generation' => $o['generation'], 'nonce' => bin2hex(random_bytes(16)), 'created_at' => gmdate('Y-m-d H:i:s'), 'expires_at' => gmdate('Y-m-d H:i:s', time() + (int) $o['days'] * DAY_IN_SECONDS));
                 if (!self::record($row)) { return self::error('This lead is unavailable.', 404); }
                 $row['token_hash'] = self::hash(self::token($row));
-                $inserted = false;
-                for ($attempt = 0; $attempt < 100; ++$attempt) {
-                    $pin = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
-                    $row['pin_index'] = self::hash('pin|' . $pin);
-                    if ($wpdb->get_var($wpdb->prepare('SELECT id FROM ' . self::table() . ' WHERE pin_index=%s', $row['pin_index']))) { continue; }
-                    $row['pin_hash'] = wp_hash_password($pin); $row['pin_sealed'] = self::seal($pin);
-                    if ($row['pin_sealed'] === '') { break; }
-                    $previous = $wpdb->suppress_errors(true);
-                    $inserted = $wpdb->insert(self::table(), $row) === 1;
-                    $wpdb->suppress_errors($previous);
-                    if ($inserted) { $row['id'] = (int) $wpdb->insert_id; break; }
-                }
-                if (!$inserted) { return self::error('A unique team PIN could not be allocated. The lead remains private.', 503); }
+                // Retain legacy columns for existing installations; no PIN is generated or used.
+                $row['pin_hash']='';$row['pin_sealed']='';
+                $row['pin_index']=self::hash('unused-pin-index|'.$row['nonce']);
+                $previous=$wpdb->suppress_errors(true);
+                try { $inserted=$wpdb->insert(self::table(),$row)===1; }
+                finally { $wpdb->suppress_errors($previous); }
+                if(!$inserted) { return self::error('The private lead link could not be created. Please retry.',503); }
+                $row['id']=(int)$wpdb->insert_id;
             }
-            $pin = self::unseal($row['pin_sealed']);
-            if (!preg_match('/^[0-9]{4}$/D', $pin)) { return self::error('Team access could not be prepared. The lead remains private.', 503); }
-            return array('url' => self::url(self::token($row)), 'pin' => $pin, 'expires_at' => $row['expires_at']);
+            return array('url'=>self::url(self::token($row)), 'expires_at'=>$row['expires_at']);
         } finally { self::unlock($lock); }
     }
 
@@ -151,7 +126,7 @@ final class TLIT_CB_Team_Access {
         if (!self::enabled()) { return $lead; }
         $grant = self::issue($lead['reference'] ?? '');
         if (is_wp_error($grant)) { return $grant; }
-        $lead['url'] = $grant['url']; $lead['team_pin'] = $grant['pin'];
+        $lead['url'] = $grant['url']; unset($lead['team_pin']);
         $lead['team_expires'] = TLIT_LP_Leads::display_date($grant['expires_at']);
         return $lead;
     }
@@ -176,34 +151,14 @@ final class TLIT_CB_Team_Access {
         return $row ? (array) $row : null;
     }
 
-    private static function check_pin($grant, $pin, $ip) {
-        $lock = self::lock('login-rate');
-        if (!$lock) { return self::error('Please wait a moment and try again.', 429); }
-        try {
-            $bucket = (string) floor(time() / self::RATE_SECONDS);
-            $keys = array('grant|' . $grant['id'] => 5, 'ip|' . $ip => 20);
-            foreach ($keys as $scope => $maximum) {
-                $key = 'tlit_bt_rate_' . self::hash($bucket . '|' . $scope);
-                if ((int) get_transient($key) >= $maximum) { return self::error('Too many incorrect attempts. Wait 15 minutes before trying again.', 429); }
-            }
-            if (is_string($pin) && preg_match('/^[0-9]{4}$/D', $pin) && wp_check_password($pin, $grant['pin_hash'])) { return true; }
-            foreach ($keys as $scope => $maximum) {
-                $key = 'tlit_bt_rate_' . self::hash($bucket . '|' . $scope);
-                if (!set_transient($key, (int) get_transient($key) + 1, self::RATE_SECONDS * 2)) { return self::error('Access could not be checked. Please retry.', 503); }
-            }
-            return self::error('The PIN is incorrect. Use the four digits in this lead’s Teams message.', 401);
-        } finally { self::unlock($lock); }
-    }
-
-    public static function login($grant, $pin, $ip) {
-        $grant = self::fresh($grant);
-        if (!$grant || !self::record($grant)) { return self::error('This link is unavailable or has expired.', 404); }
-        $checked = self::check_pin($grant, $pin, $ip);
-        if (is_wp_error($checked)) { return $checked; }
-        $token = bin2hex(random_bytes(32)); $expires = min(time() + self::SESSION_SECONDS, strtotime($grant['expires_at'] . ' UTC'));
-        $session = array('grant_id' => (int) $grant['id'], 'nonce' => $grant['nonce'], 'generation' => $grant['generation'], 'csrf' => bin2hex(random_bytes(32)), 'expires' => $expires);
-        if (!set_transient('tlit_bt_session_' . self::hash($token), $session, max(1, $expires - time()))) { return self::error('A private session could not be started. Please retry.', 503); }
-        return array_merge($session, array('token' => $token));
+    /** Possession of this strong, unexpired link grants access only to its own lead. */
+    public static function open($raw) {
+        $grant=self::find($raw);
+        if(!self::transport_ok()||!$grant||!self::record($grant)) { return self::error('This link is unavailable or has expired.',404); }
+        $token=bin2hex(random_bytes(32));$expires=min(time()+self::SESSION_SECONDS,strtotime($grant['expires_at'].' UTC'));
+        $session=array('grant_id'=>(int)$grant['id'],'nonce'=>$grant['nonce'],'generation'=>$grant['generation'],'csrf'=>bin2hex(random_bytes(32)),'expires'=>$expires);
+        if(!set_transient('tlit_bt_session_'.self::hash($token),$session,max(1,$expires-time()))) { return self::error('A private session could not be started. Please reopen the link.',503); }
+        return array_merge($session,array('token'=>$token));
     }
 
     public static function session($grant, $token) {
@@ -218,17 +173,17 @@ final class TLIT_CB_Team_Access {
 
     public static function claim($grant, $token, array $input) {
         $session = self::session($grant, $token);
-        if (!$session || !hash_equals($session['csrf'], self::scalar($input['csrf'] ?? ''))) { return self::error('Your session has expired. Enter this lead’s PIN again.', 403); }
+        if (!$session || !hash_equals($session['csrf'], self::scalar($input['csrf'] ?? ''))) { return self::error('Your session has expired. Reopen this lead link to start a new session.', 403); }
         $grant = self::fresh($grant);
         if (!$grant || !self::record($grant) || !class_exists('TLIT_CB_Lead_Ops')) { return self::error('This lead is unavailable.', 404); }
         $member = self::scalar($input['member'] ?? ''); $members = TLIT_CB_Lead_Ops::members();
         if (!isset($members[$member])) { return self::error('Select your name before taking this lead.'); }
-        return TLIT_CB_Lead_Ops::assign(TLIT_CB_Lead_Ops::reference($grant['entity_type'],$grant['entity_id']), $member, $members[$member] . ' (self-reported PIN user)', absint($input['version'] ?? 0), true);
+        return TLIT_CB_Lead_Ops::assign(TLIT_CB_Lead_Ops::reference($grant['entity_type'],$grant['entity_id']), $member, $members[$member] . ' (self-reported link user)', absint($input['version'] ?? 0), true);
     }
 
     public static function review($grant, $token, array $input) {
         $session = self::session($grant, $token);
-        if (!$session || !hash_equals($session['csrf'], self::scalar($input['csrf'] ?? ''))) { return self::error('Your session has expired. Open the lead link and enter its PIN again.', 403); }
+        if (!$session || !hash_equals($session['csrf'], self::scalar($input['csrf'] ?? ''))) { return self::error('Your session has expired. Reopen the lead link to start a new session.', 403); }
         $grant = self::fresh($grant);
         if (!$grant || !self::record($grant)) { return self::error('This lead is unavailable.', 404); }
         $status = self::scalar($input['lead_status'] ?? '');
@@ -242,7 +197,7 @@ final class TLIT_CB_Team_Access {
             : TLIT_LP_Leads::save_status((int) $grant['entity_id'], $status, $note, 0, true, $context);
     }
 
-    /** Same PIN session and CSRF checks as a normal review; no browser lead ID. */
+    /** Same lead-scoped session and CSRF checks as a normal review; no browser lead ID. */
     public static function review_response($grant, $token, array $input) {
         $result=self::review($grant,$token,$input);
         if(is_wp_error($result)) { return $result; }
@@ -288,22 +243,21 @@ final class TLIT_CB_Team_Access {
         $session = self::session($grant, $session_token); $error = ''; $notice = '';
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
         if (!in_array($method, array('GET', 'POST'), true)) { status_header(405); header('Allow: GET, POST'); TLIT_CB_Team_View::unavailable(); exit; }
+        if($method==='GET'&&self::scalar($_GET['closed']??'')==='1') { TLIT_CB_Team_View::closed(self::url($raw));exit; }
+        if($method==='GET'&&!$session) {
+            $opened=self::open($raw);
+            if(is_wp_error($opened)) { status_header($opened->get_error_data()['status']??403);TLIT_CB_Team_View::reopen(self::url($raw),$opened->get_error_message());exit; }
+            $session_token=$opened['token'];$session=$opened;
+            self::cookie($cookie,$session_token,$opened['expires']);
+        }
         if ($method === 'POST') {
             $p = wp_unslash($_POST); $operation = self::scalar($p['operation'] ?? '');
             if ($operation === 'login') {
-                $challenge_name = 'tlit_bt_challenge_' . (int) $grant['id'];
-                $challenge = self::scalar($_COOKIE[$challenge_name] ?? '');
-                $valid = preg_match('/^[a-f0-9]{64}$/D', $challenge) && hash_equals(self::hash('challenge|' . $raw . '|' . $challenge), self::scalar($p['csrf'] ?? ''));
-                if (!$valid) { $result = self::error('Reload this page and try again.', 403); }
-                else { $result = self::login($grant, self::scalar($p['pin'] ?? ''), self::scalar($_SERVER['REMOTE_ADDR'] ?? 'unknown')); }
-                if (is_wp_error($result)) { $error = $result->get_error_message(); status_header($result->get_error_data()['status'] ?? 400); }
-                else {
-                    self::logout($session_token); self::cookie($cookie, $result['token'], $result['expires']); self::cookie($challenge_name, '', time() - 3600);
-                    wp_safe_redirect(self::url($raw), 303); exit;
-                }
+                // Cached versions of the old PIN form may still post here. Reopen safely by GET.
+                wp_safe_redirect(self::url($raw),303);exit;
             } elseif ($operation === 'logout') {
-                if ($session && hash_equals($session['csrf'], self::scalar($p['csrf'] ?? ''))) { self::logout($session_token); self::cookie($cookie, '', time() - 3600); wp_safe_redirect(self::url($raw), 303); exit; }
-                $error = 'Your session has expired. Enter this lead’s PIN again.'; status_header(403);
+                if ($session && hash_equals($session['csrf'], self::scalar($p['csrf'] ?? ''))) { self::logout($session_token); self::cookie($cookie, '', time() - 3600); wp_safe_redirect(add_query_arg('closed','1',self::url($raw)), 303); exit; }
+                $error = 'Your session has expired. Reopen this lead link to start a new session.'; status_header(403);
             } elseif ($operation === 'claim') {
                 $result = self::claim($grant, $session_token, $p);
                 if (is_wp_error($result)) { $error = $result->get_error_message(); status_header($result->get_error_data()['status'] ?? 409); }
@@ -320,9 +274,8 @@ final class TLIT_CB_Team_Access {
             } else { $error = 'This action is unavailable.'; status_header(400); }
         }
         if (!$session) {
-            $challenge = bin2hex(random_bytes(32));
-            self::cookie('tlit_bt_challenge_' . (int) $grant['id'], $challenge, time() + 900);
-            TLIT_CB_Team_View::login(self::url($raw), self::hash('challenge|' . $raw . '|' . $challenge), $error);
+            status_header(403);
+            TLIT_CB_Team_View::reopen(self::url($raw),$error?:'Reopen the lead link to start a new session.');
         } else {
             $record = self::record($grant);
             if (!$record) { status_header(404); TLIT_CB_Team_View::unavailable(); exit; }
@@ -350,11 +303,11 @@ final class TLIT_CB_Team_Access {
     public static function settings_view() {
         if (!current_user_can('manage_options')) { return; }
         $o = self::options();
-        echo '<section class="tlit-cb-side-panel tlit-teams-history"><h2>Team access from Teams</h2><p>Each new lead alert can include its own four-digit PIN and a private Bridge link. The link opens only that lead, including its learning goal, conversation and counsellor review.</p>';
+        echo '<section class="tlit-cb-side-panel tlit-teams-history"><h2>Team access from Teams</h2><p>Each lead alert can include a private Bridge link that opens that lead directly, including its learning goal, conversation and counsellor review. No PIN is required.</p>';
         if (isset($_GET['team_saved'])) { echo '<p role="status"><strong>Team access settings saved.</strong></p>'; }
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="tlit_team_access">'; wp_nonce_field('tlit_team_access');
-        echo '<label class="tlit-teams-check"><input type="checkbox" name="enabled" value="1"' . checked(!empty($o['enabled']), true, false) . '> Allow PIN access to individual leads from new Teams alerts</label><p><label for="tlit-team-days">Private link expires after </label><select id="tlit-team-days" name="days">';
+        echo '<label class="tlit-teams-check"><input type="checkbox" name="enabled" value="1"' . checked(!empty($o['enabled']), true, false) . '> Allow direct private-link access to individual leads from Teams alerts</label><p><label for="tlit-team-days">Private link expires after </label><select id="tlit-team-days" name="days">';
         foreach (array(1 => '1 day', 7 => '7 days', 30 => '30 days') as $days => $label) { echo '<option value="' . $days . '"' . selected((int) $o['days'], $days, false) . '>' . esc_html($label) . '</option>'; }
-        echo '</select></p><p>PIN sessions last 30 minutes. Five incorrect attempts per lead lock access for the rest of the 15-minute window. Codes are unique across active links and are included only in the Teams alert. Anyone with that link and PIN can review that lead. Individual staff identity is not verified by a shared alert.</p><p>Saving New or Junk stays in WordPress. Other counsellor statuses use your existing TeleCRM connection when saved. Settings, exports and other leads remain administrator-only.</p><label class="tlit-teams-check"><input type="checkbox" name="revoke" value="1"> Expire all existing team links and signed-in sessions</label><p><button class="button button-primary">Save team access</button></p></form></section>';
+        echo '</select></p><p>Sessions last 30 minutes and are renewed when a valid link is reopened. Anyone with the private link can view and review that lead, including a recipient of a forwarded link. Link expiry and administrator revocation still apply. Individual staff identity is not verified by a shared link.</p><p>Saving New or Junk stays in WordPress. Other counsellor statuses use your existing TeleCRM connection when saved. Settings, exports and other leads remain administrator-only.</p><label class="tlit-teams-check"><input type="checkbox" name="revoke" value="1"> Expire all existing team links and signed-in sessions</label><p><button class="button button-primary">Save team access</button></p></form></section>';
     }
 }

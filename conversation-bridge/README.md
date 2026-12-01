@@ -1,5 +1,7 @@
 # Tech Leads IT Conversation Bridge
 
+Teams lead links open their own lead directly without a four-digit PIN, including existing unexpired links. New alert cards include the private link and expiry without a PIN. Anyone holding or receiving a forwarded link can view and review that lead until expiry or administrator revocation. Server-held sessions and CSRF checks still protect review and ownership actions. Opening does not claim or sync the lead. **Close lead** ends that browser session; reopening a valid link starts a new one. Legacy PIN columns remain for compatibility but no PIN is generated, checked or displayed.
+
 A private WordPress inbox for Lakshmi's course conversations, downloadable Word transcripts and optional outbound integrations.
 
 ## Install and open
@@ -10,7 +12,7 @@ Alternatively, upload the current Conversation Bridge plugin ZIP in **Plugins â†
 
 ## Conversations and downloads
 
-The **Dashboard** tab combines captured Digital Marketing form and chatbot leads, source breakdowns, ownership, PIN opening status, filters, CSV exports and activity history. See [Dashboard operations](DASHBOARD.md) for team setup, counting rules and the review-only CRM boundary.
+The **Dashboard** tab combines captured Digital Marketing form and chatbot leads, source breakdowns, ownership, private-link opening status, filters, CSV exports and activity history. See [Dashboard operations](DASHBOARD.md) for team setup, counting rules and the review-only CRM boundary.
 
 - Search by visitor name, phone or email. Filter by course, language, review status, mobile captured, brochure requested, and an inclusive custom start/end date. Display times, date filters and downloads use IST (Asia/Kolkata), regardless of the WordPress site timezone; database timestamps remain in UTC.
 - The inbox shows each conversation's learning-goal summary. Open a row to see the transcript, visitor details, goal analysis, source and attribution. Mark a conversation New, Reviewed, Contacted or Archived.

@@ -27,6 +27,10 @@ private_view_check($payload['fields']['Remarks']===$row['advisor_note']&&$payloa
 private_view_check(str_contains($payload['actions'][0]['text'],'Actual campaign')&&str_contains($payload['actions'][0]['text'],'Coding answer'),'Keep captured context separately in system notes.');
 $grant=['entity_type'=>'form','entity_id'=>25,'identity_key'=>'LP-25','expires_at'=>'2026-12-07 01:00:00'];
 $session=['csrf'=>str_repeat('a',64)];
+ob_start();TLIT_CB_Team_View::reopen('https://example.invalid/private-lead','Session expired.');$reopen=ob_get_clean();
+private_view_check(!str_contains($reopen,'name="pin"')&&str_contains($reopen,'Reopen lead')&&!str_contains($reopen,'offline@example.invalid'),'Expired sessions reopen without a PIN or exposed contact data.');
+ob_start();TLIT_CB_Team_View::closed('https://example.invalid/private-lead');$closed=ob_get_clean();
+private_view_check(str_contains($closed,'Lead closed')&&!str_contains($closed,'name="pin"'),'Closing offers a direct reopen link without a PIN gate.');
 ob_start();TLIT_CB_Team_View::detail($grant,$row,$session,'https://example.invalid/private-lead','',false);$html=ob_get_clean();
 $dom=new DOMDocument();$dom->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NOERROR|LIBXML_NOWARNING);$xpath=new DOMXPath($dom);
 private_view_check($xpath->query('//form[@data-lp-team-review]//button[@type="submit"]')->length===1&&$xpath->query('//select[@name="lead_status"]/option')->length===18,'One combined private review button and all 18 qualifications.');

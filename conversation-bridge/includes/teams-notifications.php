@@ -212,7 +212,7 @@ final class TLIT_Teams_Notifications {
         foreach(($lead['bant']??array()) as $label=>$answer) $facts[$label]=$answer;
         if($dropoff) { $facts['Progress']=$lead['progress']??'';$facts['Status']=$lead['dropoff_status']??'Incomplete form'; }
         foreach(array('Email'=>'email','Language'=>'language','Learning goal'=>'goal','Submitted from'=>'page') as $label=>$key) { if(!empty($lead[$key])) { $facts[$label]=$lead[$key]; } }
-        if(!empty($lead['team_pin'])) { $facts['Bridge PIN']=$lead['team_pin'];$facts['Bridge access until (IST)']=$lead['team_expires']; }
+        if(!empty($lead['team_expires'])) { $facts['Bridge access until (IST)']=$lead['team_expires']; }
         if(!empty($lead['tracking']['utm_source'])) { $facts['Campaign source']=$lead['tracking']['utm_source']; }
         foreach(TLIT_Attribution::summary($lead['tracking']??array()) as $label=>$value) { $facts[$label]=$value; }
         $facts['Mobile verification']=!empty($lead['verified'])?'OTP verified':'Not OTP verified';
