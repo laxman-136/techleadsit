@@ -4,19 +4,6 @@ const form = document.querySelector('#demo-form');
 const isLocalPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
 const registrationEndpoint = isLocalPreview ? '/api/technical-oic-registration' : 'https://n8n.techleadsit.com/webhook/technical-oic-demo-registration';
 
-const brochureUrl = 'https://lp.techleadsit.com/wp-content/plugins/techleadsit-technical-oic-event/assets/oracle-fusion-technical-oic-brochure.pdf';
-function downloadBrochure(message) {
-  const link = document.createElement('a');
-  link.href = brochureUrl;
-  link.download = 'Tech-Leads-IT-Oracle-Fusion-Technical-OIC-Brochure.pdf';
-  link.className = 'brochure-download';
-  link.textContent = 'Download the brochure again';
-  const note = document.createElement('p');
-  note.textContent = 'Your brochure download is starting. If it does not start, use the link below.';
-  message.append(note, link);
-  link.click();
-}
-
 const demoTime = Date.parse('2026-12-09T20:00:00+05:30');
 function updateCountdown() {
   const remaining = Math.max(0, Math.floor((demoTime - Date.now()) / 1000));
@@ -49,10 +36,9 @@ document.querySelectorAll('[data-register]').forEach(button => {
       return;
     }
     opener = button;
-    const brochure = button.hasAttribute('data-brochure');
-    form.dataset.intent = brochure ? 'brochure' : 'demo';
-    document.querySelector('#form-title').textContent = brochure ? 'Get the course brochure.' : 'Take your next step.';
-    document.querySelector('#form-description').textContent = brochure ? 'Register for the free Technical + OIC demo and download the course brochure automatically.' : 'Oracle Fusion Technical + OIC · 9 December · 8:00 PM IST';
+    form.dataset.intent = 'demo';
+    document.querySelector('#form-title').textContent = 'Take your next step.';
+    document.querySelector('#form-description').textContent = 'Oracle Fusion Technical + OIC · 9 December · 8:00 PM IST';
     form.dispatchEvent(new Event('registration-intent'));
     dialog.showModal();
     document.body.classList.add('modal-open');
@@ -82,7 +68,7 @@ document.querySelectorAll('form').forEach(currentForm => {
   let registered = false;
   currentForm.addEventListener('registration-intent', () => {
     if (submitting) return;
-    originalLabel = currentForm.dataset.intent === 'brochure' ? 'Submit & Download Brochure' : 'Reserve My Free Seat';
+    originalLabel = 'Reserve My Free Seat';
     if (registered) {
       registered = false;
       registrationId = undefined;
@@ -128,7 +114,6 @@ document.querySelectorAll('form').forEach(currentForm => {
       registrationId,
       website: currentForm.elements.website.value
     });
-    const brochureRequested = currentForm.dataset.intent === 'brochure';
     submitting = true;
     submit.disabled = true;
     submit.textContent = 'Reserving your seat…';
@@ -150,7 +135,7 @@ document.querySelectorAll('form').forEach(currentForm => {
       zoomLink.className = 'cta zoom-link';
       zoomLink.textContent = 'Join Zoom Demo ↗';
       message.append(document.createElement('br'), zoomLink);
-      if (brochureRequested) downloadBrochure(message);
+
       
       currentForm.reset();
       otherField.hidden = true;
