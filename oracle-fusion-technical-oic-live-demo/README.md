@@ -9,3 +9,5 @@ The owner's explicit scope retains the original brochure and existing Google She
 Registration continues through the existing Technical + OIC n8n webhook with receipt validation and the original fields. Shared attribution is collected and included in the payload; no new CRM/Teams handoff or production test lead is introduced by this content update. Existing HCM and other course routes are unchanged. Schedule changes must update HTML (including schema), JavaScript confirmation/countdown and the supplied poster together.
 
 Validation: PHP lint, main mock runtime, offline attribution tests, isolated exact-route GET/HEAD tests, desktop/mobile preview, registration popup and empty-field validation. No fabricated testimonials, review links, placement guarantee or three-day demo promise is added.
+
+Update: brochure buttons now open the owner-provided Google Drive viewer in a new tab directly. The PDF is not modified; registration no longer automatically downloads a brochure. Existing demo registration and Sheets endpoint remain unchanged.
