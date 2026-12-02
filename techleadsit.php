@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.44
+ * Version: 1.7.45
  * Author: TechLeadsIT
  */
 
@@ -15,6 +15,7 @@ require_once __DIR__.'/digital-marketing-integration/techleadsit-digital-marketi
 require_once __DIR__.'/digital-marketing-integration/wp-render.php';
 require_once __DIR__.'/landing-page-leads/landing-page-leads.php';
 require_once __DIR__.'/digital-marketing-integration/v2-render.php';
+require_once __DIR__.'/oracle-fusion-technical-oic-live-demo/route.php';
 
 // Shared tracking for every HTML landing/policy route, including early returns.
 // Meta Pixel is managed by the existing GTM container; never initialise it twice here.
