@@ -21,6 +21,8 @@ jobs:
         run: php landing-page-leads/tests/dropoff-review-test.php
       - name: Private team view and call-note Remarks
         run: php conversation-bridge/tests/team-view-test.php
+      - name: Compact Teams lead alerts
+        run: php conversation-bridge/tests/teams-card-test.php
       - name: Bridge sync animation JavaScript syntax
         run: node --check landing-page-leads/sync-feedback.js
       - name: SCM question validation and verification

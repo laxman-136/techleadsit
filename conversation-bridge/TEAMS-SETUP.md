@@ -74,11 +74,11 @@ The Bridge link in a local test lead points to localhost and only works on the c
 | Accepted by Power Automate | HTTP 2xx from the webhook. Check Teams or the flow run history for actual posting. Accepted alerts are not resent. |
 | Retry scheduled | HTTP 429 throttling. Automatic retries use delays of at least 1, 5 and 15 minutes and respect a bounded Retry-After value. |
 | Action needed | A rejected request or exhausted throttle retries. Correct the flow/settings and use Retry alert. |
-| Check flow before retrying | A timeout, 5xx or interrupted worker could have reached the flow. Check the notification ID in Teams and run history; retry only after confirming it was not posted. |
+| Check flow before retrying | A timeout, 5xx or interrupted worker could have reached the flow. Match the notification ID in Bridge history with the Power Automate request’s `Idempotency-Key` header and run history; retry only after confirming it was not posted. |
 | Held | Notifications were disabled or the destination URL changed after this alert was queued. A reviewed manual retry authorizes the current saved endpoint. |
 | Contact unavailable | The underlying record was erased or no longer has valid contact details. |
 
-Power Automate does not automatically deduplicate requests using the `Idempotency-Key` header. The Bridge prevents duplicate local jobs and avoids blind retries after uncertain responses. The notification ID is also included in the card so a counsellor can check a specific delivery.
+Power Automate does not automatically deduplicate requests using the `Idempotency-Key` header. The Bridge prevents duplicate local jobs and avoids blind retries after uncertain responses. Notification IDs remain in Bridge delivery history and the request header; the compact Teams card does not display them.
 
 ## 4. Keep the queue running
 
@@ -106,4 +106,8 @@ Requires an isolated localhost WordPress/MariaDB installation with `WP_HTTP_BLOC
 
 ## Open a lead from Teams
 
-The alert’s private Bridge link opens its own lead directly. No four-digit PIN is required. Existing unexpired links also work. New alerts retain the expiry fact without a PIN. Anyone holding or receiving a forwarded link has access to that one lead until expiry or administrator revocation. Opening does not assign a counsellor or send to TeleCRM; those remain explicit, CSRF-protected actions.
+The alert’s private Bridge link opens its own lead directly. No four-digit PIN is required. Existing unexpired links also work. Anyone holding or receiving a forwarded link has access to that one lead until expiry or administrator revocation. Opening does not assign a counsellor or send to TeleCRM; those remain explicit, CSRF-protected actions.
+
+## Compact alert content
+
+Real form, chatbot and form drop-off alerts show only **Name**, **Course**, **Lead source** and the **Open in WordPress Bridge** action. The lead source uses the existing CRM labels, such as Google Ads, Facebook Ads or Website - Direct. Phone, email, answers, campaign identifiers, timestamps, verification and progress stay in Bridge. This changes future alert formatting without replaying old notifications or changing delivery retries, link expiry or TeleCRM behaviour. The synthetic connection test remains clearly labelled as a test.

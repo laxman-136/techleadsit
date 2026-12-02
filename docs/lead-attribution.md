@@ -4,6 +4,8 @@ Visitor fields stay hidden on public forms. The administrator and authorised con
 
 The 16 mandatory keys are `fbp fbc gclid gbraid wbraid fbclid ga_client_id session_id utm_source utm_medium utm_campaign utm_adgroup utm_term utm_content landing_page referrer`.
 
+The owner-requested Teams alert format (2 December 2026) is intentionally limited to **name, submitted course, normalized lead source and the Bridge access link**. Campaign/ad/ad-set names, contact details, answers, verification and progress remain in the full Bridge record, authorised views, exports and existing CRM handoff; they are not repeated in the Teams message. This is a presentation exception for notifications, not a change to capture or attribution storage.
+
 The shared collector decorates dynamically created forms as well as initial forms. JSON clients must merge `window.TLITAttribution.collect()` into their `tracking` object. URL-encoded clients must copy these fields into the request. The server accepts either a nested tracking object or flat hidden fields. Store the attribution snapshot with the lead, not only the outbound notification.
 
 | Meaning | Name precedence | TeleCRM destination |

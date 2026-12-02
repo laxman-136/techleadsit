@@ -1,6 +1,6 @@
 # Tech Leads IT Conversation Bridge
 
-Teams lead links open their own lead directly without a four-digit PIN, including existing unexpired links. New alert cards include the private link and expiry without a PIN. Anyone holding or receiving a forwarded link can view and review that lead until expiry or administrator revocation. Server-held sessions and CSRF checks still protect review and ownership actions. Opening does not claim or sync the lead. **Close lead** ends that browser session; reopening a valid link starts a new one. Legacy PIN columns remain for compatibility but no PIN is generated, checked or displayed.
+Teams lead links open their own lead directly without a four-digit PIN, including existing unexpired links. Alert cards show only the learner's name, submitted course, lead source and Bridge access button. Source labels reuse the existing TeleCRM classification. Full contact, answers and attribution remain in Bridge. Anyone holding or receiving a forwarded link can view and review that lead until expiry or administrator revocation. Server-held sessions and CSRF checks still protect review and ownership actions. Opening does not claim or sync the lead. **Close lead** ends that browser session; reopening a valid link starts a new one. Legacy PIN columns remain for compatibility but no PIN is generated, checked or displayed.
 
 A private WordPress inbox for Lakshmi's course conversations, downloadable Word transcripts and optional outbound integrations.
 

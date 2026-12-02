@@ -68,10 +68,10 @@ try{
     TLIT_Teams_Notifications::dropoff_check($drop_id);$drop_job=tn_job('dropoff',$drop_id);
     tn_check($drop_job&&$drop_job['state']==='pending','stale form with name and valid mobile queues one drop-off alert');
     $drop_lead=TLIT_Teams_Notifications::lead('dropoff',$drop_id);$drop_card=wp_json_encode(TLIT_Teams_Notifications::card($drop_lead,$drop_job['notification_id']));
-    tn_check(strpos($drop_card,'Form started but not completed')!==false&&strpos($drop_card,'Veera Dropoff QA started filling the form on V1')!==false&&strpos($drop_card,'Step 2 of 7')!==false,'drop-off message includes name, page, mobile context and progress');
+    tn_check(strpos($drop_card,'Veera Dropoff QA')!==false&&strpos($drop_card,'Lead source')!==false&&strpos($drop_card,'Step 2 of 7')===false,'drop-off alert is compact while progress remains in Bridge');
     TLIT_Teams_Notifications::dropoff_check($drop_id);tn_check((int)tn_job('dropoff',$drop_id)['id']===(int)$drop_job['id'],'drop-off checks remain idempotent');
     $before=$calls;TLIT_Teams_Notifications::deliver($drop_job['id']);
-    tn_check($calls===$before+1&&tn_job('dropoff',$drop_id)['state']==='accepted'&&strpos(wp_json_encode($last['body']),'Form started but not completed')!==false,'qualified drop-off reaches Power Automate as its own notification type');
+    tn_check($calls===$before+1&&tn_job('dropoff',$drop_id)['state']==='accepted'&&strpos(wp_json_encode($last['body']),'Veera Dropoff QA')!==false,'qualified drop-off reaches Power Automate as its own notification type');
     $completed=tn_draft('v2');$completed_id=(int)$completed['draft_id'];$completed_row=TLIT_LP_Leads::get_draft($completed_id);TLIT_LP_Leads::complete_draft($completed_row->request_id,999999);
     $wpdb->update(TLIT_LP_Leads::draft_table(),array('updated_at'=>gmdate('Y-m-d H:i:s',time()-TLIT_Teams_Notifications::DROPOFF_SECONDS-5)),array('id'=>$completed_id));
     TLIT_Teams_Notifications::dropoff_check($completed_id);tn_check(tn_job('dropoff',$completed_id)===null,'completed forms cancel their pending drop-off alert');
@@ -80,10 +80,10 @@ try{
     TLIT_Teams_Notifications::dropoff_check($missing_id);tn_check(tn_job('dropoff',$missing_id)===null,'drop-off without both name and valid mobile never notifies Teams');
     TLIT_Teams_Notifications::deliver($first['id']);$before=$calls;TLIT_Teams_Notifications::deliver($first['id']);
     tn_check($calls===$before&&tn_job('form',$first['entity_id'])['state']==='accepted','accepted notification is never automatically resent');
-    tn_check(strpos(wp_json_encode($last['body']),'Successful landing-page submission')!==false,'completed form uses the successful-submission notification template');
+    tn_check(strpos(wp_json_encode($last['body']),'New lead')!==false,'completed form uses the compact lead notification template');
     tn_check($last['body']['type']==='message'&&$last['body']['attachments'][0]['contentType']==='application/vnd.microsoft.card.adaptive','Teams webhook receives the official message and adaptive-card envelope');
     tn_check(($last['args']['redirection']??null)===0&&!isset($last['args']['headers']['Authorization']),'Anyone webhook uses no bearer token and never follows redirects');
-    $card=wp_json_encode($last['body']);tn_check(strpos($card,'Submitted (IST)')!==false&&strpos($card,'Campaign source')!==false&&strpos($card,'Open in WordPress Bridge')!==false,'alert includes IST, source and a private Bridge link');
+    $card=wp_json_encode($last['body']);tn_check(strpos($card,'Lead source')!==false&&strpos($card,'Open in WordPress Bridge')!==false&&strpos($card,'Submitted (IST)')===false&&strpos($card,'Campaign source')===false,'alert includes only compact details and a Bridge link');
     tn_check(strpos($card,'Synthetic Teams QA')!==false&&strpos($card,'verification_code')===false&&strpos($card,'session_hash')===false,'only approved lead fields are included');
     $token=substr(hash('sha256','teams-'.$run),0,48);$event=array('session'=>$token,'event_id'=>'intro','course'=>'digital_marketing','source_url'=>home_url('/ai-powered-digital-marketing-training/'),'contact'=>array('name'=>'Synthetic Chat QA'),'language'=>'English','stage'=>'question','messages'=>array());
     do_action('tlit_cb_capture',$event);$chat=TLIT_CB_Store::for_session($token);$chats[]=$cid=(int)$chat['id'];
@@ -92,9 +92,9 @@ try{
     tn_check($chat_job&&$chat_job['state']==='pending'&&empty(TLIT_CB_Store::get($cid)['lead_id']),'chat phone capture queues without qualification or an LP duplicate');
     do_action('tlit_cb_capture',$event);$event['event_id']='next-question';do_action('tlit_cb_capture',$event);
     tn_check(tn_job('chatbot',$cid)['id']===$chat_job['id'],'chat retries and later conversation turns keep one alert');
-    TLIT_Teams_Notifications::deliver($chat_job['id']);$facts=array_column($last['body']['attachments'][0]['content']['body'][2]['facts'],'value','title');
-    tn_check(strpos(wp_json_encode($last['body']),'New chatbot lead')!==false,'chatbot contact uses its own notification template');
-    tn_check(($facts['Page version']??'')==='V3'&&!isset($facts['Email']),'chat alert keeps page attribution and permits missing email');
+    TLIT_Teams_Notifications::deliver($chat_job['id']);$blocks=array_column($last['body']['attachments'][0]['content']['body'],null,'type');$facts=array_column($blocks['FactSet']['facts'],'value','title');
+    tn_check(strpos(wp_json_encode($last['body']),'Synthetic Chat QA')!==false,'chatbot contact uses the same compact notification format');
+    tn_check(array_keys($facts)===array('Name','Course','Lead source')&&$facts['Course']==='AI Powered Digital Marketing'&&!isset($facts['Email']),'chat alert shows only compact details and permits missing email');
     $brochure=TLIT_CB_Qualification::brochure($token,array('name'=>'Synthetic Chat QA','phone'=>'+447700900456','email'=>'brochure-'.$run.'@example.invalid','page_variant'=>'v3'));
     tn_check(!is_wp_error($brochure),'chat brochure saved through canonical lead adapter');$leads[]=$brochure['lead_id'];
     tn_check(tn_job('form',$brochure['lead_id'])===null&&tn_job('chatbot',$cid)['id']===$chat_job['id'],'brochure and chatbot contact share one alert identity');
@@ -115,7 +115,7 @@ try{
     tn_check(strpos($last['url'],'rotated=1')!==false,'authorized retry uses the new endpoint');
     foreach(array('forbidden'=>'failed','server'=>'uncertain','redirect'=>'failed') as $failure=>$state){list($failed)=tn_form();$job=tn_job('form',$failed['lead_id']);$mode=$failure;TLIT_Teams_Notifications::deliver($job['id']);tn_check(tn_job('form',$failed['lead_id'])['state']===$state,'provider '.$failure.' has a safe visible outcome');}
     $mode='accepted';$before=$calls;tn_check(TLIT_Teams_Notifications::test()===true&&$calls===$before+1,'synthetic connection test reaches the mocked flow');
-    tn_check(strpos(wp_json_encode($last['body']),'TEST ONLY')!==false&&!isset($last['body']['attachments'][0]['content']['actions']),'test never uses a real visitor or Bridge link');
+    tn_check(strpos(wp_json_encode($last['body']),'TEST')!==false&&strpos(wp_json_encode($last['body']),'Synthetic test only.')!==false&&!isset($last['body']['attachments'][0]['content']['actions']),'test is clearly labelled and never uses a real visitor or Bridge link');
     $_GET=array();ob_start();TLIT_Teams_Notifications::render();$html=ob_get_clean();
     tn_check(strpos($html,'synthetic-secret-only')===false&&strpos($html,'LEAK_THIS_WEBHOOK_SECRET')===false,'admin UI never exposes signed URL or provider response bodies');
     tn_check(strpos($html,'Accepted by Power Automate')!==false&&strpos($html,'Save notification settings')!==false,'settings and honest delivery status render');

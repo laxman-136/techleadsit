@@ -204,26 +204,26 @@ final class TLIT_Teams_Notifications {
         // Teams supports Markdown in facts. Keep visitor-controlled values literal.
         return str_replace(array('\\','*','_','[',']','`'),array('\\\\','\\*','\\_','\\[','\\]','\\`'),$text);
     }
+    private static function lead_source($tracking) {
+        $tracking=is_array($tracking)?$tracking:array();
+        if(function_exists('tlit_lp_schema_lead_fields')) {
+            // Reuse the existing CRM classification without changing captured data.
+            $fields=tlit_lp_schema_lead_fields(array('tracking'=>$tracking),'','','','','');
+            return $fields['Lead Source'];
+        }
+        $source=is_scalar($tracking['utm_source']??null)?sanitize_text_field((string)$tracking['utm_source']):'';
+        return $source!==''&&strtolower($source)!=='direct'?$source:'Website - Direct';
+    }
     public static function card(array $lead,$notification_id,$test=false) {
-        $event=$lead['event']??'form';$dropoff=$event==='dropoff';$chatbot=$event==='chatbot';$stamp=strtotime(($dropoff?($lead['updated']??''):($lead['created']??'')).' UTC');
         $variant=$lead['variant']??'';
         $course=is_callable(array('TLIT_LP_Leads','course_name'))?TLIT_LP_Leads::course_name($variant):'AI Powered Digital Marketing';
-        $facts=array('Name'=>$lead['name'],'Mobile'=>$lead['phone'],'Course'=>$course,'Page version'=>strtoupper($variant),'Enquiry'=>$lead['source'],($dropoff?'Last activity (IST)':'Submitted (IST)')=>$stamp===false?'Not recorded':wp_date('d M Y, g:i a',$stamp,new DateTimeZone('Asia/Kolkata')));
-        foreach(($lead['bant']??array()) as $label=>$answer) $facts[$label]=$answer;
-        if($dropoff) { $facts['Progress']=$lead['progress']??'';$facts['Status']=$lead['dropoff_status']??'Incomplete form'; }
-        foreach(array('Email'=>'email','Language'=>'language','Learning goal'=>'goal','Submitted from'=>'page') as $label=>$key) { if(!empty($lead[$key])) { $facts[$label]=$lead[$key]; } }
-        if(!empty($lead['team_expires'])) { $facts['Bridge access until (IST)']=$lead['team_expires']; }
-        if(!empty($lead['tracking']['utm_source'])) { $facts['Campaign source']=$lead['tracking']['utm_source']; }
-        foreach(TLIT_Attribution::summary($lead['tracking']??array()) as $label=>$value) { $facts[$label]=$value; }
-        $facts['Mobile verification']=!empty($lead['verified'])?'OTP verified':'Not OTP verified';
-        $facts['Reference']=$lead['reference'];$facts['Notification ID']=$notification_id;
-        $items=array();foreach($facts as $title=>$value) { if($value!=='') { $items[]=array('title'=>$title,'value'=>self::text($value)); } }
-        $title=$dropoff?'Form started but not completed':($chatbot?'New chatbot lead':'Successful landing-page submission');
-        $summary=$dropoff?self::text($lead['name']).' started filling the form on '.strtoupper(self::text($lead['variant']??'the landing page')).' but did not complete it.':($chatbot?'A chatbot visitor shared a valid mobile number and is ready for contact.':'A landing-page enquiry was submitted successfully and is ready for your team to contact.');
-        $card=array('$schema'=>'http://adaptivecards.io/schemas/adaptive-card.json','type'=>'AdaptiveCard','version'=>'1.2','body'=>array(
-            array('type'=>'TextBlock','text'=>$test?'TEST — Teams notifications connected':$title,'weight'=>'Bolder','size'=>'Medium','wrap'=>true),
-            array('type'=>'TextBlock','text'=>$test?'Synthetic test only. No visitor was submitted and no CRM action was taken.':$summary,'wrap'=>true),
-            array('type'=>'FactSet','facts'=>$items)));
+        // The alert is intentionally compact; full contact, answers and attribution stay in Bridge.
+        $facts=array('Name'=>$lead['name']??'Not recorded','Course'=>$course,'Lead source'=>self::lead_source($lead['tracking']??array()));
+        $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
+        $body=array(array('type'=>'TextBlock','text'=>$test?'TEST — Teams notifications connected':'New lead','weight'=>'Bolder','size'=>'Medium','wrap'=>true));
+        if($test) { $body[]=array('type'=>'TextBlock','text'=>'Synthetic test only. No visitor was submitted and no CRM action was taken.','wrap'=>true); }
+        $body[]=array('type'=>'FactSet','facts'=>$items);
+        $card=array('$schema'=>'http://adaptivecards.io/schemas/adaptive-card.json','type'=>'AdaptiveCard','version'=>'1.2','body'=>$body);
         if(!$test&&!empty($lead['url'])) { $card['actions']=array(array('type'=>'Action.OpenUrl','title'=>'Open in WordPress Bridge','url'=>$lead['url'])); }
         return array('type'=>'message','attachments'=>array(array('contentType'=>'application/vnd.microsoft.card.adaptive','contentUrl'=>null,'content'=>$card)));
     }

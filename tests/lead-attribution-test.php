@@ -28,11 +28,11 @@ foreach(array('google','facebook') as $source) {
     foreach(array_keys($fields) as $key) verify_attribution(!preg_match('/enrol|payment|amount_paid/i',$key),'Counsellor enrolment/payment fields must stay untouched.');
     if($source==='facebook') { verify_attribution($fields['facebook_campaign']==='SCM November Campaign'&&$fields['facebook_ad']==='SCM Consultant Video'&&$fields['facebook_ad_set_name']==='SCM Freshers','Map explicit Meta names to the existing workspace fields.'); }
     $card=TLIT_Teams_Notifications::card(array('event'=>'form','name'=>$row->name,'phone'=>$row->phone,'variant'=>'oracle_scm','source'=>'General form','created'=>$row->created_at,'tracking'=>$normalized,'reference'=>'LP-123'), 'offline-notification');
-    $facts=array_column($card['attachments'][0]['content']['body'][2]['facts'],'value','title');
-    verify_attribution($facts['Campaign name']==='SCM November Campaign'&&$facts['Ad name']==='SCM Consultant Video'&&$facts['Ad set / ad group name']==='SCM Freshers','Teams must show all three names.');
+    $blocks=array_column($card['attachments'][0]['content']['body'],null,'type');$facts=array_column($blocks['FactSet']['facts'],'value','title');
+    verify_attribution(array_keys($facts)===array('Name','Course','Lead source')&&$facts['Course']==='Oracle Fusion SCM'&&$facts['Lead source']===$fields['Lead Source'],'Teams shows the requested compact details while full attribution stays in Bridge and CRM.');
     foreach(array('form','chatbot','dropoff') as $event) {
         $body=json_encode(TLIT_Teams_Notifications::card(array('event'=>$event,'source'=>'General form','name'=>$row->name,'phone'=>$row->phone,'created'=>$row->created_at,'tracking'=>$tracking,'reference'=>'QA'), 'offline'));
-        verify_attribution(str_contains($body,'SCM Consultant Video')&&!str_contains($body,'MUST-NOT-LEAK'),'Every Teams event must use approved attribution only.');
+        verify_attribution(str_contains($body,'Lead source')&&!str_contains($body,'SCM Consultant Video')&&!str_contains($body,'MUST-NOT-LEAK'),'All Teams event types use compact alerts without extra attribution or private data.');
     }
     ob_start();(new ReflectionMethod('TLIT_CB_Admin','attribution'))->invoke(null,array('tracking_json'=>json_encode($tracking)));$html=ob_get_clean();
     verify_attribution(str_contains($html,'SCM Consultant Video')&&str_contains($html,'Analytics session ID')&&!str_contains($html,'MUST-NOT-LEAK'),'Administrator attribution must show captured fields without private data.');

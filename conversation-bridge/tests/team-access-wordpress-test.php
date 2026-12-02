@@ -80,8 +80,8 @@ try {
     $before=$calls;
     $prepared = TLIT_CB_Team_Access::for_notification(TLIT_Teams_Notifications::lead('form', $first));
     $card = TLIT_Teams_Notifications::card($prepared, 'qa-' . $run)['attachments'][0]['content'];
-    $facts = array_column($card['body'][2]['facts'], 'value', 'title');
-    team_check(!isset($facts['Bridge PIN'])&&isset($facts['Bridge access until (IST)'])&&$facts['Learning goal']==='Grow my business'&&$card['actions'][0]['url']===$invite['url'], 'Teams message contains the direct lead link and expiry without a PIN');
+    $blocks=array_column($card['body'],null,'type');$facts=array_column($blocks['FactSet']['facts'],'value','title');
+    team_check(array_keys($facts)===array('Name','Course','Lead source')&&$card['actions'][0]['url']===$invite['url'], 'Teams message contains only compact lead details and the direct scoped link');
     team_check($calls === $before, 'creating an alert does not qualify or send a lead');
     require_once dirname(__DIR__) . '/includes/team-view.php';
     ob_start(); TLIT_CB_Team_View::reopen($invite['url'],'Session expired.'); $gate = ob_get_clean();
