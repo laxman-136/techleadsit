@@ -31,7 +31,7 @@ document.querySelectorAll('[data-register]').forEach(button => {
     opener = button;
     dialog.showModal();
     document.body.classList.add('modal-open');
-    form.elements.name.focus();
+    (form.querySelector('.zoom-link') || form.querySelector('[data-digit]:enabled') || form.elements.name).focus();
   });
 });
 document.querySelector('.close').addEventListener('click', () => dialog.close());
@@ -71,93 +71,151 @@ function trackRegistration(receipt, form, source) {
   try { sessionStorage.setItem(key, '1'); } catch { /* The form also blocks repeat submissions. */ }
 }
 
+function bindDigits(inputs) {
+  function write(start, raw) {
+    const digits = raw.replace(/\D/g, '').slice(0, inputs.length);
+    if (!digits) { inputs[start].value = ''; return; }
+    if (digits.length === inputs.length) start = 0;
+    [...digits].slice(0, inputs.length - start).forEach((digit, offset) => {
+      inputs[start + offset].value = digit;
+    });
+    const next = inputs[Math.min(start + digits.length, inputs.length - 1)];
+    next.focus();
+    next.select();
+  }
+  inputs.forEach((input, index) => {
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('click', () => input.select());
+    input.addEventListener('input', () => write(index, input.value));
+    input.addEventListener('paste', event => {
+      event.preventDefault();
+      write(index, event.clipboardData.getData('text'));
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Backspace' && !input.value && index > 0) {
+        event.preventDefault();
+        inputs[index - 1].value = '';
+        inputs[index - 1].focus();
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        inputs[Math.max(0, Math.min(3, index + (event.key === 'ArrowLeft' ? -1 : 1)))].focus();
+      }
+    });
+  });
+}
+
 function enableRegistration(form) {
   const fields = form.elements;
   const submit = form.querySelector('[type="submit"]');
   const status = form.querySelector('[role="status"]');
+  const details = form.querySelector('[data-details]');
   const verification = form.querySelector('[data-verification]');
+  const inputs = Array.from(form.querySelectorAll('[data-digit]'));
   const resend = form.querySelector('[data-resend]');
+  const step = form.querySelector('[data-step]');
+  const title = form.querySelector('[data-title]');
+  const caption = form.querySelector('[data-caption]');
+  const schedule = caption.textContent;
   const source = form.id === 'inline-demo-form' ? 'inline' : 'popup';
   let registrationId = crypto.randomUUID();
-  let tracking, challenge, busy = false, complete = false;
-  function showStep() {
-    verification.hidden = !challenge;
-    fields.otp.disabled = !challenge;
-    fields.otp.required = Boolean(challenge);
-    submit.textContent = challenge ? 'Verify & reserve my seat' : 'Send SMS code';
+  let tracking, challenge, busy = false, complete = false, resendAt = 0, timer;
+  bindDigits(inputs);
+
+  function updateResend() {
+    const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+    resend.disabled = !!seconds || busy;
+    resend.textContent = seconds ? 'Resend in ' + seconds + 's' : 'Resend code';
+    if (!seconds) clearInterval(timer);
   }
-  showStep();
+  function render() {
+    details.hidden = !!challenge || complete;
+    verification.hidden = !challenge || complete;
+    inputs.forEach(input => {
+      input.disabled = verification.hidden;
+      input.required = !verification.hidden;
+    });
+    step.hidden = complete;
+    step.textContent = challenge ? 'Step 2 of 2 · Mobile verification' : 'Step 1 of 2 · Your details';
+    title.textContent = complete ? 'Your seat is reserved' : challenge ? 'Confirm your mobile number' : 'Reserve your free seat';
+    caption.textContent = challenge && !complete ? 'Enter the code we sent to +91 ' + fields.mobile.value + '.' : schedule;
+    submit.hidden = complete;
+    submit.disabled = busy || complete || !config || !window.TLITAttribution;
+    submit.textContent = challenge ? 'Confirm my seat' : 'Continue to verification';
+    updateResend();
+  }
+  render();
   if (!config || !window.TLITAttribution) {
-    status.textContent = 'Registration could not load. Refresh this page to try again.';
+    status.textContent = 'Refresh this page to load registration.';
     return;
   }
-  status.textContent = '';
-  submit.disabled = false;
-
-  form.addEventListener('input', event => {
-    if (event.target === fields.otp || event.target.type === 'hidden' || complete || busy) return;
-    // Edits start a new registration. A retry of unchanged data keeps its ID and attribution.
-    registrationId = crypto.randomUUID();
+  details.addEventListener('input', event => {
+    if (event.target.type !== 'hidden') registrationId = crypto.randomUUID();
+  });
+  form.querySelector('[data-edit]').addEventListener('click', () => {
+    if (busy) return;
+    clearInterval(timer);
     challenge = null;
-    fields.otp.value = '';
-    showStep();
+    inputs.forEach(input => { input.value = ''; });
     status.textContent = '';
+    render();
+    fields.mobile.focus();
+    fields.mobile.select();
   });
 
   async function sendOrVerify(sendCode) {
     if (busy || complete || fields.website.value) return;
-    if (sendCode) fields.otp.required = false;
-    const valid = form.reportValidity();
-    fields.otp.required = Boolean(challenge);
-    if (!valid) return;
-    const record = {registrationId, intent: 'demo', source, name: fields.name.value.trim(),
-      phone: '+91' + fields.mobile.value, email: fields.email.value.trim(), goal: fields.careerObjective.value};
+    if ((!challenge || !sendCode) && !form.reportValidity()) return;
+    const record = {registrationId, intent:'demo', source, name:fields.name.value.trim(),
+      phone:'+91' + fields.mobile.value, email:fields.email.value.trim(), goal:fields.careerObjective.value};
     tracking ||= window.TLITAttribution.collect();
     busy = true;
-    const controls = Array.from(fields).filter(field => !field.disabled && field.type !== 'hidden');
-    controls.forEach(field => { field.disabled = true; });
-    form.setAttribute('aria-busy', 'true');
-    status.textContent = sendCode ? 'Sending your SMS code…' : 'Verifying and saving your seat…';
+    form.inert = true;
+    form.setAttribute('aria-busy','true');
+    submit.disabled = true;
+    submit.textContent = sendCode ? 'Sending code…' : 'Confirming your seat…';
+    status.textContent = '';
+    delete status.dataset.error;
     try {
       if (sendCode) {
-        const result = await post(config.otp, {registrationId, intent: record.intent, source, name: record.name, phone: record.phone});
-        if (!/^[a-f0-9]{48}$/.test(result.challenge || '')) throw new Error('The SMS could not be confirmed. Try again.');
+        const result = await post(config.otp, {registrationId, intent:record.intent, source, name:record.name, phone:record.phone});
+        if (!/^[a-f0-9]{48}$/.test(result.challenge || '')) throw new Error('Please request a new code.');
+        const wasResend = !!challenge;
         challenge = result.challenge;
-        fields.otp.value = '';
-        status.textContent = 'Enter the four-digit code sent to ' + record.phone + '. It expires in five minutes.';
+        inputs.forEach(input => { input.value = ''; });
+        resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
+        clearInterval(timer);
+        timer = setInterval(updateResend, 1000);
+        if (wasResend) status.textContent = 'A new code is on its way. Use the latest message.';
       } else {
-        const result = await post(config.submit, {...record, tracking, challenge, otp: fields.otp.value});
+        const otp = inputs.map(input => input.value).join('');
+        const result = await post(config.submit, {...record, tracking, challenge, otp});
         if (result.registrationId !== registrationId || !/^LP-[1-9]\d*$/.test(result.receipt) ||
             typeof result.joinUrl !== 'string' || !/^https:\/\/zoom\.us\/j\/\d+$/.test(result.joinUrl)) {
           throw new Error('Your registration could not be confirmed. Please try again.');
         }
         complete = true;
+        clearInterval(timer);
+        inputs.forEach(input => { input.value = ''; });
         const link = document.createElement('a');
         link.href = result.joinUrl;
         link.className = 'cta zoom-link';
         link.textContent = 'Join the Zoom demo';
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
-        status.textContent = 'Your seat is reserved. ';
-        status.append(link);
-        verification.hidden = true;
-        fields.otp.value = '';
-        submit.textContent = 'Seat reserved';
-        try { trackRegistration(result.receipt, form, source); } catch { /* A tracking failure cannot undo a saved seat. */ }
+        status.replaceChildren(link);
+        try { trackRegistration(result.receipt, form, source); } catch { /* The seat is already saved. */ }
       }
     } catch (error) {
+      status.dataset.error = 'true';
       status.textContent = error instanceof TypeError || error.name === 'AbortError' || error instanceof SyntaxError
         ? 'We couldn’t confirm the request. Please try again.' : error.message;
     } finally {
       busy = false;
+      form.inert = false;
       form.removeAttribute('aria-busy');
-      if (!complete) {
-        controls.forEach(field => { field.disabled = false; });
-        showStep();
-        if (challenge) fields.otp.focus();
-      } else {
-        status.focus();
-      }
+      render();
+      if (complete) status.querySelector('a').focus();
+      else if (challenge) (inputs.find(input => !input.value) || inputs[0]).focus();
     }
   }
   form.addEventListener('submit', event => { event.preventDefault(); sendOrVerify(!challenge); });

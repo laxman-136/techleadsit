@@ -30,7 +30,7 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
         }
         if (url.origin === host && url.pathname.endsWith('/scm-event-otp')) {
           codes.push(req.postDataJSON());
-          return route.fulfill({json:{success:true, challenge}});
+          return route.fulfill({json:{success:true, challenge, resendAfter:1}});
         }
         if (url.origin === host && url.pathname.endsWith('/scm-event-registration')) {
           const data=req.postDataJSON(); saves.push(data);
@@ -50,13 +50,40 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       await form.locator('[name=mobile]').fill('9876543210');
       await form.locator('[name=careerObjective]').nth(1).check();
       await submit.click();
-      await form.locator('[name=otp]').waitFor({state:'visible'});
+      const digits = form.locator('[data-digit]');
+      await digits.first().waitFor({state:'visible'});
+      assert.equal(await digits.count(),4);
+      assert.ok(await form.locator('[data-details]').isHidden());
+      assert.equal(await submit.textContent(), 'Confirm my seat');
+      assert.ok(await form.locator('[data-resend]').isDisabled());
+      assert.equal(codes[0].phone, '+919876543210');
+      await form.getByRole('button',{name:'Change mobile number'}).click();
+      await form.locator('[name=mobile]').fill('9876543201');
+      assert.equal(await form.locator('[name=email]').inputValue(),'qa@example.invalid');
+      await submit.click();
+      await digits.first().waitFor();
+      await form.locator('[data-resend]').click();
+      await form.getByText('A new code is on its way. Use the latest message.').waitFor();
+      assert.equal(codes.length,3);
+      assert.equal(codes[2].phone, '+919876543201');
+      await digits.first().pressSequentially('029');
+      assert.ok(await digits.nth(3).evaluate(el=>el===document.activeElement));
+      await digits.nth(3).press('Backspace');
+      assert.equal(await digits.nth(2).inputValue(),'');
+      await submit.click();
+      assert.equal(saves.length,0);
+      await digits.first().fill('0123'); // Mobile one-time-code autofill.
+      assert.deepEqual(await digits.evaluateAll(items=>items.map(el=>el.value)), ['0','1','2','3']);
+      await digits.nth(1).evaluate(el=>{
+        const clip=new DataTransfer(); clip.setData('text/plain','0456');
+        el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:clip}));
+      });
+      assert.deepEqual(await digits.evaluateAll(items=>items.map(el=>el.value)), ['0','4','5','6']);
       assert.equal(saves.length,0);
       const events=()=>page.evaluate(()=>window.dataLayer || []);
       assert.equal((await events()).length,0);
       const hiddenKeys=await page.evaluate(()=>window.TLITAttribution.keys);
       for (const message of ['Incorrect code.', 'Your registration could not be confirmed. Please try again.']) {
-        await form.locator('[name=otp]').fill('1234');
         await submit.click();
         await form.getByText(message,{exact:true}).waitFor();
         assert.equal((await events()).length,0);
@@ -64,7 +91,7 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       }
       await submit.click();
       await form.locator('a.zoom-link').waitFor();
-      assert.equal(codes.length,1);
+      assert.equal(codes.length,3);
       assert.deepEqual(unexpected,[]);
       assert.equal(saves.length,3);
       assert.equal(new Set(saves.map(body=>body.registrationId)).size,1);
@@ -75,6 +102,7 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       assert.equal(saved.tracking.landing_page,host+slug);
       assert.equal(saved.source,source);
       assert.equal(saved.challenge,challenge);
+      assert.equal(saved.otp,'0456');
       const tracked=await events();
       assert.equal(tracked.length,1);
       assert.equal(tracked[0].event,'form_submitted');
