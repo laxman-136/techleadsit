@@ -187,6 +187,11 @@ function techleadsit_route_landing_pages() {
                 if ($slug === 'oracle-fusion-financials-course-online' || str_starts_with($slug, 'oracle-fusion-financials-course-online/')) {
                     $asset_url=plugin_dir_url(__FILE__).'oracle-financials-landing/';
                     if($slug==='oracle-fusion-financials-course-online') {
+                        $options = techleadsit_get_course_options('financials');
+                        if (empty($options['financials_show_demo_date'])) {
+                            $html_content = preg_replace('~<!-- demo-date -->.*?<!-- /demo-date -->~s', '', $html_content);
+                            $html_content = str_replace('header wrap header-with-countdown', 'header wrap', $html_content);
+                        }
                         $config='<script>window.FINANCIALS_FORM_CONFIG={otpRequired:'.(tlit_financials_otp_required()?'true':'false').'};</script>';
                         $html_content=str_replace('</head>',$config.'</head>',$html_content);
                     }
@@ -1827,6 +1832,7 @@ function techleadsit_get_courses_registry() {
             'defaults' => array(
                 'countdown_enabled' => 1,
                 'countdown_text' => 'Next Financials Batch starts soon!',
+                'financials_show_demo_date' => 0,
                 'countdown_target_datetime' => '2026-10-05T20:00',
                 'countdown_seats_count' => '5',
                 'batch_section_enabled' => 1,
@@ -1971,6 +1977,11 @@ function techleadsit_sanitize_course_settings($input) {
     $courses = techleadsit_get_courses_registry();
     $slugs = $courses[$course_id]['slugs'] ?? array();
 
+    if ($course_id === 'financials') {
+        $show_date = $input['financials_show_demo_date'] ?? techleadsit_get_course_options('financials')['financials_show_demo_date'];
+        $sanitized['financials_show_demo_date'] = in_array($show_date, array('1', 1, true), true) ? 1 : 0;
+    }
+
     if ($course_id === 'scm') {
         foreach (techleadsit_get_scm_schedule() as $key => $previous) {
             $date = techleadsit_parse_scm_datetime($input[$key] ?? null);
@@ -2080,6 +2091,7 @@ function techleadsit_render_multi_course_settings_page() {
         <p id="tl-feedback" class="tl-feedback" role="status" aria-live="polite">Choose a preset or edit the settings below.</p>
         <nav class="tl-section-nav" aria-label="Settings sections">
             <?php if ($active_tab === 'scm') : ?><a href="#tl-scm-live-demo">SCM landing page demo details</a><?php endif; ?>
+            <?php if ($active_tab === 'financials') : ?><a href="#tl-financials-demo">Financials course demo date</a><?php endif; ?>
             <a href="#tl-countdown">Countdown banner</a><a href="#tl-batch">Batch schedule</a><a href="#tl-verification">Phone verification</a><a href="#tl-pages">Connected pages</a>
         </nav>
         <form method="post" action="options.php" id="techleadsitForm">
@@ -2094,6 +2106,18 @@ function techleadsit_render_multi_course_settings_page() {
             <?php endif; ?>
 
             <input type="hidden" name="techleadsit_course_settings_<?php echo esc_attr($active_tab); ?>[course_id]" value="<?php echo esc_attr($active_tab); ?>">
+
+            <?php if ($active_tab === 'financials') : ?>
+            <section class="tl-panel" id="tl-financials-demo" aria-labelledby="tl-financials-demo-title">
+                <h2 id="tl-financials-demo-title">Financials course demo date</h2>
+                <input type="hidden" name="techleadsit_course_settings_financials[financials_show_demo_date]" value="0">
+                <label for="field_financials_show_demo_date">
+                    <input type="checkbox" id="field_financials_show_demo_date" name="techleadsit_course_settings_financials[financials_show_demo_date]" value="1" <?php checked(1, $opts['financials_show_demo_date']); ?> aria-describedby="tl-financials-demo-help">
+                    Show demo date and countdown
+                </label>
+                <p class="description" id="tl-financials-demo-help">Controls the date, time and countdown on the <a href="<?php echo esc_url(home_url('/oracle-fusion-financials-course-online/')); ?>">Financials course landing page</a>.</p>
+            </section>
+            <?php endif; ?>
 
             <?php if ($active_tab === 'scm') : ?>
             <section class="tl-panel" id="tl-scm-live-demo" aria-labelledby="tl-scm-live-demo-title" style="padding: 24px; margin-bottom: 24px">

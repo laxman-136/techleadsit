@@ -28,7 +28,11 @@ function home_url($path = '') { return (getenv('TLIT_TEST_SITE_URL') ?: 'https:/
 function admin_url($path = '') { return 'https://techleadsit.com/wp-admin/' . $path; }
 function add_query_arg($args, $url, $target = null) { if (!is_array($args)) { $args = array($args=>$url); $url=$target; } return $url . (strpos($url,'?')===false?'?':'&') . http_build_query($args); }
 function current_user_can($capability) { return true; }
-function checked($checked, $current = true, $echo = true) { return $checked == $current ? 'checked="checked"' : ''; }
+function checked($checked, $current = true, $echo = true) {
+    $attribute = $checked == $current ? 'checked="checked"' : '';
+    if ($echo) echo $attribute;
+    return $attribute;
+}
 function submit_button($text = null, $type = 'primary', $name = 'submit', $wrap = true, $other_attributes = null) {}
 function settings_fields($option_group) {}
 
@@ -48,6 +52,14 @@ include 'techleadsit.php';
 
 // Render real routes with deterministic saved settings for local integration checks.
 if (($argv[1] ?? '') === '--route') {
+    function apply_filters($hook, $value) { return $value; }
+    function esc_url_raw($url) { return $url; }
+    if (isset($argv[4])) {
+        $test_options['techleadsit_course_settings_financials'] = techleadsit_sanitize_course_settings(array(
+            'course_id' => 'financials',
+            'financials_show_demo_date' => $argv[4],
+        ));
+    }
     $test_options['techleadsit_course_settings_scm'] = array(
         'scm_demo_datetime' => '2027-01-21T19:15',
         'scm_batch_datetime' => '2027-01-25T20:30',
@@ -57,7 +69,7 @@ if (($argv[1] ?? '') === '--route') {
     $_SERVER['REQUEST_URI'] = $argv[2] ?? '/oracle-fusion-scm-course-it';
     $_SERVER['REQUEST_METHOD'] = $argv[3] ?? 'GET';
     techleadsit_route_digital_marketing_early();
-    throw new RuntimeException('Expected the SCM route to be served before canonical redirects.');
+    throw new RuntimeException('Expected the landing page route to be served before canonical redirects.');
 }
 
 // Validate Course Registry
@@ -153,6 +165,27 @@ if (!str_contains($settings_page, 'name="techleadsit_course_settings_scm[scm_dem
     throw new RuntimeException('Landing Page Settings should display all saved demo details.');
 }
 echo "SUCCESS: Verified separate SCM pages, lead attribution, editable demo details, validation and IST formatting.\n";
+
+$financials_option = 'techleadsit_course_settings_financials';
+$date_key = 'financials_show_demo_date';
+$checkbox = '~<input\b[^>]*type="checkbox"[^>]*name="techleadsit_course_settings_financials\[financials_show_demo_date\]"[^>]*>~';
+if (preg_match($checkbox, $settings_page)) throw new RuntimeException('The Financials-only checkbox appeared on the SCM tab.');
+$_GET['tab'] = 'financials';
+$test_options[$financials_option] = array('otp_verification_enabled' => 1); // Existing site before the visibility option.
+foreach (array(null, '1', '0') as $value) {
+    if ($value !== null) {
+        $test_options[$financials_option] = techleadsit_sanitize_course_settings(array('course_id' => 'financials', $date_key => $value));
+    }
+    ob_start();
+    techleadsit_render_multi_course_settings_page();
+    $financials_admin = ob_get_clean();
+    if (!preg_match($checkbox, $financials_admin, $field) || str_contains($field[0], 'checked="checked"') !== ($value === '1')) {
+        throw new RuntimeException('The Financials date checkbox must reflect the saved setting and default to off on existing sites.');
+    }
+}
+unset($test_options[$financials_option]);
+$_GET['tab'] = 'scm';
+echo "SUCCESS: Financials demo date visibility persists and is scoped to its course settings.\n";
 
 // Offline payload dry-run required by .agents/rules.md. Never send synthetic leads.
 $test_options[TLIT_LP_Leads::OPTION] = array('mapping' => array());
