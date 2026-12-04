@@ -4,12 +4,28 @@
 .seat-header h2 { font-family:inherit; font-size:clamp(24px,3vw,32px); font-weight:700; line-height:1.14; letter-spacing:-.035em; margin:0; }
 .seat-caption,.seat-help,.seat-code-help { font-size:14px; line-height:1.5; color:var(--muted); }
 .seat-caption { margin:8px 0 0; }
-.seat-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.seat-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; container-type:inline-size; }
 .seat-form label,.seat-form legend { font-size:14px; }
 .seat-fields label { min-width:0; }
 .seat-fields input:not([type=radio]),.seat-fields select { min-height:46px; margin:6px 0 0; font-size:16px; font-weight:400; border-color:var(--rule); }
-.seat-phone { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:10px; }
-.seat-phone select { text-overflow:ellipsis; }
+.seat-phone { grid-column:1/-1; display:grid; grid-template-columns:6.25rem minmax(0,1fr); gap:10px; }
+.seat-phone:has(option:checked:not([value="IN"])) { grid-template-columns:minmax(0,2fr) minmax(0,3fr); }
+.seat-phone input[type="tel"], .seat-phone select { min-height:3rem; }
+.seat-country { display:grid; align-items:center; margin-top:6px; }
+.seat-country select, .seat-country::after { grid-area:1/1; }
+.seat-country select { appearance:none; margin:0; padding-inline:12px 34px; text-overflow:ellipsis; cursor:pointer; }
+.seat-country::after {
+  content:""; justify-self:end; width:7px; height:7px; margin-inline-end:15px;
+  border:solid var(--muted); border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg); pointer-events:none;
+}
+@container (max-width:26rem) {
+  .seat-phone:has(option:checked:not([value="IN"])) { grid-template-columns:1fr; }
+}
+@media (forced-colors:active) {
+  .seat-country select { appearance:auto; padding-inline-end:10px; }
+  .seat-country::after { content:none; }
+}
 .seat-goals { margin:20px 0 0; }
 .seat-form legend { margin:0 0 9px; }
 .seat-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }

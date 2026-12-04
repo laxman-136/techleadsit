@@ -108,6 +108,7 @@ function bindDigits(inputs) {
 function enableRegistration(form) {
   const fields = form.elements;
   const submit = form.querySelector('[type="submit"]');
+  const detailsSubmitLabel = submit.textContent;
   const status = form.querySelector('[role="status"]');
   const details = form.querySelector('[data-details]');
   const verification = form.querySelector('[data-verification]');
@@ -155,7 +156,7 @@ function enableRegistration(form) {
     caption.textContent = challenge && !complete ? 'Enter the code we sent to ' + challenge.phone + '.' : schedule;
     submit.hidden = complete;
     submit.disabled = busy || complete || !config || !window.TLITAttribution;
-    submit.textContent = challenge ? 'Confirm my seat' : 'Continue to verification';
+    submit.textContent = challenge ? 'Confirm my seat' : detailsSubmitLabel;
     updateResend();
   }
   render();

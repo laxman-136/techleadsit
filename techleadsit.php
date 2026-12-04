@@ -227,8 +227,8 @@ function techleadsit_route_landing_pages() {
                     $event_style = 'styles.css?v=7';
                     $event_script = $slug === 'scm-batch-80' ? 'app.js?v=13' : 'app.js?v=12';
                     if ($slug === 'rm-smc-788988') {
-                        $event_script = 'verified.js?v=3';
-                        $html_content = str_replace('href="verified.css?v=3"', 'href="'.$asset_url.'verified.css?v=3"', $html_content);
+                        $event_script = 'verified.js?v=4';
+                        $html_content = str_replace('href="verified.css?v=4"', 'href="'.$asset_url.'verified.css?v=4"', $html_content);
                         $config = ['otp' => rest_url('tlit-leads/v1/scm-event-otp'), 'submit' => rest_url('tlit-leads/v1/scm-event-registration')];
                         $html_content = str_replace('</head>', '<script>window.scmEventRegistration='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
                     }

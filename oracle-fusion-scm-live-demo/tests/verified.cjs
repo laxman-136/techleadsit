@@ -48,6 +48,8 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       const country=form.locator('select[name=phoneCountry]');
       const mobile=form.locator('[name=mobile]');
       assert.equal(await country.inputValue(), 'IN');
+      assert.equal(await country.locator('option:checked').textContent(), '+91');
+      assert.equal(await submit.textContent(), 'I want "MY FREE" Spot..!!');
       await form.locator('[name=name]').fill('Event QA');
       await form.locator('[name=email]').fill('qa@example.invalid');
       await mobile.fill('9876543210');
@@ -61,6 +63,7 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       assert.ok(await form.locator('[data-resend]').isDisabled());
       assert.equal(codes[0].phone, '+919876543210');
       await form.getByRole('button',{name:'Change mobile number'}).click();
+      assert.equal(await submit.textContent(), 'I want "MY FREE" Spot..!!');
       await country.selectOption('SG');
       await mobile.fill('812');
       await submit.click();
