@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.46
+ * Version: 1.7.47
  * Author: TechLeadsIT
  */
 
@@ -48,7 +48,7 @@ function techleadsit_route_digital_marketing_early() {
         techleadsit_route_landing_pages();
         return;
     }
-    if(in_array($path,array('/scm-batch-80','/oracle-fusion-scm-course-it','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
+    if(in_array($path,array('/scm-batch-80','/scm-batch-80-otp','/oracle-fusion-scm-course-it','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
         techleadsit_route_landing_pages();
     }
 }
@@ -131,6 +131,7 @@ function techleadsit_route_landing_pages() {
         'ai-powered-digital-marketing-training/thank-you' => 'ai-powered-digital-marketing-training/thank-you.html',
         'scm-batch-80' => 'oracle-fusion-scm-live-demo/index.html',
         'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
+        'scm-batch-80-otp' => 'oracle-fusion-scm-live-demo/verified.html',
         'scm-demo' => 'scm-demo/index.html',
         'scm-demo-v2' => 'scm-demo-v2/index.html',
         'rise-v1' => 'rise-v1/index.html',
@@ -216,10 +217,15 @@ function techleadsit_route_landing_pages() {
                     exit;
                 }
                 // Event pages keep their own schedule and registration workflow.
-                if ($slug === 'scm-batch-80' || $slug === 'oracle-fusion-hcm-online-live-demo') {
-                    $asset_url = plugin_dir_url(__FILE__) . ($slug === 'scm-batch-80' ? 'oracle-fusion-scm-live-demo/' : 'oracle-fusion-hcm-live-demo/');
+                if (in_array($slug, ['scm-batch-80', 'scm-batch-80-otp', 'oracle-fusion-hcm-online-live-demo'], true)) {
+                    $asset_url = plugin_dir_url(__FILE__) . ($slug === 'oracle-fusion-hcm-online-live-demo' ? 'oracle-fusion-hcm-live-demo/' : 'oracle-fusion-scm-live-demo/');
                     $event_style = 'styles.css?v=7';
                     $event_script = $slug === 'scm-batch-80' ? 'app.js?v=13' : 'app.js?v=12';
+                    if ($slug === 'scm-batch-80-otp') {
+                        $event_script = 'verified.js?v=1';
+                        $config = ['otp' => rest_url('tlit-leads/v1/scm-event-otp'), 'submit' => rest_url('tlit-leads/v1/scm-event-registration')];
+                        $html_content = str_replace('</head>', '<script>window.scmEventRegistration='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
+                    }
                     $html_content = str_replace(
                         array('href="'.$event_style.'"', 'src="'.$event_script.'"', 'src="assets/', 'href="assets/', 'poster="assets/'),
                         array('href="'.$asset_url.$event_style.'"', 'src="'.$asset_url.$event_script.'"', 'src="'.$asset_url.'assets/', 'href="'.$asset_url.'assets/', 'poster="'.$asset_url.'assets/'),
@@ -1741,6 +1747,7 @@ function techleadsit_get_courses_registry() {
                 'scm-demo' => 'scm-demo/index.html',
                 'scm-demo-v2' => 'scm-demo-v2/index.html',
                 'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
+                'scm-batch-80-otp' => 'oracle-fusion-scm-live-demo/verified.html',
                 'rise-v1' => 'rise-v1/index.html',
                 'rise-v2' => 'rise-v2/index.html',
                 'rise-form-16465496' => 'rise-form-16465496/index.html',

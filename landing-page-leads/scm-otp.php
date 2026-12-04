@@ -1,10 +1,17 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 
-// This policy belongs only to /oracle-fusion-scm-course-it. Other form adapters
-// keep their existing verification rules and transient namespaces.
+// SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
     static function scm_otp($request) {
+        return self::scm_issue_otp($request, 'oracle-fusion-scm-course-it');
+    }
+
+    static function scm_event_otp($request) {
+        return self::scm_issue_otp($request, 'scm-batch-80-otp');
+    }
+
+    private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
         $phone = self::phone($p['phone'] ?? '');
         $name = self::clean($p['name'] ?? '', 81);
@@ -14,6 +21,7 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
             !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
+            ($scope === 'scm-batch-80-otp' && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
             return self::error('Enter your name and a valid Indian (+91) mobile number.');
         }
@@ -33,7 +41,7 @@ trait TLIT_LP_SCM_OTP {
             $challenge = bin2hex(random_bytes(24));
             $key = 'tlit_lp_scm_otp_'.self::hash($challenge);
             $state = [
-                'scope' => 'oracle-fusion-scm-course-it', 'phone' => $phone,
+                'scope' => $scope, 'phone' => $phone,
                 'registration_id' => $id, 'intent' => $intent, 'placement' => $placement,
                 'hash' => self::hash($challenge.'|'.$code), 'tries' => 0, 'expires' => time() + 300,
             ];
@@ -54,7 +62,39 @@ trait TLIT_LP_SCM_OTP {
         } finally { delete_option($lock); }
     }
 
-    static function scm_save_verified_registration(array $form, array $payload, $source) {
+    static function scm_event_registration($request) {
+        $form = self::body($request);
+        $name = self::clean($form['name'] ?? '', 81);
+        $phone = self::phone($form['phone'] ?? '');
+        $email = $form['email'] ?? '';
+        $placement = $form['source'] ?? '';
+        $goals = [
+            'I want to get my first job in finance or ERP.',
+            'I want to increase my salary.',
+            'I want to switch to a new career.',
+            'I want to grow into a consultant or lead role.',
+            'I want a skill that keeps my career secure.',
+        ];
+        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
+            !in_array($placement, ['inline', 'popup'], true) || !in_array($form['goal'] ?? '', $goals, true) ||
+            ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null)) {
+            return self::error('Please check your name, email, Indian mobile number and career objective.');
+        }
+        $source = $placement === 'inline' ? 'general' : 'popup';
+        $payload = [
+            'request_id' => $form['registrationId'], 'name' => $name, 'email' => $email, 'phone' => '+91'.$phone,
+            'goal' => $form['goal'], 'page_variant' => 'oracle_scm', 'submission_url' => home_url('/scm-batch-80-otp'),
+            'details' => ['event' => 'SCM Batch 80 live demo', 'form_location' => $placement],
+            'consent_text' => 'We will use these details to manage your free demo registration.',
+            'tracking' => TLIT_Attribution::normalize($form),
+        ];
+        $result = self::scm_save_verified_registration($form, $payload, $source, 'scm-batch-80-otp');
+        if (is_wp_error($result)) { return $result; }
+        return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt'],
+            'joinUrl' => 'https://zoom.us/j/8125323232'];
+    }
+
+    static function scm_save_verified_registration(array $form, array $payload, $source, $scope = 'oracle-fusion-scm-course-it') {
         $challenge = $form['challenge'] ?? '';
         $code = $form['otp'] ?? '';
         if (!is_string($challenge) || !preg_match('/^[a-f0-9]{48}$/D', $challenge) ||
@@ -66,7 +106,7 @@ trait TLIT_LP_SCM_OTP {
         try {
             $key = 'tlit_lp_scm_otp_'.self::hash($challenge);
             $state = get_transient($key);
-            if (!is_array($state) || ($state['scope'] ?? '') !== 'oracle-fusion-scm-course-it' ||
+            if (!is_array($state) || ($state['scope'] ?? '') !== $scope ||
                 ($state['phone'] ?? '') !== self::phone($payload['phone']) ||
                 ($state['registration_id'] ?? '') !== $payload['request_id'] ||
                 ($state['intent'] ?? '') !== ($form['intent'] ?? '') ||

@@ -11,6 +11,8 @@ trait TLIT_LP_API {
         foreach(['otp','submit','download'] as $route) { register_rest_route('tlit-leads/v1','/'.$route,['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,$route]]); }
         register_rest_route('tlit-leads/v1','/draft',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'draft']]);
         register_rest_route('tlit-leads/v1','/scm-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_registration']]);
+        register_rest_route('tlit-leads/v1','/scm-event-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_otp']]);
+        register_rest_route('tlit-leads/v1','/scm-event-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_registration']]);
         register_rest_route('tlit-leads/v1','/scm-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_otp']]);
     }
     static function draft($request) {

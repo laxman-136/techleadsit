@@ -153,3 +153,35 @@ foreach([['targetPackage'=>''],['targetPackage'=>'unknown'],['trainingBudget'=>'
     check(is_wp_error(register(fixture(array_merge(['countryCode'=>'+1','mobile'=>'2025550123'], $invalid)))),'Missing/unknown or removed form options must not reach storage.');
 }
 echo "PASS: SCM package, budget, MCA and exploration choices; India-only OTP enforcement, international bypass, request binding, resend, expiry, safe retries and SMS failures. No real SMS sent.\n";
+
+$GLOBALS['sms_failure'] = false;
+$eventId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+$tracking = array_fill_keys(TLIT_Attribution::keys(), 'offline-test');
+$tracking['landing_page'] = 'https://example.test/original';
+$tracking['referrer'] = 'https://example.test/referral';
+$eventForm = ['registrationId'=>$eventId,'intent'=>'demo','source'=>'inline','name'=>'Event QA',
+    'email'=>'event@example.invalid','phone'=>'+919876543210','goal'=>'I want to increase my salary.','tracking'=>$tracking];
+$eventSend = static function ($p) {
+    delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash(SCM_OTP_Test::phone($p['phone'])));
+    return SCM_OTP_Test::scm_event_otp(new SCM_Request($p));
+};
+$eventSave = static function ($p) { return SCM_OTP_Test::scm_event_registration(new SCM_Request($p)); };
+$before = SCM_OTP_Test::$ingestCalls;
+check(is_wp_error($eventSave($eventForm)), 'Event requires OTP before capture.');
+check(is_wp_error($eventSend(array_replace($eventForm,['phone'=>'+12025550123']))), 'Event supports only SMS-verifiable numbers.');
+$issued = $eventSend($eventForm);
+$eventForm['challenge'] = $issued['challenge'];
+$eventForm['otp'] = end($GLOBALS['sms'])['code'];
+$otherCode = $eventForm['otp'] === '1111' ? '2222' : '1111';
+check(is_wp_error($eventSave(array_replace($eventForm,['otp'=>$otherCode]))), 'An incorrect event code cannot save.');
+check(is_wp_error($eventSave(array_replace($eventForm,['source'=>'popup']))), 'Event code is bound to the form placement.');
+$courseForm = fixture(['registrationId'=>$eventId,'mobile'=>'9876543210','challenge'=>$issued['challenge'],'otp'=>$eventForm['otp']]);
+check(is_wp_error(register($courseForm)), 'Event challenge cannot authorize course registration.');
+check(SCM_OTP_Test::$ingestCalls===$before, 'Invalid event attempts never reach storage.');
+$stored = $eventSave($eventForm);
+check(!is_wp_error($stored) && $stored['registrationId']===$eventId && $eventSave($eventForm)===$stored, 'Verified event retries return the same Bridge receipt.');
+$row = SCM_OTP_Test::$rows[$eventId];
+check($row['context']===['source'=>'general','otp_verified'=>true] && $row['payload']['tracking']===$tracking &&
+    $row['payload']['goal']===$eventForm['goal'] && $row['payload']['page_variant']==='oracle_scm' &&
+    $row['payload']['submission_url']===home_url('/scm-batch-80-otp'), 'Verified event capture retains all fields and the actual acquisition context.');
+echo "PASS: Batch 80 event OTP, receipt retries, course isolation and all hidden tracking fields.\n";
