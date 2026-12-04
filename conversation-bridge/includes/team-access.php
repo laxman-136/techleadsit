@@ -98,7 +98,7 @@ final class TLIT_CB_Team_Access {
     /** Allocate once per lead. Retries retain the same private URL until expiry. */
     public static function issue($reference) {
         if (!self::enabled()) { return self::error('Team access is disabled.', 403); }
-        if (!is_string($reference) || !preg_match('/^(LP|CB)-([1-9][0-9]{0,17})$/D', $reference, $parts)) { return self::error('Invalid lead reference.'); }
+        if (!is_string($reference) || !preg_match('/^(LP|CB|FD)-([1-9][0-9]{0,17})$/D', $reference, $parts)) { return self::error('Invalid lead reference.'); }
         $lock = self::lock('issue|' . $reference);
         if (!$lock) { return self::error('Team access could not be prepared. Please retry.', 503); }
         global $wpdb;
@@ -106,7 +106,7 @@ final class TLIT_CB_Team_Access {
             self::cleanup(); $o = self::options();
             $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM ' . self::table() . ' WHERE identity_key=%s', $reference), ARRAY_A);
             if (!$row) {
-                $row = array('identity_key' => $reference, 'entity_type' => $parts[1] === 'CB' ? 'chatbot' : 'form', 'entity_id' => (int) $parts[2], 'generation' => $o['generation'], 'nonce' => bin2hex(random_bytes(16)), 'created_at' => gmdate('Y-m-d H:i:s'), 'expires_at' => gmdate('Y-m-d H:i:s', time() + (int) $o['days'] * DAY_IN_SECONDS));
+                $row = array('identity_key' => $reference, 'entity_type' => array('LP' => 'form', 'CB' => 'chatbot', 'FD' => 'dropoff')[$parts[1]], 'entity_id' => (int) $parts[2], 'generation' => $o['generation'], 'nonce' => bin2hex(random_bytes(16)), 'created_at' => gmdate('Y-m-d H:i:s'), 'expires_at' => gmdate('Y-m-d H:i:s', time() + (int) $o['days'] * DAY_IN_SECONDS));
                 if (!self::record($row)) { return self::error('This lead is unavailable.', 404); }
                 $row['token_hash'] = self::hash(self::token($row));
                 // Retain legacy columns for existing installations; no PIN is generated or used.
@@ -123,7 +123,7 @@ final class TLIT_CB_Team_Access {
     }
 
     public static function for_notification(array $lead) {
-        if (!self::enabled()) { return $lead; }
+        if (empty(self::options()['enabled'])) { return $lead; }
         $grant = self::issue($lead['reference'] ?? '');
         if (is_wp_error($grant)) { return $grant; }
         $lead['url'] = $grant['url']; unset($lead['team_pin']);
@@ -145,6 +145,15 @@ final class TLIT_CB_Team_Access {
         if ($grant['entity_type'] === 'chatbot') {
             $row = TLIT_CB_Store::get((int) $grant['entity_id']);
             return $row && ($row['course'] ?? '') === 'digital_marketing' ? $row : null;
+        }
+        if ($grant['entity_type'] === 'dropoff') {
+            if (!is_callable(array('TLIT_LP_Leads', 'draft_review_preview'))) { return null; }
+            $draft = TLIT_LP_Leads::get_draft($grant['entity_id']);
+            if (!$draft) { return null; }
+            $lead = TLIT_LP_Leads::draft_review_lead($draft);
+            if (is_wp_error($lead)) { return null; }
+            if ($lead && ($lead->source !== $draft->source || TLIT_LP_Leads::canonical_phone($lead->phone) !== TLIT_LP_Leads::canonical_phone($draft->phone))) { return null; }
+            return (array) ($lead ?: TLIT_LP_Leads::draft_review_preview($draft));
         }
         if ($grant['entity_type'] !== 'form' || !class_exists('TLIT_LP_Leads')) { return null; }
         $row = TLIT_LP_Leads::get((int) $grant['entity_id']);
@@ -192,6 +201,9 @@ final class TLIT_CB_Team_Access {
         $note = substr(sanitize_textarea_field(self::scalar($input['note'] ?? '')), 0, 4000);
         $reviewer = str_replace(array('[', ']'), '', substr(sanitize_text_field(self::scalar($input['reviewer'] ?? '')), 0, 80));
         $context = array('remarks_mode'=>'call_notes_only', 'reviewer'=>$reviewer);
+        if ($grant['entity_type'] === 'dropoff') {
+            return TLIT_LP_Leads::save_draft_review((int) $grant['entity_id'], $status, $note, 0, true, $context);
+        }
         return $grant['entity_type'] === 'chatbot'
             ? TLIT_CB_Qualification::qualify((int) $grant['entity_id'], $status, $note, 0, $context)
             : TLIT_LP_Leads::save_status((int) $grant['entity_id'], $status, $note, 0, true, $context);

@@ -20,6 +20,13 @@ trait TLIT_LP_Dropoff_Review {
             return self::error('This journey needs a name and valid mobile number before it can be managed or synced. Email is optional.');
         }
         if (!in_array($draft->source, ['general','popup','brochure'], true)) { return self::error('This form type cannot be managed.', 409); }
+        return self::draft_review_preview($draft);
+    }
+
+    /** Build the private display record without creating a managed lead on open. */
+    static function draft_review_preview($draft) {
+        $phone = self::canonical_phone($draft->phone);
+        $email = sanitize_email($draft->email);
         $capture = json_decode($draft->payload, true) ?: [];
         $values = [];
         foreach ((array)($capture['values'] ?? []) as $key => $value) {
@@ -47,7 +54,7 @@ trait TLIT_LP_Dropoff_Review {
             'crm_revision'=>'', 'crm_synced_revision'=>'', 'crm_remote_id'=>''];
     }
 
-    static function save_draft_review($id, $status, $note, $actor = 0, $deliver = true) {
+    static function save_draft_review($id, $status, $note, $actor = 0, $deliver = true, $review_context = []) {
         global $wpdb;
         if (!isset(self::statuses()[$status]) || !is_string($note)) { return self::error('Choose a valid qualification and call notes.'); }
         $draft = self::get_draft($id);
@@ -78,7 +85,7 @@ trait TLIT_LP_Dropoff_Review {
             if ((int)$draft->lead_id !== (int)$lead->id && $wpdb->update(self::draft_table(), ['lead_id'=>$lead->id], ['id'=>$draft->id,'lead_id'=>$draft->lead_id]) !== 1) {
                 return self::error('The journey could not be linked. TeleCRM was not contacted.', 503);
             }
-            return self::save_status($lead->id, $status, $note, $actor, $deliver);
+            return self::save_status($lead->id, $status, $note, $actor, $deliver, $review_context);
         } finally { delete_option($lock); }
     }
 

@@ -54,8 +54,10 @@ final class TLIT_CB_Team_View {
 
     public static function detail($grant, $row, $session, $url, $error, $saved, $claimed = false) {
         $chat = $grant['entity_type'] === 'chatbot';
+        $dropoff = $grant['entity_type'] === 'dropoff';
+        $kind = $dropoff ? 'FORM DROP-OFF' : ($chat ? 'CHATBOT ENQUIRY' : 'LANDING PAGE LEAD');
         $data = $chat ? array() : (json_decode($row['payload'], true) ?: array());
-        $linked = $chat ? TLIT_CB_Qualification::lead($row) : (object) $row;
+        $linked = $chat ? TLIT_CB_Qualification::lead($row) : ($dropoff && empty($row['id']) ? null : (object) $row);
         $status = $linked ? $linked->lead_status : ($row['qualification_status'] ?? 'new');
         $note = $linked ? $linked->advisor_note : ($row['qualification_note'] ?? '');
         $linked_data=$linked?(json_decode($linked->payload,true)?:array()):array();
@@ -70,7 +72,7 @@ final class TLIT_CB_Team_View {
         $source_url = $chat ? $row['source_url'] : $row['submission_url'];
         $variant = $chat ? TLIT_LP_Leads::variant('', $source_url) : $row['page_variant'];
         self::start('Lead ' . $grant['identity_key'],true);
-        echo '<div class="team-page-top"><div><p class="team-eyebrow">' . esc_html($grant['identity_key']) . ' / ' . ($chat ? 'CHATBOT ENQUIRY' : 'LANDING PAGE LEAD') . '</p><h1>' . esc_html($row['name'] ?: 'Course enquiry') . '</h1><p>Received ' . esc_html(self::date($row['created_at'])) . '</p></div><form method="post" action="' . esc_url($url) . '">';
+        echo '<div class="team-page-top"><div><p class="team-eyebrow">' . esc_html($grant['identity_key']) . ' / ' . $kind . '</p><h1>' . esc_html($row['name'] ?: 'Course enquiry') . '</h1><p>Received ' . esc_html(self::date($row['created_at'])) . '</p></div><form method="post" action="' . esc_url($url) . '">';
         self::hidden('operation', 'logout'); self::hidden('csrf', $session['csrf']);
         echo '<button class="team-button team-button-secondary" type="submit">Close lead</button></form></div>';
         self::message($error); self::message($saved ? 'Review saved. The latest TeleCRM result is shown below.' : '', true);
@@ -107,7 +109,7 @@ final class TLIT_CB_Team_View {
         foreach($statuses as $value=>$label) { echo '<option value="'.esc_attr($value).'"'.selected($status,$value,false).'>'.esc_html($label).'</option>'; }
         echo '</select><label for="team-note">Call notes</label><textarea id="team-note" name="note" rows="6" maxlength="4000" aria-describedby="lp-notes-help" placeholder="What did you discuss? What should happen next?">'.esc_textarea($note).'</textarea><p id="lp-notes-help" class="team-help">Saving sends only your call notes to TeleCRM Remarks.</p><p class="team-review-rule"><strong>New and Junk stay in Bridge.</strong> Other qualifications update this lead in TeleCRM.</p><button class="team-button" type="submit">Save review &amp; sync lead</button></form></div></section>';
         echo '<section class="team-panel lp-sync-panel"><div class="team-panel-head"><h2>TeleCRM sync</h2></div><div class="team-panel-body"><span class="lp-badge team-tag lp-badge--'.esc_attr($sync['badge_status']).'">'.esc_html($sync['crm_label']).'</span><p class="team-help" data-lp-sync-message>'.esc_html($sync['message']).'</p><p class="team-help" data-lp-sync-updated'.($sync['updated_label']===''?' hidden':'').'>Last update: '.esc_html($sync['updated_label']).'</p><p class="team-help" data-lp-target-status'.($sync['telecrm_status']===''?' hidden':'').'>TeleCRM status: <strong>'.esc_html($sync['telecrm_status']).'</strong></p><p class="team-help" data-lp-sync-refresh'.(in_array($sync['state'],array('sending','uncertain'),true)?'':' hidden').'><a href="'.esc_url($url).'">Refresh delivery status</a></p></div></section>';
-        if (class_exists('TLIT_CB_Lead_Ops')) {
+        if (class_exists('TLIT_CB_Lead_Ops') && (!$dropoff || $linked)) {
             $ops=TLIT_CB_Lead_Ops::state(TLIT_CB_Lead_Ops::reference($grant['entity_type'],$grant['entity_id']));$members=TLIT_CB_Lead_Ops::members();
             echo '<section class="team-panel"><div class="team-panel-head"><h2>Lead ownership</h2></div><div class="team-panel-body"><h3>'.esc_html($ops['owner_name']?:'Unassigned').'</h3>';
             if ($ops['owner_key']!=='') { echo '<p class="team-help">Assigned by '.esc_html($ops['assigned_by']).' · '.esc_html(self::date($ops['assigned_at'])).'</p>'; }

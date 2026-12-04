@@ -241,7 +241,7 @@ final class TLIT_Teams_Notifications {
             if(!$lead) { $patch['state']='cancelled';$patch['last_error']='The contact is missing or no longer has a valid mobile number.'; }
             elseif(!self::enabled($job['entity_type'])||$url===''||!hash_equals($job['endpoint_key'],self::endpoint_key($url))) { $patch['state']='held';$patch['last_error']='Settings changed or alerts were disabled. Review before retrying.'; }
             else {
-                if($job['entity_type']!=='dropoff'&&class_exists('TLIT_CB_Team_Access')) {
+                if(class_exists('TLIT_CB_Team_Access')) {
                     $prepared=TLIT_CB_Team_Access::for_notification($lead);
                     if(is_wp_error($prepared)) { $wpdb->update($table,array('state'=>'held','last_error'=>'The private Bridge link could not be prepared. Check team access settings before retrying.','updated_at'=>$now),array('id'=>$id,'state'=>'sending'));return; }
                     $lead=$prepared;
@@ -316,6 +316,13 @@ final class TLIT_Teams_Notifications {
         if(($_SERVER['REQUEST_METHOD']??'')!=='POST') { wp_die('Use the notifications form.','',array('response'=>405)); }
         check_admin_referer('tlit_teams_settings');$p=wp_unslash($_POST);$operation=is_string($p['operation']??null)?$p['operation']:'';
         if($operation==='save') { $result=self::save_settings($p); }
+        elseif($operation==='open_dropoff') {
+            global $wpdb;
+            $job_id = is_scalar($p['job_id'] ?? null) ? absint($p['job_id']) : 0;
+            $draft_id = $wpdb->get_var($wpdb->prepare("SELECT entity_id FROM " . self::table() . " WHERE id=%d AND entity_type='dropoff' AND state='accepted'", $job_id));
+            $result = $draft_id ? TLIT_CB_Team_Access::issue('FD-' . $draft_id) : self::error('This drop-off alert is unavailable.');
+            if (!is_wp_error($result)) { wp_safe_redirect($result['url'], 303); exit; }
+        }
         elseif($operation==='test') { $result=self::test(); }
         elseif($operation==='retry') { $result=self::retry(is_scalar($p['job_id']??null)?absint($p['job_id']):0,!empty($p['confirmed'])); }
         else { $result=self::error('Unknown notification action.'); }
@@ -345,6 +352,10 @@ final class TLIT_Teams_Notifications {
             if($row['entity_type']==='dropoff') { $url=admin_url('admin.php?page=tlit-landing-leads&view=dropoffs&draft='.(int)$row['entity_id']); }
             else { $url=admin_url('admin.php?page='.($row['entity_type']==='form'?'tlit-landing-leads&lead=':'tlit-chat-bridge&conversation=').(int)$row['entity_id']); }
             echo '<tr><td><a href="'.esc_url($url).'">'.esc_html($row['identity_key']).'</a><small>'.esc_html($row['notification_id']).'</small></td><td>'.esc_html(wp_date('d M Y, g:i a',$stamp,new DateTimeZone('Asia/Kolkata'))).' IST</td><td>'.esc_html($labels[$row['state']]??$row['state']).'</td><td>'.(int)$row['attempts'].'</td><td>'.esc_html($row['last_error']).(!empty($row['response_code'])?' · HTTP '.(int)$row['response_code']:'').'</td><td>';
+            if ($row['entity_type'] === 'dropoff' && $row['state'] === 'accepted' && TLIT_CB_Team_Access::enabled()) {
+                self::form('open_dropoff');
+                echo '<input type="hidden" name="job_id" value="'.(int)$row['id'].'"><button class="button">Open private team link</button></form>';
+            }
             if(in_array($row['state'],array('failed','held','uncertain'),true)) { self::form('retry');echo '<input type="hidden" name="job_id" value="'.(int)$row['id'].'">';if($row['state']==='uncertain') { echo '<label><input type="checkbox" name="confirmed" value="1" required> I checked Teams and the flow history; this alert was not posted.</label>'; }echo '<button class="button">Retry alert</button></form>'; }
             echo '</td></tr>';
         }

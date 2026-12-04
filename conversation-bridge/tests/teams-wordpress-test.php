@@ -12,6 +12,7 @@ require_once dirname(__DIR__,2).'/techleadsit.php';
 if(!class_exists('TLIT_Teams_Notifications'))throw new RuntimeException('Update the isolated runtime plugin copies first.');
 wp_set_current_user(1);
 $checks=0;$leads=array();$drafts=array();$chats=array();$jobs=array();$calls=0;$crm_calls=0;$last=array();$mode='accepted';$run=bin2hex(random_bytes(5));
+$old_team_access = get_option(TLIT_CB_Team_Access::OPTION, null);
 $old=get_option(TLIT_Teams_Notifications::OPTION,null);$old_error=get_option('tlit_teams_queue_error',null);$table=TLIT_Teams_Notifications::table();
 $url='https://prod-01.westus.logic.azure.com/workflows/qaOnlyWorkflow/triggers/manual/paths/invoke?api-version=2016-10-01&sig=synthetic-secret-only';
 function tn_check($value,$label){if(!$value)throw new RuntimeException('FAIL: '.$label);++$GLOBALS['checks'];echo "PASS $label\n";}
@@ -70,8 +71,43 @@ try{
     $drop_lead=TLIT_Teams_Notifications::lead('dropoff',$drop_id);$drop_card=wp_json_encode(TLIT_Teams_Notifications::card($drop_lead,$drop_job['notification_id']));
     tn_check(strpos($drop_card,'Veera Dropoff QA')!==false&&strpos($drop_card,'Lead source')!==false&&strpos($drop_card,'Step 2 of 7')===false,'drop-off alert is compact while progress remains in Bridge');
     TLIT_Teams_Notifications::dropoff_check($drop_id);tn_check((int)tn_job('dropoff',$drop_id)['id']===(int)$drop_job['id'],'drop-off checks remain idempotent');
+    TLIT_CB_Team_Access::save_settings(array('enabled' => 1, 'days' => 7));
+    wp_set_current_user(0);
     $before=$calls;TLIT_Teams_Notifications::deliver($drop_job['id']);
     tn_check($calls===$before+1&&tn_job('dropoff',$drop_id)['state']==='accepted'&&strpos(wp_json_encode($last['body']),'Veera Dropoff QA')!==false,'qualified drop-off reaches Power Automate as its own notification type');
+    $private_url = $last['body']['attachments'][0]['content']['actions'][0]['url'];
+    parse_str(wp_parse_url($private_url, PHP_URL_QUERY), $query);
+    tn_check(array_keys($query) === array('tlit_team_bridge') && !str_contains($private_url, 'wp-admin'), 'delivered drop-off card uses a private Bridge URL');
+    $grant = TLIT_CB_Team_Access::find($query['tlit_team_bridge']);
+    $session = TLIT_CB_Team_Access::open($query['tlit_team_bridge']);
+    tn_check(!is_user_logged_in() && !is_wp_error($session) && $grant['identity_key'] === 'FD-'.$drop_id, 'signed-out recipient opens only the notified drop-off');
+    $record = TLIT_CB_Team_Access::record($grant);
+    require_once dirname(__DIR__).'/includes/team-view.php';
+    ob_start();
+    TLIT_CB_Team_View::detail($grant, $record, $session, $private_url, '', false);
+    $view = ob_get_clean();
+    tn_check(str_contains($view, 'FORM DROP-OFF') && str_contains($view, 'Veera Dropoff QA') && str_contains($view, 'Save review') && !str_contains($view, 'wp-admin'), 'private page displays the draft and its review form');
+    tn_check(!$record['id'] && !TLIT_LP_Leads::draft_review_lead(TLIT_LP_Leads::get_draft($drop_id)) && TLIT_CB_Lead_Ops::reference('dropoff', $drop_id) === '' && !$crm_calls, 'opening does not create or assign a lead or contact CRM');
+    $review = array('csrf'=>$session['csrf'], 'note'=>'Call after class', 'lead_status'=>'new', 'lead_id'=>$first['entity_id']);
+    $feedback = TLIT_CB_Team_Access::review_response($grant, $session['token'], $review);
+    $managed = TLIT_LP_Leads::draft_review_lead(TLIT_LP_Leads::get_draft($drop_id));
+    tn_check($managed && !is_wp_error($feedback) && $feedback['lead_id'] === (int)$managed->id && $managed->advisor_note === $review['note'] && !$crm_calls, 'explicit review saves to the lead belonging to this draft');
+    $leads[] = (int)$managed->id;
+    tn_check(json_decode($managed->payload, true)['team_review']['remarks_mode'] === 'call_notes_only' && TLIT_CB_Lead_Ops::reference('dropoff', $drop_id) === 'LP-'.$managed->id, 'private review preserves notes-only Remarks and uses the managed ownership record');
+    TLIT_CB_Team_Access::logout($session['token']);
+    wp_set_current_user(1);
+    $_SERVER['REQUEST_METHOD'] = 'POST';
+    $_REQUEST['_wpnonce'] = wp_create_nonce('tlit_teams_settings');
+    $_POST = array('operation'=>'open_dropoff', 'job_id'=>$drop_job['id']);
+    $capture_redirect = static function ($url, $status) use ($private_url) {
+        tn_check($status === 303 && $url === $private_url, 'delivery history opens the correct replacement URL');
+        throw new TeamsTestDie('captured redirect');
+    };
+    add_filter('wp_redirect', $capture_redirect, 10, 2);
+    try { TLIT_Teams_Notifications::admin_action(); }
+    catch (TeamsTestDie $caught) { tn_check($calls === $before + 1, 'replacement link does not resend an alert'); }
+    finally { remove_filter('wp_redirect', $capture_redirect); unset($_POST['operation'], $_POST['job_id'], $_REQUEST['_wpnonce']); }
+    TLIT_CB_Team_Access::save_settings(array('days'=>7));
     $completed=tn_draft('v2');$completed_id=(int)$completed['draft_id'];$completed_row=TLIT_LP_Leads::get_draft($completed_id);TLIT_LP_Leads::complete_draft($completed_row->request_id,999999);
     $wpdb->update(TLIT_LP_Leads::draft_table(),array('updated_at'=>gmdate('Y-m-d H:i:s',time()-TLIT_Teams_Notifications::DROPOFF_SECONDS-5)),array('id'=>$completed_id));
     TLIT_Teams_Notifications::dropoff_check($completed_id);tn_check(tn_job('dropoff',$completed_id)===null,'completed forms cancel their pending drop-off alert');
@@ -142,6 +178,9 @@ try{
     foreach($leads as $id)$wpdb->delete(TLIT_LP_Leads::table(),array('id'=>$id));
     foreach($drafts as $id){wp_clear_scheduled_hook('tlit_teams_dropoff_check',array($id));$wpdb->delete(TLIT_LP_Leads::draft_table(),array('id'=>$id));}
     foreach($chats as $id){foreach(array('messages','events') as $name)$wpdb->delete($wpdb->prefix.'tlit_cb_'.$name,array('conversation_id'=>$id));$wpdb->delete($wpdb->prefix.'tlit_cb_conversations',array('id'=>$id));}
+    if (isset($drop_id)) { $wpdb->delete(TLIT_CB_Team_Access::table(), array('identity_key'=>'FD-'.$drop_id)); }
+    if ($old_team_access === null) { delete_option(TLIT_CB_Team_Access::OPTION); }
+    else { update_option(TLIT_CB_Team_Access::OPTION, $old_team_access, false); }
     if($old===null)delete_option(TLIT_Teams_Notifications::OPTION);else update_option(TLIT_Teams_Notifications::OPTION,$old,false);
     if($old_error===null)delete_option('tlit_teams_queue_error');else update_option('tlit_teams_queue_error',$old_error,false);
     if(empty($old['enabled']))wp_clear_scheduled_hook('tlit_teams_sweep');

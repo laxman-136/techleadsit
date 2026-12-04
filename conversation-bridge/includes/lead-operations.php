@@ -53,6 +53,11 @@ final class TLIT_CB_Lead_Ops {
         return function_exists('mb_substr')?mb_substr($value,0,$max,'UTF-8'):(preg_match('/^.{0,'.(int)$max.'}/us',$value,$m)?$m[0]:'');
     }
     public static function reference($type, $id) {
+        if ($type === 'dropoff') {
+            // Draft IDs and managed lead IDs are in separate tables.
+            $record = TLIT_CB_Team_Access::record(array('entity_type' => 'dropoff', 'entity_id' => $id));
+            return empty($record['id']) ? '' : self::reference('form', (int) $record['id']);
+        }
         if ($type === 'chatbot') { return 'CB-' . (int) $id; }
         $row = class_exists('TLIT_LP_Leads') ? TLIT_LP_Leads::get($id) : null;
         if ($row && preg_match('/^cb-conversation-([1-9][0-9]*)$/D', $row->request_id, $m)) { return 'CB-' . $m[1]; }

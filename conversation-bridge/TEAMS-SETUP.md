@@ -63,7 +63,7 @@ The settings require the PHP plugin running in local WordPress. A static HTML la
 
 The signed URL is encrypted at rest and never displayed after saving. Leave the input blank to retain it. Microsoft cloud endpoints using `*.logic.azure.com` and `*.environment.api.powerplatform.com` are supported; localhost receivers, generic webhooks, embedded credentials and unrelated domains are rejected.
 
-The Bridge link in a local test lead points to localhost and only works on the computer serving that WordPress instance. After deployment, new alerts link to the live private WordPress admin. The connection-test card omits a Bridge link.
+The Bridge link in a local test lead points to localhost and only works on the computer serving that WordPress instance. With team access enabled, new alerts for forms, chatbots and drop-offs open a private page for that record. The connection-test card omits a Bridge link.
 
 ## 3. Understand delivery status
 
@@ -105,6 +105,8 @@ Requires an isolated localhost WordPress/MariaDB installation with `WP_HTTP_BLOC
 
 
 ## Open a lead from Teams
+
+For an older drop-off card that points to wp-admin, an administrator can open **Conversation Bridge → Integrations → Notification delivery history**, select **Open private team link** on that drop-off and share the resulting URL. Existing Teams messages keep their original buttons.
 
 The alert’s private Bridge link opens its own lead directly. No four-digit PIN is required. Existing unexpired links also work. Anyone holding or receiving a forwarded link has access to that one lead until expiry or administrator revocation. Opening does not assign a counsellor or send to TeleCRM; those remain explicit, CSRF-protected actions.
 
