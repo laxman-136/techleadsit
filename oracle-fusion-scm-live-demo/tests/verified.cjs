@@ -6,7 +6,7 @@ const {execFileSync} = require('node:child_process');
 const {chromium} = require('playwright');
 const root = path.resolve(__dirname, '../..');
 const host = 'https://event.example.test';
-const slug = '/scm-batch-80-otp';
+const slug = '/rm-smc-788988';
 const html = execFileSync(process.env.PHP_BINARY || 'php', ['run_test.php', '--route', slug], {
   cwd:root, encoding:'utf8', env:{...process.env, TLIT_TEST_SITE_URL:host, TLIT_TEST_PLUGIN_URL:host+'/plugin/'}
 });

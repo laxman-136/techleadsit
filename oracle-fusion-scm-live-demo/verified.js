@@ -67,7 +67,7 @@ function trackRegistration(receipt, form, source) {
   window.dataLayer = window.dataLayer || [];
   window.dataLayer.push({event: 'form_submitted', event_id: 'scm-' + receipt,
     form_id: form.id, form_name: 'scm_batch_80_demo', form_location: source, lead_type: 'demo',
-    course: 'oracle_fusion_scm', page_path: '/scm-batch-80-otp'});
+    course: 'oracle_fusion_scm', page_path: '/rm-smc-788988'});
   try { sessionStorage.setItem(key, '1'); } catch { /* The form also blocks repeat submissions. */ }
 }
 

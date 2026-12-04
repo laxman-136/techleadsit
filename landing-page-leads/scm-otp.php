@@ -8,7 +8,7 @@ trait TLIT_LP_SCM_OTP {
     }
 
     static function scm_event_otp($request) {
-        return self::scm_issue_otp($request, 'scm-batch-80-otp');
+        return self::scm_issue_otp($request, 'rm-smc-788988');
     }
 
     private static function scm_issue_otp($request, $scope) {
@@ -21,7 +21,7 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
             !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
-            ($scope === 'scm-batch-80-otp' && $intent !== 'demo') ||
+            ($scope === 'rm-smc-788988' && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
             return self::error('Enter your name and a valid Indian (+91) mobile number.');
         }
@@ -83,12 +83,12 @@ trait TLIT_LP_SCM_OTP {
         $source = $placement === 'inline' ? 'general' : 'popup';
         $payload = [
             'request_id' => $form['registrationId'], 'name' => $name, 'email' => $email, 'phone' => '+91'.$phone,
-            'goal' => $form['goal'], 'page_variant' => 'oracle_scm', 'submission_url' => home_url('/scm-batch-80-otp'),
+            'goal' => $form['goal'], 'page_variant' => 'oracle_scm', 'submission_url' => home_url('/rm-smc-788988'),
             'details' => ['event' => 'SCM Batch 80 live demo', 'form_location' => $placement],
             'consent_text' => 'We will use these details to manage your free demo registration.',
             'tracking' => TLIT_Attribution::normalize($form),
         ];
-        $result = self::scm_save_verified_registration($form, $payload, $source, 'scm-batch-80-otp');
+        $result = self::scm_save_verified_registration($form, $payload, $source, 'rm-smc-788988');
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt'],
             'joinUrl' => 'https://zoom.us/j/8125323232'];

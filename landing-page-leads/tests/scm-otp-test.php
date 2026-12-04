@@ -183,5 +183,5 @@ check(!is_wp_error($stored) && $stored['registrationId']===$eventId && $eventSav
 $row = SCM_OTP_Test::$rows[$eventId];
 check($row['context']===['source'=>'general','otp_verified'=>true] && $row['payload']['tracking']===$tracking &&
     $row['payload']['goal']===$eventForm['goal'] && $row['payload']['page_variant']==='oracle_scm' &&
-    $row['payload']['submission_url']===home_url('/scm-batch-80-otp'), 'Verified event capture retains all fields and the actual acquisition context.');
+    $row['payload']['submission_url']===home_url('/rm-smc-788988'), 'Verified event capture retains all fields and the actual acquisition context.');
 echo "PASS: Batch 80 event OTP, receipt retries, course isolation and all hidden tracking fields.\n";
