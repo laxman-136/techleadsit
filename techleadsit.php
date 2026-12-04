@@ -222,8 +222,8 @@ function techleadsit_route_landing_pages() {
                     $event_style = 'styles.css?v=7';
                     $event_script = $slug === 'scm-batch-80' ? 'app.js?v=13' : 'app.js?v=12';
                     if ($slug === 'rm-smc-788988') {
-                        $event_script = 'verified.js?v=2';
-                        $html_content = str_replace('href="verified.css?v=2"', 'href="'.$asset_url.'verified.css?v=2"', $html_content);
+                        $event_script = 'verified.js?v=3';
+                        $html_content = str_replace('href="verified.css?v=3"', 'href="'.$asset_url.'verified.css?v=3"', $html_content);
                         $config = ['otp' => rest_url('tlit-leads/v1/scm-event-otp'), 'submit' => rest_url('tlit-leads/v1/scm-event-registration')];
                         $html_content = str_replace('</head>', '<script>window.scmEventRegistration='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
                     }
@@ -1519,10 +1519,19 @@ function techleadsit_clean_phone($phone) {
 /**
  * Dispatches a 4-digit SMS OTP via the VISPL Gateway using the DLT-registered template
  */
-function techleadsit_send_vispl_sms($phone, $otp, $name = 'Learner') {
-    $clean_phone = techleadsit_clean_phone($phone);
-    if (strlen($clean_phone) !== 10 || !preg_match('/^[6-9]\d{9}$/', $clean_phone)) {
-        return array('success' => false, 'message' => 'Invalid Indian mobile number.');
+function techleadsit_send_vispl_sms($phone, $otp, $name = 'Learner', $international = false) {
+    if ($international) {
+        $normalized = tlit_dm_chat_phone_international($phone);
+        if ($normalized === '') {
+            return array('success' => false, 'message' => 'Invalid international mobile number.');
+        }
+        $recipient = substr($normalized, 1);
+    } else {
+        $clean_phone = techleadsit_clean_phone($phone);
+        if (strlen($clean_phone) !== 10 || !preg_match('/^[6-9]\d{9}$/', $clean_phone)) {
+            return array('success' => false, 'message' => 'Invalid Indian mobile number.');
+        }
+        $recipient = '91' . $clean_phone;
     }
 
     // Sanitize recipient first name for DLT compliance (alphanumeric only, max 25 chars)
@@ -1543,7 +1552,7 @@ function techleadsit_send_vispl_sms($phone, $otp, $name = 'Learner') {
         'password'             => TECHLEADSIT_VISPL_PASSWORD,
         'unicode'              => 'false',
         'from'                 => TECHLEADSIT_VISPL_SENDER,
-        'to'                   => '91' . $clean_phone,
+        'to'                   => $recipient,
         'dltPrincipalEntityId' => TECHLEADSIT_VISPL_ENTITY_ID,
         'dltContentId'         => TECHLEADSIT_VISPL_CONTENT_ID,
         'text'                 => $message

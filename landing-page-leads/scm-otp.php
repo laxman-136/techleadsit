@@ -11,9 +11,35 @@ trait TLIT_LP_SCM_OTP {
         return self::scm_issue_otp($request, 'rm-smc-788988');
     }
 
+    private static function scm_event_phone(array $form) {
+        $phone = $form['phone'] ?? '';
+        $country = $form['country'] ?? null;
+        if (!is_string($phone) || ($country !== null && !is_string($country))) {
+            return '';
+        }
+        if (function_exists('tlit_dm_chat_phone')) {
+            if ($country === null && str_starts_with(trim($phone), '+')) {
+                return tlit_dm_chat_phone_international($phone);
+            }
+            return tlit_dm_chat_phone($phone, $country ?? 'IN');
+        }
+        // The standalone Leads plugin can accept Indian mobiles without the country metadata.
+        if ($country !== null && strtoupper(trim($country)) !== 'IN') {
+            return '';
+        }
+        $digits = preg_replace('/[ ()-]/', '', trim($phone));
+        return preg_match('/^(?:\+?91)?([6-9][0-9]{9})$/D', $digits, $national) ? '+91'.$national[1] : '';
+    }
+
+    private static function scm_otp_phone_key($phone) {
+        // Existing Indian challenges, resend cooldowns and quotas use national digits.
+        return str_starts_with($phone, '+91') ? substr($phone, 3) : $phone;
+    }
+
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
-        $phone = self::phone($p['phone'] ?? '');
+        $event = $scope === 'rm-smc-788988';
+        $phone = $event ? self::scm_otp_phone_key(self::scm_event_phone($p)) : self::phone($p['phone'] ?? '');
         $name = self::clean($p['name'] ?? '', 81);
         $id = $p['registrationId'] ?? '';
         $intent = $p['intent'] ?? '';
@@ -21,9 +47,9 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
             !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
-            ($scope === 'rm-smc-788988' && $intent !== 'demo') ||
+            ($event && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
-            return self::error('Enter your name and a valid Indian (+91) mobile number.');
+            return self::error($event ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
         }
         if (!function_exists('techleadsit_send_vispl_sms')) {
             return self::error('SMS verification is unavailable. Please contact the course advisor.', 503);
@@ -46,7 +72,7 @@ trait TLIT_LP_SCM_OTP {
                 'hash' => self::hash($challenge.'|'.$code), 'tries' => 0, 'expires' => time() + 300,
             ];
             if (!set_transient($key, $state, 300)) return self::error('We could not prepare verification. Please try again.', 503);
-            $sent = techleadsit_send_vispl_sms($phone, $code, $name);
+            $sent = techleadsit_send_vispl_sms($phone, $code, $name, $event && str_starts_with($phone, '+'));
             if (empty($sent['success'])) {
                 delete_transient($key);
                 return self::error('We could not send the SMS code. Please try again or contact the course advisor.', 502);
@@ -65,7 +91,7 @@ trait TLIT_LP_SCM_OTP {
     static function scm_event_registration($request) {
         $form = self::body($request);
         $name = self::clean($form['name'] ?? '', 81);
-        $phone = self::phone($form['phone'] ?? '');
+        $phone = self::scm_event_phone($form);
         $email = $form['email'] ?? '';
         $placement = $form['source'] ?? '';
         $goals = [
@@ -78,16 +104,19 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
             !in_array($placement, ['inline', 'popup'], true) || !in_array($form['goal'] ?? '', $goals, true) ||
             ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null)) {
-            return self::error('Please check your name, email, Indian mobile number and career objective.');
+            return self::error('Please check your name, email, mobile number and career objective.');
         }
         $source = $placement === 'inline' ? 'general' : 'popup';
         $payload = [
-            'request_id' => $form['registrationId'], 'name' => $name, 'email' => $email, 'phone' => '+91'.$phone,
+            'request_id' => $form['registrationId'], 'name' => $name, 'email' => $email, 'phone' => $phone,
             'goal' => $form['goal'], 'page_variant' => 'oracle_scm', 'submission_url' => home_url('/rm-smc-788988'),
             'details' => ['event' => 'SCM Batch 80 live demo', 'form_location' => $placement],
             'consent_text' => 'We will use these details to manage your free demo registration.',
             'tracking' => TLIT_Attribution::normalize($form),
         ];
+        if (isset($form['country'])) {
+            $payload['details']['phone_country'] = strtoupper(trim($form['country']));
+        }
         $result = self::scm_save_verified_registration($form, $payload, $source, 'rm-smc-788988');
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt'],
@@ -107,7 +136,7 @@ trait TLIT_LP_SCM_OTP {
             $key = 'tlit_lp_scm_otp_'.self::hash($challenge);
             $state = get_transient($key);
             if (!is_array($state) || ($state['scope'] ?? '') !== $scope ||
-                ($state['phone'] ?? '') !== self::phone($payload['phone']) ||
+                ($state['phone'] ?? '') !== self::scm_otp_phone_key($payload['phone']) ||
                 ($state['registration_id'] ?? '') !== $payload['request_id'] ||
                 ($state['intent'] ?? '') !== ($form['intent'] ?? '') ||
                 ($state['placement'] ?? '') !== ($form['source'] ?? '') ||

@@ -34,8 +34,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=7">
-  <link rel="stylesheet" href="verified.css?v=2">
-  <script src="verified.js?v=2" defer></script>
+  <link rel="stylesheet" href="verified.css?v=3">
+  <script type="module" src="verified.js?v=3"></script>
 </head>
 <body>
   <header class="header wrap"><a href="#" aria-label="Tech Leads IT home"><img src="assets/logo.png" alt="Tech Leads IT" width="180"></a><div class="demo-countdown"><div class="countdown-copy"><strong id="countdown-label">FREE LIVE DEMO STARTS IN</strong><time datetime="2026-12-12T08:00:00+05:30">12 December 2026 · 8:00 AM IST</time></div><div class="countdown-clock" role="timer" aria-live="off" aria-label="Time until the free live demo"><div><b data-countdown="days">--</b><span>DAYS</span></div><div><b data-countdown="hours">--</b><span>HRS</span></div><div><b data-countdown="minutes">--</b><span>MINS</span></div><div><b data-countdown="seconds">--</b><span>SECS</span></div></div></div></header>
@@ -75,7 +75,10 @@
         <div class="seat-fields">
           <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
           <label>Email address<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-          <label class="seat-mobile">Mobile number <span class="seat-phone"><span aria-hidden="true">+91</span><input name="mobile" aria-label="Indian mobile number, country code plus 91" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" required pattern="[6-9][0-9]{9}" maxlength="10"></span></label>
+          <div class="seat-phone">
+            <label>Country code<select name="phoneCountry" autocomplete="tel-country-code" required><option value="IN">+91 India</option></select></label>
+            <label>Mobile number<input name="mobile" type="tel" autocomplete="tel-national" placeholder="10-digit number" required maxlength="80"></label>
+          </div>
         </div>
         <fieldset class="seat-goals"><legend>What’s your career goal?</legend><div class="seat-choices">
           <label class="choice"><input type="radio" name="careerObjective" value="I want to get my first job in finance or ERP." required><span>Land my first finance or ERP job</span></label>
@@ -144,7 +147,10 @@
         <div class="seat-fields">
           <label>Full name<input name="name" autocomplete="name" required minlength="2" maxlength="80"></label>
           <label>Email address<input type="email" name="email" autocomplete="email" required maxlength="254"></label>
-          <label class="seat-mobile">Mobile number <span class="seat-phone"><span aria-hidden="true">+91</span><input name="mobile" aria-label="Indian mobile number, country code plus 91" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="10-digit number" required pattern="[6-9][0-9]{9}" maxlength="10"></span></label>
+          <div class="seat-phone">
+            <label>Country code<select name="phoneCountry" autocomplete="tel-country-code" required><option value="IN">+91 India</option></select></label>
+            <label>Mobile number<input name="mobile" type="tel" autocomplete="tel-national" placeholder="10-digit number" required maxlength="80"></label>
+          </div>
         </div>
         <fieldset class="seat-goals"><legend>What’s your career goal?</legend><div class="seat-choices">
           <label class="choice"><input type="radio" name="careerObjective" value="I want to get my first job in finance or ERP." required><span>Land my first finance or ERP job</span></label>

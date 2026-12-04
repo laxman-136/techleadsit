@@ -7,11 +7,9 @@
 .seat-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
 .seat-form label,.seat-form legend { font-size:14px; }
 .seat-fields label { min-width:0; }
-.seat-fields input:not([type=radio]) { min-height:46px; margin:6px 0 0; font-size:16px; font-weight:400; border-color:var(--rule); }
-.seat-mobile { grid-column:1/-1; }
-.seat-phone { position:relative; display:block; }
-.seat-phone > span { position:absolute; left:13px; top:50%; transform:translateY(-50%); padding-right:10px; border-right:1px solid var(--rule); font-size:14px; }
-.seat-phone input:not([type=radio]) { padding-left:60px; }
+.seat-fields input:not([type=radio]),.seat-fields select { min-height:46px; margin:6px 0 0; font-size:16px; font-weight:400; border-color:var(--rule); }
+.seat-phone { grid-column:1/-1; display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:10px; }
+.seat-phone select { text-overflow:ellipsis; }
 .seat-goals { margin:20px 0 0; }
 .seat-form legend { margin:0 0 9px; }
 .seat-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }

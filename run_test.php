@@ -32,6 +32,18 @@ function checked($checked, $current = true, $echo = true) { return $checked == $
 function submit_button($text = null, $type = 'primary', $name = 'submit', $wrap = true, $other_attributes = null) {}
 function settings_fields($option_group) {}
 
+// Capture only the SMS recipient. No mock request leaves this process.
+function wp_remote_get($url, $args = []) {
+    if (parse_url($url, PHP_URL_HOST) !== 'pgapi.vispl.in' || !isset($GLOBALS['test_sms_recipients'])) {
+        throw new RuntimeException('Unexpected HTTP request in the offline plugin tests.');
+    }
+    parse_str(parse_url($url, PHP_URL_QUERY), $params);
+    $GLOBALS['test_sms_recipients'][] = $params['to'] ?? null;
+    return ['body' => '{"submitResponses":[{"statusCode":200}]}'];
+}
+function wp_remote_retrieve_body($response) { return $response['body']; }
+function is_wp_error($response) { return $response instanceof WP_Error; }
+
 include 'techleadsit.php';
 
 // Render real routes with deterministic saved settings for local integration checks.
@@ -66,6 +78,15 @@ if (function_exists('techleadsit_get_courses_registry')) {
 }
 
 echo "SUCCESS: Included techleadsit.php and validated multi-course registry without runtime errors!\n";
+
+$test_sms_recipients = [];
+$india_sms = techleadsit_send_vispl_sms('9876543210', '1234', 'QA');
+$singapore_sms = techleadsit_send_vispl_sms('+6581234567', '1234', 'QA', true);
+if (!$india_sms['success'] || !$singapore_sms['success'] || $test_sms_recipients !== ['919876543210', '6581234567']) {
+    throw new RuntimeException('VISPL must receive the complete phone number with its own calling code, once.');
+}
+unset($test_sms_recipients);
+echo "SUCCESS: Mocked VISPL requests retained the Indian and international calling codes.\n";
 
 $scm_option = 'techleadsit_course_settings_scm';
 $schedule = techleadsit_get_scm_schedule();

@@ -1,4 +1,5 @@
-'use strict';
+import { countries, normalizePhone } from '../ai-powered-digital-marketing-course/course-phone.js';
+
 const dialog = document.querySelector('#registration');
 const form = document.querySelector('#demo-form');
 
@@ -121,6 +122,20 @@ function enableRegistration(form) {
   let tracking, challenge, busy = false, complete = false, resendAt = 0, timer;
   bindDigits(inputs);
 
+  for (const { country, dialCode, name } of countries) {
+    if (country !== 'IN') fields.phoneCountry.add(new Option('+' + dialCode + ' ' + name, country));
+  }
+  function validatePhone() {
+    const phone = normalizePhone(fields.mobile.value, fields.phoneCountry.value);
+    fields.mobile.setCustomValidity(fields.mobile.value && !phone ? 'Enter a valid mobile number for the selected country.' : '');
+    return phone;
+  }
+  fields.phoneCountry.addEventListener('change', () => {
+    fields.mobile.placeholder = fields.phoneCountry.value === 'IN' ? '10-digit number' : 'Mobile number';
+    validatePhone();
+  });
+  fields.mobile.addEventListener('input', validatePhone);
+
   function updateResend() {
     const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
     resend.disabled = !!seconds || busy;
@@ -137,7 +152,7 @@ function enableRegistration(form) {
     step.hidden = complete;
     step.textContent = challenge ? 'Step 2 of 2 · Mobile verification' : 'Step 1 of 2 · Your details';
     title.textContent = complete ? 'Your seat is reserved' : challenge ? 'Confirm your mobile number' : 'Reserve your free seat';
-    caption.textContent = challenge && !complete ? 'Enter the code we sent to +91 ' + fields.mobile.value + '.' : schedule;
+    caption.textContent = challenge && !complete ? 'Enter the code we sent to ' + challenge.phone + '.' : schedule;
     submit.hidden = complete;
     submit.disabled = busy || complete || !config || !window.TLITAttribution;
     submit.textContent = challenge ? 'Confirm my seat' : 'Continue to verification';
@@ -164,9 +179,11 @@ function enableRegistration(form) {
 
   async function sendOrVerify(sendCode) {
     if (busy || complete || fields.website.value) return;
+    const phone = challenge?.phone ?? validatePhone();
+    const country = challenge?.country ?? fields.phoneCountry.value;
     if ((!challenge || !sendCode) && !form.reportValidity()) return;
     const record = {registrationId, intent:'demo', source, name:fields.name.value.trim(),
-      phone:'+91' + fields.mobile.value, email:fields.email.value.trim(), goal:fields.careerObjective.value};
+      phone, country, email:fields.email.value.trim(), goal:fields.careerObjective.value};
     tracking ||= window.TLITAttribution.collect();
     busy = true;
     form.inert = true;
@@ -177,10 +194,10 @@ function enableRegistration(form) {
     delete status.dataset.error;
     try {
       if (sendCode) {
-        const result = await post(config.otp, {registrationId, intent:record.intent, source, name:record.name, phone:record.phone});
+        const result = await post(config.otp, {registrationId, intent:record.intent, source, name:record.name, phone, country});
         if (!/^[a-f0-9]{48}$/.test(result.challenge || '')) throw new Error('Please request a new code.');
         const wasResend = !!challenge;
-        challenge = result.challenge;
+        challenge = {token:result.challenge, phone, country};
         inputs.forEach(input => { input.value = ''; });
         resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
         clearInterval(timer);
@@ -188,7 +205,7 @@ function enableRegistration(form) {
         if (wasResend) status.textContent = 'A new code is on its way. Use the latest message.';
       } else {
         const otp = inputs.map(input => input.value).join('');
-        const result = await post(config.submit, {...record, tracking, challenge, otp});
+        const result = await post(config.submit, {...record, tracking, challenge:challenge.token, otp});
         if (result.registrationId !== registrationId || !/^LP-[1-9]\d*$/.test(result.receipt) ||
             typeof result.joinUrl !== 'string' || !/^https:\/\/zoom\.us\/j\/\d+$/.test(result.joinUrl)) {
           throw new Error('Your registration could not be confirmed. Please try again.');

@@ -13,11 +13,12 @@ function get_transient($key) { return $GLOBALS['transients'][$key] ?? false; }
 function set_transient($key,$value,$ttl) { $GLOBALS['transients'][$key]=$value; return true; }
 function delete_transient($key) { unset($GLOBALS['transients'][$key]); return true; }
 function delete_option($key) { unset($GLOBALS['locks'][$key]); return true; }
-function techleadsit_send_vispl_sms($phone,$code,$name) {
-    $GLOBALS['sms'][]=compact('phone','code','name');
+function techleadsit_send_vispl_sms($phone,$code,$name,$international=false) {
+    $GLOBALS['sms'][]=compact('phone','code','name','international');
     return ['success'=>empty($GLOBALS['sms_failure'])];
 }
 require __DIR__.'/../api.php';
+require_once __DIR__.'/../../digital-marketing-integration/chat-phone.php';
 require __DIR__.'/../scm-otp.php';
 class SCM_OTP_Test {
     use TLIT_LP_API, TLIT_LP_SCM_OTP;
@@ -168,7 +169,7 @@ $eventSend = static function ($p) {
 $eventSave = static function ($p) { return SCM_OTP_Test::scm_event_registration(new SCM_Request($p)); };
 $before = SCM_OTP_Test::$ingestCalls;
 check(is_wp_error($eventSave($eventForm)), 'Event requires OTP before capture.');
-check(is_wp_error($eventSend(array_replace($eventForm,['phone'=>'+12025550123']))), 'Event supports only SMS-verifiable numbers.');
+check(is_wp_error($eventSend(array_replace($eventForm,['phone'=>'+65','country'=>'SG']))), 'The event rejects an incomplete international number.');
 $issued = $eventSend($eventForm);
 $eventForm['challenge'] = $issued['challenge'];
 $eventForm['otp'] = end($GLOBALS['sms'])['code'];
@@ -184,4 +185,27 @@ $row = SCM_OTP_Test::$rows[$eventId];
 check($row['context']===['source'=>'general','otp_verified'=>true] && $row['payload']['tracking']===$tracking &&
     $row['payload']['goal']===$eventForm['goal'] && $row['payload']['page_variant']==='oracle_scm' &&
     $row['payload']['submission_url']===home_url('/rm-smc-788988'), 'Verified event capture retains all fields and the actual acquisition context.');
-echo "PASS: Batch 80 event OTP, receipt retries, course isolation and all hidden tracking fields.\n";
+
+// A Singapore number (including its calling code) can look like a ten-digit Indian mobile.
+$international = array_replace($eventForm, [
+    'registrationId'=>'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'source'=>'popup',
+    'country'=>'SG', 'phone'=>'+6581234567',
+]);
+unset($international['challenge'], $international['otp']);
+check(is_wp_error($eventSave($international)), 'International event registration still requires verification.');
+check(is_wp_error($eventSend(array_replace($international,['country'=>'IN']))), 'Country selection must agree with the submitted calling code.');
+$issued = $eventSend($international);
+$message = end($GLOBALS['sms']);
+check(!is_wp_error($issued) && $message['phone']===$international['phone'] && $message['international'],
+    'Mock SMS must target the exact international phone in international mode.');
+check(is_wp_error(SCM_OTP_Test::scm_event_otp(new SCM_Request($international))), 'International requests retain the SMS cooldown.');
+$international['challenge'] = $issued['challenge'];
+$international['otp'] = $message['code'];
+check(is_wp_error($eventSave(array_replace($international,['country'=>'IN','phone'=>'+916581234567']))),
+    'A code for +65 cannot verify a +91 number with the same ten trailing digits.');
+$result = $eventSave($international);
+check(!is_wp_error($result) && $eventSave($international)===$result, 'Verified international retries must return the same receipt.');
+$row = SCM_OTP_Test::$rows[$international['registrationId']];
+check($row['payload']['phone']===$international['phone'] && $row['context']===['source'=>'popup','otp_verified'=>true] &&
+    $row['payload']['tracking']===$tracking, 'The Bridge must receive the verified number, popup source and original attribution.');
+echo "PASS: Batch 80 event OTP for Indian and international numbers, country binding, receipt retries, course isolation and all hidden tracking fields.\n";
