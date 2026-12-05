@@ -17,7 +17,7 @@ function downloadBrochure(message) {
   link.click();
 }
 
-const demoTime = Date.parse('2026-11-14T08:00:00+05:30');
+const demoTime = Date.parse('2027-01-04T08:00:00+05:30');
 function updateCountdown() {
   const remaining = Math.max(0, Math.floor((demoTime - Date.now()) / 1000));
   const parts = {
@@ -52,7 +52,7 @@ document.querySelectorAll('[data-register]').forEach(button => {
     const brochure = button.hasAttribute('data-brochure');
     form.dataset.intent = brochure ? 'brochure' : 'demo';
     document.querySelector('#form-title').textContent = brochure ? 'Get the course brochure.' : 'Take your next step.';
-    document.querySelector('#form-description').textContent = brochure ? 'Register for the free HCM demo and download the course brochure automatically.' : 'Oracle Fusion HCM · 14 November · 8:00 AM IST';
+    document.querySelector('#form-description').textContent = brochure ? 'Register for the free HCM demo and download the course brochure automatically.' : 'Oracle Fusion HCM · 4 January · 8:00 AM IST';
     form.dispatchEvent(new Event('registration-intent'));
     dialog.showModal();
     document.body.classList.add('modal-open');
@@ -141,7 +141,7 @@ document.querySelectorAll('form').forEach(currentForm => {
       if (!response.ok || result.success !== true || result.registrationId !== registrationId) throw new Error('Registration not confirmed');
       registered = true;
       submit.textContent = 'You’re registered ✓';
-      message.textContent = 'Your free seat is reserved! Join the Oracle Fusion HCM live demo on 14 November 2026 at 8:00 AM IST. Zoom meeting ID: 812 582 4824. Password: techleads.';
+      message.textContent = 'Your free seat is reserved! Join the Oracle Fusion HCM live demo on 4 January 2027 at 8:00 AM IST. Zoom meeting ID: 812 582 4824. Password: techleads.';
       const zoomLink = document.createElement('a');
       zoomLink.href = 'https://zoom.us/j/8125824824';
       zoomLink.target = '_blank';
