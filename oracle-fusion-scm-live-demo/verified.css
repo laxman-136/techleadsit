@@ -43,4 +43,8 @@
 .seat-form .seat-status:not(:empty) { margin:12px 0 0; font-size:14px; line-height:1.5; }
 .seat-form .seat-status[data-error=true] {color:#952b19;}
 .seat-form .zoom-link {margin-top:0;}
+.scm-footer { flex-wrap:wrap; }
+.footer-policies { display:flex; flex-wrap:wrap; gap:10px 24px; width:100%; }
+.footer-policies a { color:#fff; font-size:14px; line-height:1.5; opacity:0.5; }
+.footer-policies a:hover, .footer-policies a:focus-visible { text-decoration:underline; text-underline-offset:3px; }
 @media(max-width:600px) { .seat-fields {grid-template-columns:1fr;gap:12px;} .seat-choices {grid-template-columns:1fr;} .seat-header {margin-bottom:16px;} }
