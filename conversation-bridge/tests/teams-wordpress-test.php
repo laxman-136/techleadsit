@@ -130,7 +130,7 @@ try{
     tn_check(tn_job('chatbot',$cid)['id']===$chat_job['id'],'chat retries and later conversation turns keep one alert');
     TLIT_Teams_Notifications::deliver($chat_job['id']);$blocks=array_column($last['body']['attachments'][0]['content']['body'],null,'type');$facts=array_column($blocks['FactSet']['facts'],'value','title');
     tn_check(strpos(wp_json_encode($last['body']),'Synthetic Chat QA')!==false,'chatbot contact uses the same compact notification format');
-    tn_check(array_keys($facts)===array('Name','Course','Lead source')&&$facts['Course']==='AI Powered Digital Marketing'&&!isset($facts['Email']),'chat alert shows only compact details and permits missing email');
+    tn_check(array_keys($facts)===array('Name','Campaign name','Course','Lead source')&&$facts['Course']==='AI Powered Digital Marketing'&&!isset($facts['Email']),'chat alert shows only compact details and permits missing email');
     $brochure=TLIT_CB_Qualification::brochure($token,array('name'=>'Synthetic Chat QA','phone'=>'+447700900456','email'=>'brochure-'.$run.'@example.invalid','page_variant'=>'v3'));
     tn_check(!is_wp_error($brochure),'chat brochure saved through canonical lead adapter');$leads[]=$brochure['lead_id'];
     tn_check(tn_job('form',$brochure['lead_id'])===null&&tn_job('chatbot',$cid)['id']===$chat_job['id'],'brochure and chatbot contact share one alert identity');

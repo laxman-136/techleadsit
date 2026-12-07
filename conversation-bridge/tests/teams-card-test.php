@@ -19,11 +19,12 @@ $checks=0;
 foreach(['form','chatbot','dropoff'] as $event) {
     foreach(['oracle_scm'=>'Oracle Fusion SCM','oracle_financials'=>'Oracle Fusion Financials','v1'=>'AI Powered Digital Marketing','v2'=>'AI Powered Digital Marketing','v3'=>'AI Powered Digital Marketing'] as $variant=>$course) {
         foreach($sources as [$tracking,$source]) {
-            $tracking+=['campaign_name'=>'PRIVATE-CAMPAIGN','ad_name'=>'PRIVATE-AD','adset_name'=>'PRIVATE-GROUP','utm_campaign'=>'PRIVATE-UTM'];
+            $tracking+=['campaign_name'=>'SCM Demo Campaign','ad_name'=>'PRIVATE-AD','adset_name'=>'PRIVATE-GROUP','utm_campaign'=>'PRIVATE-UTM'];
             $lead=$base+['event'=>$event,'variant'=>$variant,'tracking'=>$tracking];$before=$lead;
             $payload=TLIT_Teams_Notifications::card($lead,'PRIVATE-NOTIFICATION');$card=$payload['attachments'][0]['content'];
             $blocks=array_column($card['body'],null,'type');$facts=array_column($blocks['FactSet']['facts'],'value','title');
-            compact_card_check($facts===['Name'=>'Offline Learner','Course'=>$course,'Lead source'=>$source],'Every real alert must show exactly name, submitted course and normalized lead source.');
+            compact_card_check($facts===['Name'=>'Offline Learner','Campaign name'=>'SCM Demo Campaign','Course'=>$course,'Lead source'=>$source],'Every real alert must show name, campaign, submitted course and normalized lead source.');
+            compact_card_check($card['body'][0]['text']==='New lead — Offline Learner — SCM Demo Campaign','Heading includes lead and campaign names.');
             compact_card_check(count($card['body'])===2&&count($card['actions'])===1&&$card['actions'][0]['url']===$lead['url'],'Use one compact card and exactly one Bridge link.');
             $body=json_encode($payload);
             foreach(['PRIVATE-','private@example.invalid','447700900123','9876'] as $hidden) { compact_card_check(!str_contains($body,$hidden),'Private details must not appear in Teams: '.$hidden); }
@@ -31,6 +32,23 @@ foreach(['form','chatbot','dropoff'] as $event) {
         }
     }
 }
+
+foreach ([
+    [[], 'Not recorded'],
+    [['utm_campaign'=>'UTM Campaign'], 'UTM Campaign'],
+    [['fb_campaign'=>'Meta Campaign','utm_campaign'=>'UTM Campaign'], 'Meta Campaign'],
+    [['campaign_name'=>'Explicit Campaign','fb_campaign'=>'Meta Campaign'], 'Explicit Campaign'],
+    [['campaign_name'=>['invalid'],'utm_campaign'=>'Fallback Campaign'], 'Fallback Campaign'],
+] as [$tracking,$expected]) {
+    $card=TLIT_Teams_Notifications::card($base+['tracking'=>$tracking],'offline')['attachments'][0]['content'];
+    $facts=array_column($card['body'][1]['facts'],'value','title');
+    compact_card_check($facts['Campaign name']===$expected,'Campaign uses captured names and fallback precedence.');
+    compact_card_check($card['body'][0]['text']==='New lead — Offline Learner — '.$expected,'Heading uses the same campaign as the facts.');
+}
+$card=TLIT_Teams_Notifications::card(array_replace($base,['name'=>'**Learner**','tracking'=>['campaign_name'=>'[Campaign](url)']]),'offline')['attachments'][0]['content'];
+$facts=array_column($card['body'][1]['facts'],'value','title');
+compact_card_check($facts['Name']==='\\*\\*Learner\\*\\*'&&$facts['Campaign name']==='\\[Campaign\\](url)','Visitor-controlled Markdown is escaped.');
+
 $test=TLIT_Teams_Notifications::card($base+['tracking'=>[]],'offline',true)['attachments'][0]['content'];
 compact_card_check(str_contains($test['body'][0]['text'],'TEST')&&!isset($test['actions']),'A synthetic connection-test preview remains clearly labelled and has no lead access action.');
 echo "PASS: $checks compact Teams cards across form/chat/drop-off, registered courses and lead sources; private details excluded and full input retained. No network.\n";

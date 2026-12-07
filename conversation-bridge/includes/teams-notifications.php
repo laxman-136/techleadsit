@@ -217,10 +217,12 @@ final class TLIT_Teams_Notifications {
     public static function card(array $lead,$notification_id,$test=false) {
         $variant=$lead['variant']??'';
         $course=is_callable(array('TLIT_LP_Leads','course_name'))?TLIT_LP_Leads::course_name($variant):'AI Powered Digital Marketing';
-        // The alert is intentionally compact; full contact, answers and attribution stay in Bridge.
-        $facts=array('Name'=>$lead['name']??'Not recorded','Course'=>$course,'Lead source'=>self::lead_source($lead['tracking']??array()));
+        $campaign=TLIT_Attribution::summary($lead['tracking']??array())['Campaign name'];
+        $name=$lead['name']??'Not recorded';
+        $facts=array('Name'=>$name,'Campaign name'=>$campaign,'Course'=>$course,'Lead source'=>self::lead_source($lead['tracking']??array()));
         $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
-        $body=array(array('type'=>'TextBlock','text'=>$test?'TEST — Teams notifications connected':'New lead','weight'=>'Bolder','size'=>'Medium','wrap'=>true));
+        $heading=$test?'TEST — Teams notifications connected':'New lead — '.self::text($name).' — '.self::text($campaign);
+        $body=array(array('type'=>'TextBlock','text'=>$heading,'weight'=>'Bolder','size'=>'Medium','wrap'=>true));
         if($test) { $body[]=array('type'=>'TextBlock','text'=>'Synthetic test only. No visitor was submitted and no CRM action was taken.','wrap'=>true); }
         $body[]=array('type'=>'FactSet','facts'=>$items);
         $card=array('$schema'=>'http://adaptivecards.io/schemas/adaptive-card.json','type'=>'AdaptiveCard','version'=>'1.2','body'=>$body);
