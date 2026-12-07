@@ -11,3 +11,5 @@ Registration continues through the existing Technical + OIC n8n webhook with rec
 Validation: PHP lint, main mock runtime, offline attribution tests, isolated exact-route GET/HEAD tests, desktop/mobile preview, registration popup and empty-field validation. No fabricated testimonials, review links, placement guarantee or three-day demo promise is added.
 
 Update: brochure buttons now open the owner-provided Google Drive viewer in a new tab directly. The PDF is not modified; registration no longer automatically downloads a brochure. Existing demo registration and Sheets endpoint remain unchanged.
+
+7 December update: both View Brochure buttons require the existing demo registration form again. A valid submission reserves a blank tab, which navigates to the Drive viewer only after a matching successful registration response. Failed submissions close the reserved tab; confirmed registrations receive a fallback link. The n8n endpoint and lead fields are unchanged. Offline tests cover validation, success, failure, mismatched receipts, blocked popups and duplicate submissions.

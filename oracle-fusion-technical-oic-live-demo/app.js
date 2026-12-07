@@ -3,6 +3,33 @@ const dialog = document.querySelector('#registration');
 const form = document.querySelector('#demo-form');
 const isLocalPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
 const registrationEndpoint = isLocalPreview ? '/api/technical-oic-registration' : 'https://n8n.techleadsit.com/webhook/technical-oic-demo-registration';
+const brochureUrl = 'https://drive.google.com/file/d/1V95TWUfiMTB78rb2TVf-vTSm__Crm73d/view';
+
+// Reserve a tab during the user's submit gesture; reveal the brochure only
+// after the registration endpoint confirms the matching registration ID.
+function reserveBrochureTab() {
+  try {
+    const tab = window.open('about:blank', '_blank');
+    if (tab) {
+      tab.opener = null;
+      tab.document.title = 'Confirming your registration';
+      tab.document.body.textContent = 'Confirming your registration. The brochure will open here shortly.';
+    }
+    return tab;
+  } catch { return null; }
+}
+function revealBrochure(tab, message) {
+  const link = document.createElement('a');
+  link.href = brochureUrl;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.className = 'cta brochure-link';
+  link.textContent = 'Open Course Brochure ↗';
+  const note = document.createElement('p');
+  note.textContent = 'Your registration is confirmed. If the brochure tab did not open, use this link.';
+  message.append(note, link);
+  try { if (tab && !tab.closed) tab.location.replace(brochureUrl); } catch { /* The confirmed link remains available. */ }
+}
 
 const demoTime = Date.parse('2026-12-09T20:00:00+05:30');
 function updateCountdown() {
@@ -36,9 +63,10 @@ document.querySelectorAll('[data-register]').forEach(button => {
       return;
     }
     opener = button;
-    form.dataset.intent = 'demo';
-    document.querySelector('#form-title').textContent = 'Take your next step.';
-    document.querySelector('#form-description').textContent = 'Oracle Fusion Technical + OIC · 9 December · 8:00 PM IST';
+    const brochure = button.hasAttribute('data-brochure');
+    form.dataset.intent = brochure ? 'brochure' : 'demo';
+    document.querySelector('#form-title').textContent = brochure ? 'View the course brochure.' : 'Take your next step.';
+    document.querySelector('#form-description').textContent = brochure ? 'Complete your free demo registration to open the brochure in a new tab.' : 'Oracle Fusion Technical + OIC · 9 December · 8:00 PM IST';
     form.dispatchEvent(new Event('registration-intent'));
     dialog.showModal();
     document.body.classList.add('modal-open');
@@ -68,7 +96,7 @@ document.querySelectorAll('form').forEach(currentForm => {
   let registered = false;
   currentForm.addEventListener('registration-intent', () => {
     if (submitting) return;
-    originalLabel = 'Reserve My Free Seat';
+    originalLabel = currentForm.dataset.intent === 'brochure' ? 'Submit & View Brochure' : 'Reserve My Free Seat';
     if (registered) {
       registered = false;
       registrationId = undefined;
@@ -114,6 +142,8 @@ document.querySelectorAll('form').forEach(currentForm => {
       registrationId,
       website: currentForm.elements.website.value
     });
+    const brochureRequested = currentForm.dataset.intent === 'brochure';
+    const brochureTab = brochureRequested ? reserveBrochureTab() : null;
     submitting = true;
     submit.disabled = true;
     submit.textContent = 'Reserving your seat…';
@@ -135,13 +165,14 @@ document.querySelectorAll('form').forEach(currentForm => {
       zoomLink.className = 'cta zoom-link';
       zoomLink.textContent = 'Join Zoom Demo ↗';
       message.append(document.createElement('br'), zoomLink);
-
+      if (brochureRequested) revealBrochure(brochureTab, message);
       
       currentForm.reset();
       otherField.hidden = true;
       currentForm.elements.otherCountryCode.disabled = true;
       currentForm.elements.otherCountryCode.required = false;
     } catch {
+      try { if (brochureTab && !brochureTab.closed) brochureTab.close(); } catch { /* The unconfirmed tab never receives a brochure URL. */ }
       message.textContent = 'We couldn’t confirm your registration. Please try again, or call +91 8125323232 for help.';
       submit.textContent = originalLabel;
       submit.disabled = false;
