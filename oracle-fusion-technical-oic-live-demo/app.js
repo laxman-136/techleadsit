@@ -5,6 +5,34 @@ const isLocalPreview = ['localhost', '127.0.0.1'].includes(location.hostname);
 const registrationEndpoint = isLocalPreview ? '/api/technical-oic-registration' : 'https://n8n.techleadsit.com/webhook/technical-oic-demo-registration';
 const brochureUrl = 'https://drive.google.com/file/d/1V95TWUfiMTB78rb2TVf-vTSm__Crm73d/view';
 
+const trackedRegistrations = new Set();
+const trackingStorageKey = 'tlit-technical-oic-tracked-leads-v1';
+try {
+  const saved = JSON.parse(sessionStorage.getItem(trackingStorageKey) || '[]');
+  if (Array.isArray(saved)) saved.filter(id => typeof id === 'string').forEach(id => trackedRegistrations.add(id));
+} catch { /* Tracking storage is optional. */ }
+
+function trackConfirmedLead(currentForm, registrationId, brochureRequested) {
+  if (trackedRegistrations.has(registrationId)) return;
+  try {
+    window.dataLayer = window.dataLayer || [];
+    // The published GTM container maps form_submitted to GA4 generate_lead.
+    // Only confirmed receipts reach this function; no personal answers are sent.
+    window.dataLayer.push({
+      event: 'form_submitted',
+      event_id: 'technical-oic-' + registrationId,
+      form_id: currentForm.id,
+      form_name: brochureRequested ? 'technical_oic_brochure' : 'technical_oic_demo',
+      form_location: currentForm.id === 'inline-demo-form' ? 'inline' : 'popup',
+      lead_type: brochureRequested ? 'brochure' : 'demo',
+      course: 'oracle_fusion_technical_oic',
+      page_path: '/oracle-fusion-technical-oic-live-demo/'
+    });
+    trackedRegistrations.add(registrationId);
+    try { sessionStorage.setItem(trackingStorageKey, JSON.stringify([...trackedRegistrations].slice(-100))); } catch { /* Private browsing may block storage. */ }
+  } catch { /* Analytics must never interrupt a confirmed registration. */ }
+}
+
 // Reserve a tab during the user's submit gesture; reveal the brochure only
 // after the registration endpoint confirms the matching registration ID.
 function reserveBrochureTab() {
@@ -156,6 +184,7 @@ document.querySelectorAll('form').forEach(currentForm => {
       const result = await response.json();
       if (!response.ok || result.success !== true || result.registrationId !== registrationId) throw new Error('Registration not confirmed');
       registered = true;
+      trackConfirmedLead(currentForm, registrationId, brochureRequested);
       submit.textContent = 'You’re registered ✓';
       message.textContent = 'Your free seat is reserved! Join the Oracle Fusion Technical + OIC live demo on 9 December 2026 at 8:00 PM IST. Zoom meeting ID: 8125334466. Password: techleads.';
       const zoomLink = document.createElement('a');
