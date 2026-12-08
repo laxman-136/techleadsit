@@ -56,7 +56,7 @@ final class TLIT_CB_Team_View {
         $chat = $grant['entity_type'] === 'chatbot';
         $dropoff = $grant['entity_type'] === 'dropoff';
         $kind = $dropoff ? 'FORM DROP-OFF' : ($chat ? 'CHATBOT ENQUIRY' : 'LANDING PAGE LEAD');
-        $data = $chat ? array() : (json_decode($row['payload'], true) ?: array());
+        $data = $chat ? array() : TLIT_LP_Leads::read_payload($row);
         $linked = $chat ? TLIT_CB_Qualification::lead($row) : ($dropoff && empty($row['id']) ? null : (object) $row);
         $status = $linked ? $linked->lead_status : ($row['qualification_status'] ?? 'new');
         $note = $linked ? $linked->advisor_note : ($row['qualification_note'] ?? '');

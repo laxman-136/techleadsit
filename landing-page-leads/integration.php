@@ -48,7 +48,7 @@ trait TLIT_LP_Integration {
         return ['success'=>true,'message'=>'The existing landing-page connection is available. Qualified reviews synchronise automatically; no test lead was sent.','network_tested'=>false];
     }
     static function crm_payload($row,$notes_first=true) {
-        $d=json_decode($row->payload,true)?:[];$tracking=$d['tracking']??[];$details=$d['details']??[];
+        $d=self::read_payload($row);$tracking=$d['tracking']??[];$details=$d['details']??[];
         $details['student_status']=$details['student_status']??($d['status']??'');
         $note="Landing Page Leads | LP-{$row->id}\nPage: {$row->page_variant}\nSubmitted from: {$row->submission_url}\nForm: ".(self::labels()[$row->source]??$row->source)."\nCounsellor qualification: ".(self::statuses()[$row->lead_status]??$row->lead_status)."\nGoal: ".($d['goal']??'')."\nMarketing consent: ".(!empty($d['marketingConsent'])?'Yes':'No')."\nPhone verified: ".(!empty($row->otp_verified)?'Yes':'No')."\nCounsellor notes: {$row->advisor_note}";
         if(!empty($details['conversation_reference'])) { $note.="\nConversation: ".$details['conversation_reference']; }

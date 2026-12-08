@@ -42,3 +42,12 @@ $row['advisor_note']="[Team Bridge — text I typed]\nKeep this literal line.";
 ob_start();TLIT_CB_Team_View::detail($grant,$row,$session,'https://example.invalid/private-lead','',false);$literal=ob_get_clean();
 private_view_check(str_contains($literal,htmlspecialchars($row['advisor_note'],ENT_QUOTES,'UTF-8')),'Do not strip a user-typed legacy-looking prefix in notes-only mode.');
 echo "PASS: private view displays unique answers, honest attribution labels, supplied logo, shared animation and exact call-note Remarks; no network.\n";
+
+// Previously saved SCM event values must match the selected form option in the private view.
+$row['submission_url']='https://example.invalid/rm-smc-788988';
+foreach (TLIT_LP_Leads::scm_event_goal_labels() as $legacy=>$label) {
+    $data['goal']=$legacy; $row['payload']=json_encode($data);
+    ob_start(); TLIT_CB_Team_View::detail($grant,$row,$session,'https://example.invalid/private-lead','',false); $goal_html=ob_get_clean();
+    private_view_check(str_contains($goal_html,'<h3>'.esc_html($label).'</h3>')&&!str_contains($goal_html,esc_html($legacy)), 'Private view uses the actual SCM option: '.$label);
+}
+echo "PASS: all five historic SCM event goals match the form in the private consultant view.\n";

@@ -172,7 +172,7 @@ final class TLIT_LP_Admin {
     private static function detail($id) {
         $lead = TLIT_LP_Leads::get($id);
         if (!$lead || is_wp_error($lead)) { echo '<div class="lp-panel"><h2>Lead not found</h2></div>'; return; }
-        $lead = (array)$lead; $data = json_decode($lead['payload'],true) ?: array();
+        $lead = (array)$lead; $data = TLIT_LP_Leads::read_payload($lead);
         echo '<p><a href="'.esc_url(self::url()).'">← Back to leads</a></p><div class="lp-detail-heading"><div><p class="lp-eyebrow">LANDING PAGE LEAD / LP-'.(int)$id.'</p><h2>'.esc_html($lead['name']).'</h2><p>Received '.esc_html(self::date($lead['created_at'])).'</p></div><a class="button" href="'.esc_url(self::export_url(array('lead'=>$id))).'">Download lead CSV ↓</a></div><div class="lp-review-grid"><div><section class="lp-panel"><h3>Contact details</h3><div class="lp-contact"><a href="tel:'.esc_attr($lead['phone']).'">'.esc_html($lead['phone']).' ↗</a>';
         if ($lead['email'] !== '') { echo '<a href="mailto:'.esc_attr($lead['email']).'">'.esc_html($lead['email']).'</a>'; }
         echo '</div>';

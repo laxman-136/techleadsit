@@ -44,3 +44,6 @@ $aliases=TLIT_Attribution::normalize(array('gaclientid'=>'100.200','utmcampaign'
 $injected=techleadsit_with_tracking('<html><head></head><body></body></html>');verify_attribution(str_contains($injected,'lead-attribution.js?v=1'),'Tracking capture must load even without GTM configured.');
 verify_attribution(substr_count(techleadsit_with_tracking($injected),'lead-attribution.js?v=1')===1,'Collector must not be injected twice.');
 echo "PASS: Mandatory hidden fields, Google/Meta names, Bridge visibility, all Teams alerts, TeleCRM API fields and full form-answer notes. No external requests.\n";
+
+// Keep form-answer fidelity in the existing required attribution CI check.
+require dirname(__DIR__).'/landing-page-leads/tests/learning-goal-test.php';

@@ -161,7 +161,7 @@ $tracking = array_fill_keys(TLIT_Attribution::keys(), 'offline-test');
 $tracking['landing_page'] = 'https://example.test/original';
 $tracking['referrer'] = 'https://example.test/referral';
 $eventForm = ['registrationId'=>$eventId,'intent'=>'demo','source'=>'inline','name'=>'Event QA',
-    'email'=>'event@example.invalid','phone'=>'+919876543210','goal'=>'I want to increase my salary.','tracking'=>$tracking];
+    'email'=>'event@example.invalid','phone'=>'+919876543210','goal'=>'Land my first SCM or ERP job','tracking'=>$tracking];
 $eventSend = static function ($p) {
     delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash(SCM_OTP_Test::phone($p['phone'])));
     return SCM_OTP_Test::scm_event_otp(new SCM_Request($p));
@@ -185,6 +185,18 @@ $row = SCM_OTP_Test::$rows[$eventId];
 check($row['context']===['source'=>'general','otp_verified'=>true] && $row['payload']['tracking']===$tracking &&
     $row['payload']['goal']===$eventForm['goal'] && $row['payload']['page_variant']==='oracle_scm' &&
     $row['payload']['submission_url']===home_url('/rm-smc-788988'), 'Verified event capture retains all fields and the actual acquisition context.');
+
+// Every current and cached choice is accepted and stored verbatim after OTP.
+foreach (array_merge(array_keys(SCM_OTP_Test::scm_event_goal_labels()), array_values(SCM_OTP_Test::scm_event_goal_labels())) as $index => $goal) {
+    $choice = array_replace($eventForm, ['registrationId'=>sprintf('dddddddd-dddd-4ddd-8ddd-%012d', $index), 'goal'=>$goal]);
+    $issuedChoice = $eventSend($choice);
+    $choice['challenge'] = $issuedChoice['challenge'];
+    $choice['otp'] = end($GLOBALS['sms'])['code'];
+    $receipt = $eventSave($choice);
+    check(!is_wp_error($receipt) && $eventSave($choice) === $receipt, 'Both new and cached goal choices retain idempotent OTP retries.');
+    check(SCM_OTP_Test::$rows[$choice['registrationId']]['payload']['goal'] === $goal, 'Save the submitted goal without relabelling its fingerprint.');
+    check(is_wp_error($eventSave(array_replace($choice,['goal'=>'Unrecognized goal']))), 'Unknown choices must be rejected.');
+}
 
 // A Singapore number (including its calling code) can look like a ten-digit Indian mobile.
 $international = array_replace($eventForm, [

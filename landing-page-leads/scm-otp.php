@@ -3,6 +3,17 @@ if (!defined('ABSPATH')) { exit; }
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
+    /** Legacy submitted values => the option text on the verified SCM event form. */
+    static function scm_event_goal_labels() {
+        return [
+            'I want to get my first job in finance or ERP.' => 'Land my first SCM or ERP job',
+            'I want to increase my salary.' => 'Increase my salary',
+            'I want to switch to a new career.' => 'Switch careers',
+            'I want to grow into a consultant or lead role.' => 'Move into a consultant or lead role',
+            'I want a skill that keeps my career secure.' => 'Build skills for long-term job security',
+        ];
+    }
+
     static function scm_otp($request) {
         return self::scm_issue_otp($request, 'oracle-fusion-scm-course-it');
     }
@@ -94,13 +105,10 @@ trait TLIT_LP_SCM_OTP {
         $phone = self::scm_event_phone($form);
         $email = $form['email'] ?? '';
         $placement = $form['source'] ?? '';
-        $goals = [
-            'I want to get my first job in finance or ERP.',
-            'I want to increase my salary.',
-            'I want to switch to a new career.',
-            'I want to grow into a consultant or lead role.',
-            'I want a skill that keeps my career secure.',
-        ];
+        // Cached forms and in-flight OTP retries still submit the legacy values.
+        // Preserve those payloads for deduplication; new forms submit the exact label.
+        $labels = self::scm_event_goal_labels();
+        $goals = array_merge(array_keys($labels), array_values($labels));
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
             !in_array($placement, ['inline', 'popup'], true) || !in_array($form['goal'] ?? '', $goals, true) ||
             ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null)) {

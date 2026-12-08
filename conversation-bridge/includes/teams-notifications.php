@@ -174,7 +174,7 @@ final class TLIT_Teams_Notifications {
         if($type==='form') {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return null; }
             $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot') { return null; }
-            $data=json_decode($row->payload,true)?:array();$tracking=$data['tracking']??array();
+            $data=TLIT_LP_Leads::read_payload($row);$tracking=$data['tracking']??array();
             $lead=array('reference'=>'LP-'.$id,'event'=>'form','name'=>$row->name,'phone'=>$row->phone,'email'=>$row->email,'goal'=>$data['goal']??'','variant'=>$row->page_variant,'source'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'page'=>$row->submission_url,'created'=>$row->created_at,'verified'=>!empty($row->otp_verified),'language'=>$data['details']['preferred_language']??'','tracking'=>$tracking,'url'=>admin_url('admin.php?page=tlit-landing-leads&lead='.$id));
             if($row->page_variant==='oracle_financials') $lead['bant']=tlit_financials_bant_fields($data['details']??array());
         } elseif($type==='chatbot') {
