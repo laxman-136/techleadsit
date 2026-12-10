@@ -83,6 +83,7 @@ require dirname(__DIR__) . '/includes/goals.php';
 require dirname(__DIR__) . '/includes/admin.php';
 require dirname(__DIR__) . '/includes/integrations.php';
 require dirname(__DIR__) . '/includes/teams-notifications.php';
+require dirname(__DIR__) . '/includes/whatsapp-registration.php';
 $wpdb = new class {
     public $prefix = 'wp_';
     public $last_error = '';
