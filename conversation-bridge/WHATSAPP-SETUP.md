@@ -1,6 +1,6 @@
 # WhatsApp registration acknowledgement
 
-Conversation Bridge 1.6.0 queues a receipt when `tlit_lp_lead_created` fires after a completed form is saved. General, popup, brochure and chatbot brochure forms are included. `tlit_lp_form_completed` also covers an existing chat contact completing a brochure form. Chat-only contacts and incomplete drafts are excluded. This does not wait for counsellor qualification or TeleCRM delivery.
+Conversation Bridge 1.6.1 queues a receipt when `tlit_lp_lead_created` fires after a completed form is saved. General, popup, brochure and chatbot brochure forms are included. `tlit_lp_form_completed` also covers an existing chat contact completing a brochure form. Chat-only contacts and incomplete drafts are excluded. This does not wait for counsellor qualification or TeleCRM delivery.
 
 ## Message and sender
 
@@ -16,11 +16,27 @@ Wati workspace 10247878, sending number +91 84999 77721.
 
 The approved template is `registration_completion`, ID `6b1a68e2c10e1547f954bc59`, verified on 10 December 2026. It is an English utility template with footer `Tech Leads IT`. Its single body variable `{{1}}` maps to the Wati parameter `name`, which the Bridge fills with the registrant's name. The V3 payload uses `custom_params: [{"name":"name","value":"<registration name>"}]`. The integration accepts only this template to prevent a mismatched variable mapping. Sending remains disabled by default.
 
-## Server configuration
+## Connect from Bridge settings
 
-The connected Wati assistant session does not provide runtime credentials to WordPress. Configure `TLIT_WATI_API_HOST` and `TLIT_WATI_API_TOKEN` as environment variables available to both PHP web requests and Cron, or as PHP constants in private `wp-config.php` before WordPress loads. Constants take precedence over environment variables. The host must be the workspace's verified HTTPS Wati API origin, without a tenant ID or `/api` suffix. Keep credentials outside this repository and browser code.
+Open Bridge → Integrations → Registration confirmation.
 
-The implementation calls `/api/ext/v3/messageTemplates/send` with the explicit sender number. Verify that the credential belongs to the intended workspace and permits template sending. Then select the approved template in Bridge → Integrations, confirm its parameter mapping, and enable acknowledgements. Sending is disabled by default.
+1. Paste the **Wati API host** and **Wati API token** from workspace 10247878. Use the API token value without a Bearer prefix. HTTPS wati.io API subdomains are accepted. A numeric workspace ID at the end of a copied endpoint is removed automatically.
+2. Keep the template set to **registration_completion** and tick **Template approved in Wati**.
+3. Tick **Send registration confirmations** and click **Save WhatsApp settings**. The badge changes to **On** only after saving succeeds.
+
+You can save the connection with sending turned off. Saving never calls Wati or sends a test message. It validates the input format, but does not prove the token has permission to send or that a recipient has received a message. New eligible registrations can send once enabled.
+
+The API token is encrypted with AES-256-GCM using a key derived from the site's authentication salt and bound to the saved host. The encrypted value is stored in the non-autoloaded registration settings option. It is never filled back into the form or exposed in public form configuration. OpenSSL is required for saving the token.
+
+Leave the token field blank to keep its current value. Paste a new value to replace it. Changing the API host requires re-entering the token. **Remove saved Wati connection and turn off confirmations** deletes the stored credentials, disables sending and cancels pending jobs when saved. After changing WordPress authentication salts or restoring the database on another site, re-enter the token.
+
+Only administrators can save the settings, through a POST request with a valid WordPress nonce. Keep tokens out of Git, screenshots, logs and chat messages.
+
+## Optional server configuration
+
+Existing installations can continue using private **TLIT_WATI_API_HOST** and **TLIT_WATI_API_TOKEN** constants or environment variables available to PHP web requests and Cron. Constants take precedence over environment variables. A server-configured pair takes precedence over saved settings. If either server value is present, the UI explains that the connection is server-managed and hides the credential fields. An incomplete server pair cannot be combined with a saved token.
+
+The connected Wati assistant session does not provide runtime credentials to WordPress. The integration calls **/api/ext/v3/messageTemplates/send** on the configured Wati API origin and selects sender **+91 84999 77721**. Use the credential belonging to that workspace and channel.
 
 ## Behaviour
 
@@ -37,7 +53,7 @@ The implementation calls `/api/ext/v3/messageTemplates/send` with the explicit s
 ## Release and rollback
 
 1. Back up the current plugin and database. Deploy the Conversation Bridge changes together with the `landing-page-leads/landing-page-leads.php` completion/replay hooks. Preserve the site's other changes. The Bridge creates/upgrades its receipt table automatically; no lead backfill runs.
-2. Configure the private Wati host and credential for workspace 10247878. Verify the template and sender are available to that credential. The local preview cannot save settings or send form-triggered messages.
+2. Save the Wati host and token in Bridge settings, or configure private server credentials for workspace 10247878. Verify the template and sender are available to that credential. The local preview cannot save settings or send form-triggered messages.
 3. Ensure a server scheduler invokes WordPress Cron every minute, for example `wp cron event run --due-now --path=/absolute/wordpress/path` under the site account. If `DISABLE_WP_CRON` is true, this external runner is essential. Verify `tlit_cb_whatsapp_sweep` is scheduled after enabling. A shutdown wake does not guarantee immediate delivery on every host.
 4. In Bridge → Integrations, confirm the approved template, enable confirmations and save. Use an authorised test number to complete one real registration on the deployed WordPress site. Verify one receipt, the substituted name, Wati acceptance and actual recipient delivery. Retry the same form and confirm no second message. No automatic historical sends should occur.
 5. Monitor Recent confirmations and Wati delivery history. If the queue warning appears, check database writes and Cron first; check Wati before manually resending unknown requests. After resolving the recorded issue, an administrator can clear the warning with `wp option delete tlit_cb_whatsapp_queue_error`.
@@ -49,6 +65,7 @@ To roll back, turn off confirmations first and save; this cancels pending messag
 See [PRODUCTION-VALIDATION.md](PRODUCTION-VALIDATION.md) for the checks completed on 10 December 2026. Offline tests use mocked HTTP and send no messages:
 
 ```sh
+php conversation-bridge/tests/whatsapp-settings-test.php
 php conversation-bridge/tests/whatsapp-registration-test.php
 php conversation-bridge/tests/admin-preview.php --test
 php conversation-bridge/tests/whatsapp-wordpress-test.php /isolated/wordpress/wp-load.php

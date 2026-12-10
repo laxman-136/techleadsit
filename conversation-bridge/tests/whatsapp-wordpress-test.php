@@ -39,7 +39,18 @@ try{
     update_option(TLIT_CB_WhatsApp_Registration::OPTION,array('enabled'=>0));
     list($past)=wa_form();wa_check(!wa_job($past['lead_id']),'Disabled integration does not queue');
     $settings=array('enabled'=>1,'approved'=>1,'template'=>'registration_completion');
+    // Exercise the settings-backed connection when no server credentials override it.
+    $settingsConnection=!TLIT_CB_WhatsApp_Registration::connection();
+    if($settingsConnection){$settings['api_host']='https://live-mt-server.wati.io/10247878';$settings['api_token']='synthetic-wordpress-wati-token';}
+
     wa_check(TLIT_CB_WhatsApp_Registration::save_settings($settings)===true,'Enable confirmed template');
+    if($settingsConnection){
+        $savedConnection=get_option(TLIT_CB_WhatsApp_Registration::OPTION);
+        wa_check(!empty($savedConnection['token_sealed'])&&!str_contains(wp_json_encode($savedConnection),'synthetic-wordpress-wati-token'),'Database stores encrypted token only');
+        wa_check(TLIT_CB_WhatsApp_Registration::connection()['host']==='https://live-mt-server.wati.io','Saved endpoint normalized for worker');
+        unset($settings['api_token']); // All later saves retain the saved token.
+    }
+
     wa_check(wp_get_scheduled_event('tlit_cb_whatsapp_sweep')->schedule==='tlit_whatsapp_minute','Recovery scheduled every minute');
     wa_check(!wa_job($past['lead_id']),'Enabling does not backfill old registrations');
     $wpdb->update(TLIT_LP_Leads::table(),array('created_at'=>TLIT_CB_WhatsApp_Registration::options()['enabled_since']),array('id'=>$past['lead_id']));

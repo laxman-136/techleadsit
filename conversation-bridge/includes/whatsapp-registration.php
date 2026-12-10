@@ -51,13 +51,74 @@ final class TLIT_CB_WhatsApp_Registration {
         $saved=get_option(self::OPTION,array());
         return wp_parse_args(is_array($saved)?$saved:array(), array('enabled'=>0, 'template'=>self::TEMPLATE, 'approved'=>0, 'enabled_since'=>'', 'enabled_after_id'=>0));
     }
-    public static function connection() {
+    // Server credentials remain an atomic pair and take precedence over the settings.
+    private static function server_connection() {
         $host = defined('TLIT_WATI_API_HOST') ? TLIT_WATI_API_HOST : getenv('TLIT_WATI_API_HOST');
         $token = defined('TLIT_WATI_API_TOKEN') ? TLIT_WATI_API_TOKEN : getenv('TLIT_WATI_API_TOKEN');
-        if (!is_string($host) || !is_string($token)) { return false; }
-        $host=rtrim(trim($host),'/'); $token=trim($token);
-        if (!preg_match('~\Ahttps://[a-z0-9.-]+\.wati\.io\z~iD', $host) || $token==='' || preg_match('/[\r\n]/', $token)) { return false; }
-        return array('host'=>$host, 'token'=>$token);
+        return ($host !== false && $host !== '') || ($token !== false && $token !== '')
+            ? array('host'=>$host, 'token'=>$token) : null;
+    }
+    private static function normalize_host($value) {
+        if (!is_string($value)) { return ''; }
+        // Accept the API endpoint copied from Wati, including its optional tenant ID.
+        if (!preg_match('~\Ahttps://((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+wati\.io)(?:/[0-9]+)?/?\z~iD', trim($value), $match)) { return ''; }
+        return 'https://' . strtolower($match[1]);
+    }
+    private static function valid_token($value) {
+        return is_string($value) && preg_match('/\A[\x21-\x7e]{1,8192}\z/D', $value) === 1;
+    }
+    private static function seal_token($token, $host) {
+        if (!function_exists('openssl_encrypt')) { return ''; }
+        try {
+            $iv=random_bytes(12); $tag='';
+            $cipher=openssl_encrypt($token,'aes-256-gcm',hash('sha256',wp_salt('auth').'wati-registration',true),OPENSSL_RAW_DATA,$iv,$tag,$host);
+            return $cipher===false ? '' : base64_encode($iv.$tag.$cipher);
+        } catch (Throwable $error) { return ''; }
+    }
+    private static function unseal_token($settings) {
+        if (!function_exists('openssl_decrypt') || !is_string($settings['token_sealed']??null)) { return ''; }
+        $raw=base64_decode($settings['token_sealed'],true);
+        if (!$raw || strlen($raw)<29) { return ''; }
+        try {
+            $plain=openssl_decrypt(substr($raw,28),'aes-256-gcm',hash('sha256',wp_salt('auth').'wati-registration',true),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),(string)($settings['api_host']??''));
+            return self::valid_token($plain) ? $plain : '';
+        } catch (Throwable $error) { return ''; }
+    }
+    public static function connection($settings=null) {
+        $server=self::server_connection();
+        $settings=$settings??self::options();
+        $host=self::normalize_host($server!==null ? $server['host'] : ($settings['api_host']??''));
+        $token=$server!==null ? $server['token'] : self::unseal_token($settings);
+        if (is_string($token)) { $token=trim($token); }
+        return $host!=='' && self::valid_token($token) ? array('host'=>$host,'token'=>$token) : false;
+    }
+    private static function prepare_connection(array $input, array $old) {
+        $next=array('api_host'=>$old['api_host']??'', 'token_sealed'=>$old['token_sealed']??'');
+        if (self::server_connection()!==null) {
+            if (!empty($input['api_host']) || !empty($input['api_token']) || !empty($input['remove_connection'])) {
+                return new WP_Error('tlit_whatsapp_managed','This connection is managed by your server configuration.');
+            }
+            return $next;
+        }
+        if (!empty($input['remove_connection'])) { return array('api_host'=>'','token_sealed'=>''); }
+        $host=array_key_exists('api_host',$input) ? self::normalize_host($input['api_host']) : $next['api_host'];
+        $token=$input['api_token']??'';
+        if (!is_string($token)) { return new WP_Error('tlit_whatsapp_token','Enter a valid Wati API token.'); }
+        $token=trim($token);
+        if ($host==='' && (!empty($input['api_host']) || $token!=='' || $next['token_sealed']!=='')) {
+            return new WP_Error('tlit_whatsapp_host','Enter the HTTPS API endpoint from Wati. Only wati.io subdomains are supported.');
+        }
+        if ($host!==$next['api_host'] && $next['token_sealed']!=='' && $token==='') {
+            return new WP_Error('tlit_whatsapp_token','Enter the API token again when changing the Wati API host.');
+        }
+        if ($token!=='') {
+            if (!self::valid_token($token)) { return new WP_Error('tlit_whatsapp_token','Enter the Wati API token without spaces or an Authorization header.'); }
+            $sealed=self::seal_token($token,$host);
+            if ($sealed==='') { return new WP_Error('tlit_whatsapp_encryption','The server could not securely store the token. Settings were not changed.'); }
+            $next['token_sealed']=$sealed;
+        }
+        $next['api_host']=$host;
+        return $next;
     }
     public static function eligible($lead) {
         return is_object($lead) && in_array($lead->source ?? '', array('general','popup','brochure','chatbot_brochure'), true)
@@ -168,10 +229,13 @@ final class TLIT_CB_WhatsApp_Registration {
         $enabled=!empty($input['enabled']); $approved=!empty($input['approved']);
         if ($template!==self::TEMPLATE) { return new WP_Error('tlit_whatsapp_template','Use the registration_completion template.'); }
         if (get_option('tlit_cb_whatsapp_schema')!==self::SCHEMA) { return new WP_Error('tlit_whatsapp_storage','The WhatsApp queue is unavailable. Check the database installation.'); }
-        if ($enabled && (!$approved || !self::connection())) {
-            return new WP_Error('tlit_whatsapp_connection','Configure the server connection and confirm the approved template before enabling WhatsApp.');
-        }
         $old=self::options();
+        $credentials=self::prepare_connection($input,$old);
+        if (is_wp_error($credentials)) { return $credentials; }
+        if (!empty($input['remove_connection'])) { $enabled=false; }
+        if ($enabled && (!$approved || !self::connection($credentials))) {
+            return new WP_Error('tlit_whatsapp_connection','Enter your Wati API host and token, then confirm the approved template before enabling WhatsApp.');
+        }
         if (!$enabled || empty($old['enabled'])) {
             global $wpdb;
             if ($wpdb->query("UPDATE " . self::table() . " SET state='cancelled',updated_at=UTC_TIMESTAMP() WHERE state='pending'")===false) {
@@ -186,7 +250,7 @@ final class TLIT_CB_WhatsApp_Registration {
             $after=(int)$wpdb->get_var('SELECT COALESCE(MAX(id),0) FROM '.TLIT_LP_Leads::table());
             if ($wpdb->last_error!=='') { return new WP_Error('tlit_whatsapp_storage','Registration storage is unavailable.'); }
         }
-        $next=array('enabled'=>(int)$enabled,'template'=>$template,'approved'=>(int)$approved,'enabled_since'=>$since,'enabled_after_id'=>$after);
+        $next=array_merge($credentials,array('enabled'=>(int)$enabled,'template'=>$template,'approved'=>(int)$approved,'enabled_since'=>$since,'enabled_after_id'=>$after));
         if (update_option(self::OPTION,$next,false)===false && self::options()!==$next) { return new WP_Error('tlit_whatsapp_settings','WhatsApp settings could not be saved.'); }
         if (!$enabled) { wp_clear_scheduled_hook('tlit_cb_whatsapp_sweep'); wp_clear_scheduled_hook('tlit_cb_whatsapp_send'); }
         else { self::schedule(); }
@@ -203,11 +267,26 @@ final class TLIT_CB_WhatsApp_Registration {
     public static function render() {
         $o = self::options();
         echo '<section class="tlit-cb-side-panel tlit-integration-card"><header class="tlit-integration-heading"><div><p class="tlit-cb-eyebrow">WHATSAPP</p><h2>Registration confirmation</h2></div><span class="tlit-integration-badge">' . (!empty($o['enabled']) ? 'On' : 'Off') . '</span></header><p class="tlit-integration-description">Thank registrants after a completed form.</p><p class="tlit-integration-sender">Sending number <strong>+91 84999 77721</strong></p>';
-        if (!self::connection()) { echo '<p class="tlit-integration-notice">Connect Wati on your server to enable sending.</p>'; }
+        if (!self::connection()) { echo '<p class="tlit-integration-notice">'.(self::server_connection()!==null?'The server-managed Wati connection is incomplete or invalid.':'Enter your Wati API host and token below to enable confirmations.').'</p>'; }
         if (isset($_GET['whatsapp_saved'])) { echo '<p role="status">WhatsApp settings saved.</p>'; }
         if (get_option('tlit_cb_whatsapp_queue_error')) { echo '<p class="tlit-integration-notice" role="alert">The delivery queue needs attention. Registrations are saved. Check the queue and WordPress Cron.</p>'; }
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="tlit_cb_whatsapp_settings">';
         wp_nonce_field('tlit_cb_whatsapp_settings');
+        $managed=self::server_connection()!==null;
+        if ($managed) {
+            echo '<p class="tlit-integration-notice">Wati credentials are managed by your server configuration. These take precedence over saved settings.</p>';
+        } else {
+            $stored=!empty($o['token_sealed']);
+            echo '<label class="tlit-integration-field" for="tlit-wa-host">Wati API host<input type="url" id="tlit-wa-host" name="api_host" value="'.esc_attr($o['api_host']??'').'" maxlength="255" placeholder="https://your-api-host.wati.io" autocomplete="off" spellcheck="false" aria-describedby="tlit-wa-host-help"></label>';
+            echo '<p id="tlit-wa-host-help" class="tlit-integration-caption">Copy your API endpoint from Wati. A trailing workspace ID is removed automatically.</p>';
+            echo '<label class="tlit-integration-field" for="tlit-wa-token">Wati API token<input type="password" id="tlit-wa-token" name="api_token" value="" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="'.($stored?'Saved — leave blank to keep':'Paste your Wati API token').'" aria-describedby="tlit-wa-token-help"></label>';
+            echo '<p id="tlit-wa-token-help" class="tlit-integration-caption">The token is encrypted when saved and never shown here. Leave it blank to keep the saved token. Saving settings does not send a test message.</p>';
+            if ($stored) {
+                echo '<label class="tlit-integration-check"><input type="checkbox" name="remove_connection" value="1"><span>Remove saved Wati connection and turn off confirmations</span></label>';
+                if (!self::connection()) { echo '<p class="tlit-integration-notice" role="alert">The saved connection is unavailable. Enter your token again and save.</p>'; }
+            }
+        }
+
         echo '<label class="tlit-integration-field" for="tlit-wa-template">Wati template<input type="text" id="tlit-wa-template" name="template" value="' . esc_attr($o['template']) . '" maxlength="128" placeholder="registration_completion"></label><label class="tlit-integration-check"><input type="checkbox" name="approved" value="1" ' . checked(!empty($o['approved']),true,false) . '><span>Template approved in Wati</span></label><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" ' . checked(!empty($o['enabled']),true,false) . '><span>Send registration confirmations</span></label><div class="tlit-integration-actions"><button class="button button-primary">Save WhatsApp settings</button></div></form>';
         $message = str_replace('*Tech Leads IT.*', '<strong>Tech Leads IT.</strong>', esc_html(self::MESSAGE));
         echo '<details class="tlit-integration-help"><summary>Message preview</summary><blockquote class="tlit-whatsapp-message">' . $message . '</blockquote><p class="tlit-integration-caption">Name is filled from the registration. One message per saved form.</p></details>';
