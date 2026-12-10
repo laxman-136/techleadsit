@@ -49,7 +49,7 @@ class TLIT_CB_Store {
     private static $read_failed = false;
     public static function fixtures() {
         return array(
-            array('id' => 1048, 'course' => 'AI Powered Digital Marketing', 'source_url' => 'https://example.com/ai-digital-marketing/', 'name' => 'Pranav Reddy', 'email' => 'pranav@example.com', 'phone' => '+91 90000 01048', 'language' => 'English', 'goal' => 'Likely: Move from sales into a digital marketing role.', 'goal_analysis_json' => json_encode(array('summary' => 'Likely: Move from sales into a digital marketing role.', 'status' => 'inferred', 'source' => 'model', 'evidence' => 'I work in sales right now. Can this help me move into digital marketing?', 'version' => 1)), 'stage' => 'handoff', 'status' => 'new', 'has_brochure' => 1, 'answer_count' => 8, 'created_at' => '2026-10-13 05:14:00', 'updated_at' => '2026-10-13 05:21:00', 'tracking_json' => json_encode(array('utm_source' => 'google', 'utm_medium' => 'cpc', 'utm_campaign' => 'Digital Marketing | Career Growth', 'utm_content' => '<script>attributionUnsafe()</script>', 'gclid' => 'fixture-google-click-id', 'city' => 'Hyderabad', 'state' => 'Telangana', 'api_key' => 'fixture-credential-never-shown', 'session_hash' => 'fixture-private-session-never-shown'))),
+            array('id' => 1048, 'course' => 'AI Powered Digital Marketing', 'source_url' => 'https://example.com/ai-digital-marketing/', 'name' => 'Pranav Reddy', 'email' => 'pranav@example.com', 'phone' => '+91 90000 01048', 'language' => 'English', 'goal' => 'Likely: Move from sales into a digital marketing role.', 'goal_analysis_json' => json_encode(array('summary' => 'Likely: Move from sales into a digital marketing role.', 'status' => 'inferred', 'source' => 'model', 'evidence' => 'I work in sales right now. Can this help me move into digital marketing?', 'version' => 1)), 'stage' => 'handoff', 'status' => 'new', 'has_brochure' => 1, 'answer_count' => 8, 'created_at' => '2026-10-13 05:14:00', 'updated_at' => '2026-10-13 05:21:00', 'tracking_json' => json_encode(array('utm_source' => 'google', 'utm_medium' => 'cpc', 'utm_campaign' => 'Digital Marketing | Career Growth', 'utm_content' => '<script>attributionUnsafe()</script> & QA', 'gclid' => 'fixture-google-click-id', 'city' => 'Hyderabad', 'state' => 'Telangana', 'api_key' => 'fixture-credential-never-shown', 'session_hash' => 'fixture-private-session-never-shown'))),
             array('id' => 1047, 'course' => 'Oracle Fusion SCM', 'name' => 'Nandini Rao', 'email' => 'nandini@example.com', 'phone' => '+91 90000 01047', 'language' => 'Telugu', 'stage' => 'course_details', 'status' => 'reviewed', 'has_brochure' => 1, 'answer_count' => 5, 'created_at' => '2026-10-13 04:48:00'),
             array('id' => 1046, 'course' => 'AI Powered Digital Marketing', 'name' => 'Arjun Mehta', 'email' => 'arjun@example.com', 'phone' => '+91 90000 01046', 'language' => 'Hindi', 'stage' => 'career_goal', 'status' => 'contacted', 'has_brochure' => 0, 'answer_count' => 6, 'created_at' => '2026-10-13 04:22:00'),
             array('id' => 1045, 'course' => 'Oracle Fusion HCM', 'name' => 'Sneha Nair', 'email' => 'sneha@example.com', 'phone' => '', 'language' => 'English', 'stage' => 'started', 'status' => 'new', 'has_brochure' => 0, 'answer_count' => 2, 'created_at' => '2026-10-13 03:53:00'),
@@ -83,6 +83,7 @@ require dirname(__DIR__) . '/includes/goals.php';
 require dirname(__DIR__) . '/includes/admin.php';
 require dirname(__DIR__) . '/includes/integrations.php';
 require dirname(__DIR__) . '/includes/teams-notifications.php';
+require dirname(__DIR__) . '/includes/whatsapp-registration.php';
 $wpdb = new class {
     public $prefix = 'wp_';
     public $last_error = '';
@@ -142,7 +143,7 @@ if ($mode === '--test') {
     $assert(substr_count($html, '<form ') === substr_count($html, '</form>'), 'Balance detail forms.');
     $assert(strpos($html, 'Queue delivery') !== false && strpos($html, 'Custom API / webhook') !== false, 'Render the real integration delivery panel.');
     $assert(strpos($html, 'Attribution details') !== false && strpos($html, 'UTM campaign') !== false && strpos($html, 'fixture-google-click-id') !== false, 'Show captured attribution fields.');
-    $assert(strpos($html, '<script>attributionUnsafe()</script>') === false && strpos($html, '&lt;script&gt;attributionUnsafe()&lt;/script&gt;') !== false, 'Escape attribution values.');
+    $assert(strpos($html, '<script>attributionUnsafe()</script>') === false && strpos($html, 'attributionUnsafe() &amp; QA') !== false, 'Sanitize attribution markup and escape remaining text.');
     $assert(strpos($html, 'fixture-credential-never-shown') === false && strpos($html, 'fixture-private-session-never-shown') === false, 'Do not render hidden credential or session fields.');
     $html = fixture_render('detail-error');
     $assert(strpos($html, 'Conversation could not be loaded') !== false && strpos($html, 'Conversation not found') === false, 'Do not confuse a database read failure with a missing record.');

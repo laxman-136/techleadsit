@@ -67,3 +67,46 @@ body .tlit-cb.is-light .tlit-cb-tabs[data-tlit-tabbar]:is(.is-dragging,.is-navig
 .tlit-cb.is-theme-switching,.tlit-cb.is-theme-switching :is(.tlit-cb-header,.tlit-cb-tabs,.tlit-cb-stat,.tlit-cb-filters,.tlit-cb-inbox,.tlit-cb-transcript,.tlit-cb-side-panel,.tlit-cb-integration-settings>form,.tlit-cb-integration-actions,.tlit-cb-empty,.tlit-cb-theme-toggle){transition:color .34s ease,background-color .34s ease,border-color .34s ease,box-shadow .34s ease}
 @media(max-width:782px){body .tlit-cb .tlit-cb-tabs[data-tlit-tabbar]{width:100%}}
 @media(prefers-reduced-motion:reduce){.tlit-cb .tlit-tab-indicator{transition:none!important}.tlit-cb.is-theme-switching,.tlit-cb.is-theme-switching *{transition:none!important}}
+
+/* Compact integration settings, shared by the WordPress screen and local preview. */
+.tlit-cb .tlit-integrations{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.tlit-cb .tlit-integrations>.tlit-cb-side-panel{margin:0;padding:24px;min-width:0;border-radius:18px}
+.tlit-cb .tlit-integrations .tlit-teams-history{grid-column:1/-1}
+.tlit-cb .tlit-integration-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:8px}
+.tlit-cb .tlit-integration-heading h2{margin:0;font-size:22px;line-height:1.25;letter-spacing:-.4px}
+.tlit-cb .tlit-integration-heading .tlit-cb-eyebrow{margin:0 0 6px;font-size:10px;letter-spacing:1.5px}
+.tlit-cb .tlit-integration-badge{flex-shrink:0;padding:4px 10px;border:1px solid var(--cb-line);border-radius:20px;font-size:12px;font-weight:600;color:var(--cb-text)}
+.tlit-cb .tlit-integration-description{margin:0 0 20px;color:var(--cb-text);font-size:14px;line-height:1.5}
+.tlit-cb .tlit-integration-sender{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0 0 16px;font-size:13px;color:var(--cb-text)}
+.tlit-cb .tlit-integration-notice{padding:10px 12px;margin:0 0 18px;border:1px solid var(--cb-line);border-radius:8px;color:var(--cb-text);font-size:13px;line-height:1.5}
+.tlit-cb .tlit-integration-field{display:flex;flex-direction:column;gap:8px;margin:0 0 18px;font-size:13px;font-weight:600;color:var(--cb-ink)}
+.tlit-cb .tlit-integration-field input{display:block;width:100%;min-width:0;max-width:none;height:44px;margin:0;padding:10px 12px;border:1px solid var(--cb-line);border-radius:9px;font-size:14px;line-height:1.4;box-shadow:none}
+.tlit-cb .tlit-integration-check{display:flex;align-items:flex-start;gap:10px;margin:14px 0;min-height:24px;font-size:14px;line-height:1.5;color:var(--cb-text);cursor:pointer}
+.tlit-cb .tlit-integration-check input[type=checkbox]{flex:0 0 18px;width:18px;height:18px;min-height:18px;padding:0;margin:2px 0 0;border:1px solid var(--cb-muted);border-radius:4px;accent-color:var(--cb-blue)}
+.tlit-cb .tlit-integration-check small{display:block;font-size:12px;line-height:1.5;margin-top:3px;color:var(--cb-text)}
+.tlit-cb .tlit-integration-sources{min-width:0;margin:0 0 18px;padding:4px 14px;border:1px solid var(--cb-line);border-radius:10px}
+.tlit-cb .tlit-integration-sources legend{padding:0 6px;font-size:12px;font-weight:600;color:var(--cb-text)}
+.tlit-cb .tlit-integration-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.tlit-cb .tlit-integrations .button{min-height:40px;height:auto;padding:9px 16px;font-size:13px;line-height:1.5;margin:0;white-space:normal;text-align:center}
+.tlit-cb .tlit-integrations .button:disabled{opacity:.55;cursor:not-allowed}
+.tlit-cb .tlit-integration-test{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0 0}
+.tlit-cb .tlit-integration-caption{font-size:12px;line-height:1.5;color:var(--cb-text)}
+.tlit-cb .tlit-integration-help{margin:20px 0 0;padding-top:14px;border-top:1px solid var(--cb-line);font-size:13px;line-height:1.6;color:var(--cb-text)}
+.tlit-cb .tlit-integration-help summary{cursor:pointer;padding:4px 0;font-size:13px;font-weight:600;color:var(--cb-ink)}
+.tlit-cb .tlit-integration-help summary:focus-visible{outline:2px solid var(--cb-blue);outline-offset:4px;border-radius:3px}
+.tlit-cb .tlit-integration-help ol{margin:12px 0 14px;padding-left:20px}
+.tlit-cb .tlit-integration-help li{margin:0 0 10px;color:var(--cb-text)}
+.tlit-cb .tlit-integration-help code{overflow-wrap:anywhere;font-size:12px;color:inherit;background:transparent}
+.tlit-cb .tlit-whatsapp-message{white-space:pre-line;margin:14px 0 10px;padding:16px;border:1px solid var(--cb-line);border-radius:12px;font-size:14px;line-height:1.6;color:var(--cb-text)}
+.tlit-cb .tlit-integration-table{overflow-x:auto;margin-top:16px}
+.tlit-cb .tlit-integration-table table{border-collapse:collapse;width:100%;font-size:13px;background:transparent;color:var(--cb-text);border:0}
+.tlit-cb .tlit-integration-table th,.tlit-cb .tlit-integration-table td{padding:12px;text-align:left;border-bottom:1px solid var(--cb-line);color:var(--cb-text);background:transparent;vertical-align:top}
+.tlit-cb .tlit-integration-table th{font-size:12px;font-weight:600;white-space:nowrap}
+.tlit-cb .tlit-integration-table tr:last-child td{border-bottom:0}
+.tlit-cb .tlit-integrations .tlit-teams-history>h2{font-size:18px;margin:0}
+@media(max-width:1000px){.tlit-cb .tlit-integrations{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.tlit-cb .tlit-integrations>.tlit-cb-side-panel{padding:18px;border-radius:14px}.tlit-cb .tlit-integration-heading h2{font-size:20px}.tlit-cb .tlit-integration-actions .button{width:100%}}
+.tlit-cb.tlit-cb--integrations .tlit-cb-header{padding:0 0 20px}
+.tlit-cb.tlit-cb--integrations .tlit-cb-header h1{font-size:32px;margin:0;line-height:1.2}
+.tlit-cb.tlit-cb--integrations .tlit-cb-intro{margin:8px 0 0;font-size:14px}
+@media(max-width:600px){body .tlit-cb.tlit-cb--integrations .tlit-cb-tabs[data-tlit-tabbar]{flex-wrap:wrap;gap:4px;border-radius:16px;padding:5px;overflow:visible}body .tlit-cb.tlit-cb--integrations .tlit-cb-tabs[data-tlit-tabbar] a{flex:1 1 auto;justify-content:center;min-width:0;padding:10px 8px;font-size:12px;gap:0}body .tlit-cb.tlit-cb--integrations .tlit-cb-tabs .dashicons{display:none}.tlit-cb.tlit-cb--integrations .tlit-cb-header h1{font-size:28px}}

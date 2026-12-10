@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tech Leads IT Conversation Bridge
  * Description: A private conversation inbox, DOCX exports and controlled integrations for course chatbots.
- * Version: 1.5.5
+ * Version: 1.6.0
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: Tech Leads IT
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) { exit; }
 // The same module can be installed independently or bundled with Landing Pages.
 if (!defined('TLIT_CB_FILE')) {
 define('TLIT_CB_FILE', __FILE__);
-define('TLIT_CB_VERSION', '1.5.5');
+define('TLIT_CB_VERSION', '1.6.0');
 define('TLIT_CB_URL', plugin_dir_url(__FILE__));
 
 function tlit_cb_boot() {
@@ -23,6 +23,7 @@ function tlit_cb_boot() {
     require_once __DIR__ . '/includes/integrations.php';
     require_once __DIR__ . '/includes/qualification.php';
     require_once __DIR__ . '/includes/teams-notifications.php';
+    require_once __DIR__ . '/includes/whatsapp-registration.php';
     require_once __DIR__ . '/includes/team-access.php';
     require_once __DIR__ . '/includes/lead-operations.php';
     require_once __DIR__ . '/includes/dashboard-data.php';
@@ -32,6 +33,7 @@ function tlit_cb_boot() {
     TLIT_CB_Integrations::register();
     TLIT_CB_Qualification::register();
     TLIT_Teams_Notifications::register();
+    TLIT_CB_WhatsApp_Registration::register();
     TLIT_CB_Team_Access::register();
     TLIT_CB_Lead_Ops::register();
     TLIT_CB_Dashboard::register();
@@ -45,6 +47,7 @@ function tlit_cb_install() {
     if (is_wp_error($result)) { update_option('tlit_cb_storage_error', time(), false); return; }
     TLIT_CB_Integrations::install();
     if (class_exists('TLIT_Teams_Notifications')) { TLIT_Teams_Notifications::install(); }
+    if (class_exists('TLIT_CB_WhatsApp_Registration')) { TLIT_CB_WhatsApp_Registration::install(); }
     if (class_exists('TLIT_CB_Team_Access')) { TLIT_CB_Team_Access::install(); }
     if (class_exists('TLIT_CB_Lead_Ops')) { TLIT_CB_Lead_Ops::install(); }
 }
@@ -52,6 +55,7 @@ function tlit_cb_activate() {
     require_once __DIR__ . '/includes/store.php';
     require_once __DIR__ . '/includes/goal-backfill.php';
     require_once __DIR__ . '/includes/integrations.php';
+    require_once __DIR__ . '/includes/whatsapp-registration.php';
     tlit_cb_install();
 }
 function tlit_cb_capture($event) {

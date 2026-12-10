@@ -382,6 +382,8 @@ final class TLIT_LP_Leads {
             $matches=hash_equals($row->fingerprint,self::hash(wp_json_encode([$name,$legacy_phone,$email,$source,$candidate])));
         }
         if(!$matches) { return self::error('This request was already saved with different details.',409); }
+        try { do_action('tlit_lp_lead_replayed',(int)$row->id); }
+        catch(Throwable $error) { update_option('tlit_cb_whatsapp_queue_error',1,false); }
         return ['success'=>true,'receipt'=>'LP-'.$row->id,'lead_id'=>(int)$row->id,'duplicate'=>true,'download_token'=>self::download_token($row->id,$row->request_id)];
     }
     static function download_token($id,$request_id) { return self::hash('brochure-download|'.(int)$id.'|'.$request_id); }
@@ -443,6 +445,10 @@ final class TLIT_LP_Leads {
             if($row->submission_url==='') { $patch['submission_url']=self::url($p['submission_url']??''); }
             if($row->page_variant===''||$row->page_variant==='unknown') { $patch['page_variant']=self::variant($p['page_variant']??'',$patch['submission_url']??$row->submission_url); }
             if($wpdb->update(self::table(),$patch,['id'=>$row->id])===false) { return self::error('The conversation contact could not be saved.',503); }
+            if(isset($patch['source']) && $patch['source']==='chatbot_brochure') {
+                try { do_action('tlit_lp_form_completed',(int)$row->id); }
+                catch(Throwable $error) { update_option('tlit_cb_whatsapp_queue_error',1,false); }
+            }
             return ['success'=>true,'receipt'=>'LP-'.$row->id,'lead_id'=>(int)$row->id,'duplicate'=>true,'download_token'=>self::download_token($row->id,$row->request_id)];
         } finally { if($lead_lock) { delete_option($lead_lock); }delete_option($conversation_lock); }
     }
