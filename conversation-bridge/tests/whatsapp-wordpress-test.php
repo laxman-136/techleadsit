@@ -13,9 +13,9 @@ $old=get_option(TLIT_CB_WhatsApp_Registration::OPTION,array());
 $table=TLIT_CB_WhatsApp_Registration::table();
 function wa_check($ok,$message){if(!$ok)throw new RuntimeException('FAIL '.$message);++$GLOBALS['checks'];echo "PASS $message\n";}
 function wa_job($id){global $wpdb;return $wpdb->get_row($wpdb->prepare('SELECT * FROM '.TLIT_CB_WhatsApp_Registration::table().' WHERE lead_id=%d',$id),ARRAY_A);}
-function wa_form($source='general'){
+function wa_form($source='general',$verified=true){
     $p=array('request_id'=>wp_generate_uuid4(),'name'=>'Sample Registration','phone'=>'+447700900123','email'=>'qa-'.$GLOBALS['run'].'@example.invalid','intent'=>$source,'page_variant'=>'v1','submission_url'=>home_url('/ai-powered-digital-marketing/'));
-    $r=TLIT_LP_Leads::ingest($p,array('source'=>$source,'otp_verified'=>true));
+    $r=TLIT_LP_Leads::ingest($p,array('source'=>$source,'otp_verified'=>$verified));
     if(is_wp_error($r))throw new RuntimeException($r->get_error_message());
     $GLOBALS['ids'][]=$r['lead_id'];return array($r,$p);
 }
@@ -55,6 +55,18 @@ try{
     wa_check(!wa_job($past['lead_id']),'Enabling does not backfill old registrations');
     $wpdb->update(TLIT_LP_Leads::table(),array('created_at'=>TLIT_CB_WhatsApp_Registration::options()['enabled_since']),array('id'=>$past['lead_id']));
     do_action('tlit_lp_lead_replayed',$past['lead_id']);wa_check(!wa_job($past['lead_id']),'Historical retries remain excluded');
+    foreach(array('general','popup','brochure','chatbot_brochure') as $source){
+        list($unverified,$unverifiedPayload)=wa_form($source,false);
+        $unverifiedId=$unverified['lead_id'];
+        wa_check(TLIT_LP_Leads::get($unverifiedId)&&!wa_job($unverifiedId),'Unverified '.$source.' saved without a confirmation');
+        $unverifiedPayload['otp_verified']=true;
+        TLIT_LP_Leads::ingest($unverifiedPayload,array('source'=>$source,'otp_verified'=>false));
+        do_action('tlit_lp_lead_created',$unverifiedId);
+        do_action('tlit_lp_form_completed',$unverifiedId);
+        do_action('tlit_lp_lead_replayed',$unverifiedId);
+        wa_check(!wa_job($unverifiedId),'Payload claims and repeated hooks cannot bypass saved OTP verification');
+    }
+    wa_check($calls===0,'Unverified registrations perform no provider HTTP');
     list($form,$payload)=wa_form();$id=$form['lead_id'];
     wa_check(wa_job($id)['state']==='pending'&&$calls===0,'Capture queues without blocking form on HTTP');
     $repeat=TLIT_LP_Leads::ingest($payload,array('source'=>'general','otp_verified'=>true));
@@ -70,11 +82,17 @@ try{
     $chat=array('request_id'=>'cb-conversation-987654321','name'=>'Sample Chat','phone'=>'+447700900124','email'=>'chat@example.invalid','source'=>'chatbot');
     $r=TLIT_LP_Leads::sync_conversation($chat);if(is_wp_error($r))throw new RuntimeException($r->get_error_message());$chatId=$r['lead_id'];$ids[]=$chatId;
     wa_check(!wa_job($chatId),'Chat capture does not queue a registration');
-    $chat['source']='chatbot_brochure';$r=TLIT_LP_Leads::sync_conversation($chat,$chatId);
-    wa_check(!is_wp_error($r)&&wa_job($chatId)['state']==='pending','Later brochure completion queues acknowledgement');
+    $unverifiedChat=$chat;$unverifiedChat['request_id']='cb-conversation-987654322';
+    $r=TLIT_LP_Leads::sync_conversation($unverifiedChat);if(is_wp_error($r))throw new RuntimeException($r->get_error_message());$unverifiedChatId=$r['lead_id'];$ids[]=$unverifiedChatId;
+    $unverifiedChat['source']='chatbot_brochure';$r=TLIT_LP_Leads::sync_conversation($unverifiedChat,$unverifiedChatId);
+    wa_check(!is_wp_error($r)&&!wa_job($unverifiedChatId),'Unverified brochure completion does not queue acknowledgement');
+    $chat['source']='chatbot_brochure';$chat['otp_verified']=true;$r=TLIT_LP_Leads::sync_conversation($chat,$chatId);
+    wa_check(!is_wp_error($r)&&wa_job($chatId)['state']==='pending','Later OTP-verified brochure completion queues acknowledgement');
     $wpdb->query('START TRANSACTION');list($rolled)=wa_form();$wpdb->query('ROLLBACK');
     wa_check(!TLIT_LP_Leads::get($rolled['lead_id'])&&!wa_job($rolled['lead_id']),'Rolled-back form also rolls back queue');
     $before=$calls;TLIT_CB_WhatsApp_Registration::send($rolled['lead_id']);wa_check($calls===$before,'Stale cron cannot send rolled-back lead');
+    list($revoked)=wa_form();$wpdb->update(TLIT_LP_Leads::table(),array('otp_verified'=>0),array('id'=>$revoked['lead_id']));TLIT_CB_WhatsApp_Registration::send($revoked['lead_id']);
+    wa_check(wa_job($revoked['lead_id'])['state']==='cancelled'&&$calls===$before,'Pending unverified receipt cancelled without provider HTTP');
     list($changed)=wa_form();$wpdb->update(TLIT_LP_Leads::table(),array('phone'=>'+447700900125'),array('id'=>$changed['lead_id']));TLIT_CB_WhatsApp_Registration::send($changed['lead_id']);
     wa_check(wa_job($changed['lead_id'])['state']==='cancelled'&&$calls===$before,'Phone change cancels original receipt');
     list($deleted)=wa_form();$wpdb->delete(TLIT_LP_Leads::table(),array('id'=>$deleted['lead_id']));TLIT_CB_WhatsApp_Registration::send($deleted['lead_id']);
