@@ -65,7 +65,7 @@ $options['tlit_cb_whatsapp_schema']=TLIT_CB_WhatsApp_Registration::SCHEMA;
 TLIT_CB_WhatsApp_Registration::register();
 check(isset($hooks['tlit_lp_lead_created']), 'Hook completed registration capture');
 check(!isset($hooks['tlit_lp_draft_saved'])&&!isset($hooks['tlit_lp_review_saved']), 'Do not depend on drafts or qualification');
-$lead=(object)array('id'=>1,'source'=>'general','otp_verified'=>1,'name'=>'Sample Learner','phone'=>'+919000000001');
+$lead=(object)array('id'=>1,'source'=>'general','name'=>'Sample Learner','phone'=>'+919000000001');
 TLIT_LP_Leads::$rows[1]=$lead;
 TLIT_CB_WhatsApp_Registration::queue(1);
 check(count($wpdb->jobs)===0, 'Disabled by default');
@@ -85,22 +85,7 @@ check($calls[0][1]['redirection']===0, 'Credentials never follow redirects');
 TLIT_CB_WhatsApp_Registration::send(1);
 check(count($calls)===1, 'Submitted job never sends twice');
 foreach (array('general','popup','brochure','chatbot_brochure') as $source) {
-    $lead->source=$source;
-    foreach (array(true, 1, '1') as $verified) {
-        $lead->otp_verified=$verified;
-        check(TLIT_CB_WhatsApp_Registration::eligible($lead), 'OTP-verified completed form eligible');
-    }
-    foreach (array(false, 0, '0', null, '', 'true', 'yes', 2) as $unverified) {
-        $lead->otp_verified=$unverified;
-        check(!TLIT_CB_WhatsApp_Registration::eligible($lead), 'Unverified or invalid verification flag excluded');
-    }
-    unset($lead->otp_verified);
-    check(!TLIT_CB_WhatsApp_Registration::eligible($lead), 'Missing saved verification flag excluded');
-}
-$lead->otp_verified=1;
-foreach (array('dropoff','form_dropoff','chatbot') as $source) {
-    $lead->source=$source;
-    check(!TLIT_CB_WhatsApp_Registration::eligible($lead), 'Non-form source excluded even with verification flag');
+    $lead->source=$source; check(TLIT_CB_WhatsApp_Registration::eligible($lead), 'Completed form eligible');
 }
 $lead->source='chatbot'; check(!TLIT_CB_WhatsApp_Registration::eligible($lead), 'Chat-only contact excluded');
 $lead->source='general'; $lead->phone='bad'; check(!TLIT_CB_WhatsApp_Registration::eligible($lead), 'Invalid phone excluded');
@@ -115,15 +100,25 @@ TLIT_CB_WhatsApp_Registration::queue(2); $response=new WP_Error(); TLIT_CB_Whats
 check(count($calls)===2 && $wpdb->jobs[2]['state']==='unknown','Timeout never automatically retries');
 $lead->id=3; TLIT_LP_Leads::$rows[3]=clone $lead; TLIT_CB_WhatsApp_Registration::queue(3); unset(TLIT_LP_Leads::$rows[3]); TLIT_CB_WhatsApp_Registration::send(3);
 check($wpdb->jobs[3]['state']==='cancelled'&&count($calls)===2,'Deleted lead cancels queued send');
-$lead->id=4; $lead->otp_verified=0;
-$lead->payload=json_encode(array('otp_verified'=>true));
-TLIT_LP_Leads::$rows[4]=clone $lead;
-TLIT_CB_WhatsApp_Registration::queue(4);
-check(!isset($wpdb->jobs[4]), 'Unverified saved registration never queues even with claimed payload verification');
-$lead->id=5; $lead->otp_verified=1; TLIT_LP_Leads::$rows[5]=clone $lead;
-TLIT_CB_WhatsApp_Registration::queue(5);
-TLIT_LP_Leads::$rows[5]->otp_verified=0;
-TLIT_CB_WhatsApp_Registration::send(5);
-check($wpdb->jobs[5]['state']==='cancelled'&&count($calls)===2, 'Worker rechecks saved OTP verification before any HTTP');
+// Both verified and unverified completed registrations are eligible; drafts are not.
+$lead->phone='+919000000001'; $nextId=10;
+foreach (array('general','popup','brochure','chatbot_brochure') as $source) {
+    foreach (array(0, 1) as $verified) {
+        $lead->id=$nextId++; $lead->source=$source; $lead->otp_verified=$verified;
+        TLIT_LP_Leads::$rows[$lead->id]=clone $lead;
+        unset($response); $before=count($calls);
+        TLIT_CB_WhatsApp_Registration::queue($lead->id);
+        check(isset($wpdb->jobs[$lead->id])&&count($calls)===$before, 'Completed form queues after saving regardless of OTP');
+        TLIT_CB_WhatsApp_Registration::send($lead->id); TLIT_CB_WhatsApp_Registration::send($lead->id);
+        check($wpdb->jobs[$lead->id]['state']==='submitted'&&count($calls)===$before+1, 'Completed form sends once regardless of OTP');
+    }
+}
+foreach (array('dropoff','form_dropoff','chatbot') as $source) {
+    $lead->id=$nextId++; $lead->source=$source; TLIT_LP_Leads::$rows[$lead->id]=clone $lead;
+    TLIT_CB_WhatsApp_Registration::queue($lead->id);
+    check(!isset($wpdb->jobs[$lead->id]), 'Drop-offs and chat-only contacts never queue');
+}
+TLIT_CB_WhatsApp_Registration::queue(999);
+check(!isset($wpdb->jobs[999]), 'Unsaved lead cannot queue');
 
 echo 'WhatsApp registration checks passed (' . $checks . " assertions).\n";

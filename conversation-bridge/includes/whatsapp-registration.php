@@ -121,9 +121,7 @@ final class TLIT_CB_WhatsApp_Registration {
         return $next;
     }
     public static function eligible($lead) {
-        // Trust the saved server verification flag, not form answers or counsellor status.
-        return is_object($lead) && in_array($lead->otp_verified ?? null, array(true, 1, '1'), true)
-            && in_array($lead->source ?? '', array('general','popup','brochure','chatbot_brochure'), true)
+        return is_object($lead) && in_array($lead->source ?? '', array('general','popup','brochure','chatbot_brochure'), true)
             && trim((string)$lead->name)!=='' && TLIT_LP_Leads::canonical_phone($lead->phone)!=='';
     }
     private static function phone_hash($lead) { return hash_hmac('sha256',TLIT_LP_Leads::canonical_phone($lead->phone),wp_salt('auth')); }
@@ -268,7 +266,7 @@ final class TLIT_CB_WhatsApp_Registration {
     }
     public static function render() {
         $o = self::options();
-        echo '<section class="tlit-cb-side-panel tlit-integration-card"><header class="tlit-integration-heading"><div><p class="tlit-cb-eyebrow">WHATSAPP</p><h2>Registration confirmation</h2></div><span class="tlit-integration-badge">' . (!empty($o['enabled']) ? 'On' : 'Off') . '</span></header><p class="tlit-integration-description">Send a confirmation after an OTP-verified form is saved. Form drop-offs are excluded.</p><p class="tlit-integration-sender">Sending number <strong>+91 84999 77721</strong></p>';
+        echo '<section class="tlit-cb-side-panel tlit-integration-card"><header class="tlit-integration-heading"><div><p class="tlit-cb-eyebrow">WHATSAPP</p><h2>Registration confirmation</h2></div><span class="tlit-integration-badge">' . (!empty($o['enabled']) ? 'On' : 'Off') . '</span></header><p class="tlit-integration-description">Send a confirmation after a completed form is saved, with or without OTP verification. Form drop-offs are excluded.</p><p class="tlit-integration-sender">Sending number <strong>+91 84999 77721</strong></p>';
         if (!self::connection()) { echo '<p class="tlit-integration-notice">'.(self::server_connection()!==null?'The server-managed Wati connection is incomplete or invalid.':'Enter your Wati API host and token below to enable confirmations.').'</p>'; }
         if (isset($_GET['whatsapp_saved'])) { echo '<p role="status">WhatsApp settings saved.</p>'; }
         if (get_option('tlit_cb_whatsapp_queue_error')) { echo '<p class="tlit-integration-notice" role="alert">The delivery queue needs attention. Registrations are saved. Check the queue and WordPress Cron.</p>'; }
@@ -291,7 +289,7 @@ final class TLIT_CB_WhatsApp_Registration {
 
         echo '<label class="tlit-integration-field" for="tlit-wa-template">Wati template<input type="text" id="tlit-wa-template" name="template" value="' . esc_attr($o['template']) . '" maxlength="128" placeholder="registration_completion"></label><label class="tlit-integration-check"><input type="checkbox" name="approved" value="1" ' . checked(!empty($o['approved']),true,false) . '><span>Template approved in Wati</span></label><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" ' . checked(!empty($o['enabled']),true,false) . '><span>Send registration confirmations</span></label><div class="tlit-integration-actions"><button class="button button-primary">Save WhatsApp settings</button></div></form>';
         $message = str_replace('*Tech Leads IT.*', '<strong>Tech Leads IT.</strong>', esc_html(self::MESSAGE));
-        echo '<details class="tlit-integration-help"><summary>Message preview</summary><blockquote class="tlit-whatsapp-message">' . $message . '</blockquote><p class="tlit-integration-caption">Name is filled from the registration. One message per saved OTP-verified form.</p></details>';
+        echo '<details class="tlit-integration-help"><summary>Message preview</summary><blockquote class="tlit-whatsapp-message">' . $message . '</blockquote><p class="tlit-integration-caption">Name is filled from the registration. One message per saved form.</p></details>';
         if (get_option('tlit_cb_whatsapp_schema') === self::SCHEMA) {
             global $wpdb;
             $jobs = $wpdb->get_results('SELECT lead_id,state,response_code,updated_at,correlation,broadcast_id FROM ' . self::table() . ' ORDER BY created_at DESC LIMIT 20', ARRAY_A);
