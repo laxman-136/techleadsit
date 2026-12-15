@@ -230,18 +230,29 @@ foreach (['inline'=>'+919123456789','popup'=>'+6581234567'] as $source=>$number)
         'question'=>'Fees and upcoming batches', 'goal'=>$source==='inline'?'Switch careers':'', 'tracking'=>$tracking,
     ];
     delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash($source==='inline'?'9123456789':$number));
+    $india = str_starts_with($number, '+91');
+    $smsCount = count($GLOBALS['sms']);
     $issued = SCM_OTP_Test::scm_training_otp(new SCM_Request($request));
-    check(!is_wp_error($issued), 'Training form can request an SMS.');
-    $request['challenge'] = $issued['challenge'];
-    check(is_wp_error($trainingSave($request)), 'Training form cannot be saved without a code.');
-    $request['otp'] = end($GLOBALS['sms'])['code'];
-    check(is_wp_error($eventSave(array_replace($request,['goal'=>'Switch careers']))), 'Training codes cannot verify an event.');
+    if ($india) {
+        check(!is_wp_error($issued), 'Indian numbers can request a code.');
+        check(is_wp_error($trainingSave($request)), 'Indian registrations require OTP.');
+        $request['challenge'] = $issued['challenge'];
+        $request['otp'] = end($GLOBALS['sms'])['code'];
+        check(is_wp_error($eventSave($request)), 'Training codes cannot verify an event.');
+    } else {
+        check(is_wp_error($issued) && count($GLOBALS['sms']) === $smsCount, 'International numbers cannot trigger an SMS.');
+        check(is_wp_error($trainingSave(array_replace($request, ['registrationId'=>'invalid']))), 'Require a valid request ID.');
+        check(is_wp_error($trainingSave(array_replace($request, ['phone'=>'+658']))), 'Reject incomplete foreign numbers.');
+        SCM_OTP_Test::$rejectRate = true;
+        check(is_wp_error($trainingSave($request)), 'International forms retain registration rate limits.');
+        SCM_OTP_Test::$rejectRate = false;
+    }
     check(is_wp_error($trainingSave(array_replace($request,['question'=>'Other']))), 'Reject unknown topics.');
     $saved = $trainingSave($request);
     check(!is_wp_error($saved) && $saved===$trainingSave($request), 'Exact retry returns the same training receipt.');
     $row = SCM_OTP_Test::$rows[$request['registrationId']];
-    check($row['context']['otp_verified'] && $row['payload']['submission_url']===home_url('/oracle-fusion-scm-training-course-it') &&
+    check($row['context']['otp_verified'] === $india && $row['payload']['submission_url']===home_url('/oracle-fusion-scm-training-course-it') &&
         $row['payload']['goal']===$request['goal'] && $row['payload']['question']===$request['question'] &&
         $row['payload']['tracking']===$tracking, 'Training answers and attribution reach the Bridge.');
 }
-echo "PASS: SCM training inline and popup, OTP, receipts and tracking.\n";
+echo "PASS: SCM training India-only OTP, direct international requests, receipts and tracking.\n";

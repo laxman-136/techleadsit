@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.49
+ * Version: 1.7.50
  * Author: TechLeadsIT
  */
 
@@ -210,7 +210,7 @@ function techleadsit_route_landing_pages() {
                 }
                 if ($slug === 'oracle-fusion-scm-training-course-it') {
                     $asset_url = esc_url(plugin_dir_url(__FILE__) . $slug . '/');
-                    $html_content = preg_replace('~\b(src|href)="(?=assets/|testimonials/|theme\.css"|landing\.(?:css|js)"|logo\.png")~', '$1="'.$asset_url, $html_content);
+                    $html_content = preg_replace('~\b(src|href)="(?=assets/|testimonials/|theme\.css"|landing\.(?:css|js)(?:\?v=[0-9.]+)?"|logo\.png")~', '$1="'.$asset_url, $html_content);
                     $config = ['otp' => rest_url('tlit-leads/v1/scm-training-otp'), 'submit' => rest_url('tlit-leads/v1/scm-training-registration')];
                     $html_content = str_replace('</head>', '<script>window.scmTraining='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
                     nocache_headers(); status_header(200); header('Content-Type: text/html; charset=utf-8');

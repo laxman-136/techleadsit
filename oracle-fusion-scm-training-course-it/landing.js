@@ -136,7 +136,7 @@ function prepareRequest(form, phone) {
   };
   const key = JSON.stringify(details);
   if (draft?.key !== key) {
-    draft = {key, formId: form.id, details};
+    draft = {key, formId: form.id, details, requiresOtp: phone.startsWith('+91')};
     codeInput.value = '';
     statusText.textContent = '';
   }
@@ -152,9 +152,9 @@ function updateVerification() {
   emailInput.readOnly = busy;
   confirmDemo.disabled = resend.disabled = busy;
   resend.hidden = !sent;
-  confirmDemo.textContent = busy ? 'Please wait…' : sent ? 'Confirm my request' : 'Send verification code';
+  confirmDemo.textContent = busy ? 'Please wait…' : draft.requiresOtp && !sent ? 'Send verification code' : 'Confirm my request';
 }
-async function sendRequest(sendCode) {
+async function sendRequest(resending = false) {
   if (busy || !verify.reportValidity()) return;
   busy = true;
   updateVerification();
@@ -164,9 +164,11 @@ async function sendRequest(sendCode) {
     if (!draft.request || draft.request.email !== email) {
       draft.challenge = null;
       draft.request = {...draft.details, email, registrationId: crypto.randomUUID(), tracking: window.TLITAttribution.collect()};
-      sendCode = true;
     }
-    const payload = sendCode ? draft.request : {...draft.request, challenge: draft.challenge, otp: codeInput.value};
+    const sendCode = draft.requiresOtp && (resending || !draft.challenge);
+    const payload = draft.requiresOtp && !sendCode
+      ? {...draft.request, challenge: draft.challenge, otp: codeInput.value}
+      : draft.request;
     const response = await fetch(sendCode ? window.scmTraining.otp : window.scmTraining.submit, {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload), signal:AbortSignal.timeout(30000)
     });
@@ -209,7 +211,7 @@ async function sendRequest(sendCode) {
 }
 verify.addEventListener('submit', event => {
   event.preventDefault();
-  sendRequest(!draft.challenge);
+  sendRequest();
 });
 resend.onclick = () => {
   if (!emailInput.reportValidity()) return;

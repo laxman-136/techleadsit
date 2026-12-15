@@ -33,7 +33,8 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
             !in_array($placement, ['inline', 'popup'], true) || !in_array($form['question'] ?? '', $topics, true) ||
             ($goal !== '' && !in_array($goal, self::scm_event_goal_labels(), true)) ||
-            ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null)) {
+            ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null) ||
+            !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $form['registrationId'])) {
             return self::error('Please check your contact details and selected course options.');
         }
         $scope = 'oracle-fusion-scm-training-course-it';
@@ -44,7 +45,16 @@ trait TLIT_LP_SCM_OTP {
             'details' => ['event' => 'Oracle Fusion SCM training demo', 'form_location' => $placement],
             'consent_text' => 'Contact requested about the free Oracle Fusion SCM demo.',
         ];
-        $result = self::scm_save_verified_registration($form, $payload, $placement === 'inline' ? 'general' : 'popup', $scope);
+        $source = $placement === 'inline' ? 'general' : 'popup';
+        if (str_starts_with($phone, '+91')) {
+            $result = self::scm_save_verified_registration($form, $payload, $source, $scope);
+        } else {
+            if (!self::rate('scm-registration-'.($_SERVER['REMOTE_ADDR'] ?? ''), 30, 3600)) {
+                return self::error('Too many requests. Please try again later.', 429);
+            }
+            $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
+            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
+        }
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
     }
@@ -80,7 +90,11 @@ trait TLIT_LP_SCM_OTP {
 
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
-        $international_enabled = in_array($scope, ['rm-smc-788988', 'oracle-fusion-scm-training-course-it'], true);
+        $international_enabled = $scope === 'rm-smc-788988';
+        $training = $scope === 'oracle-fusion-scm-training-course-it';
+        if ($training && !str_starts_with(self::scm_event_phone($p), '+91')) {
+            return self::error('Only Indian (+91) mobile numbers require a verification code. Refresh the page to continue.');
+        }
         $phone = $international_enabled ? self::scm_otp_phone_key(self::scm_event_phone($p)) : self::phone($p['phone'] ?? '');
         $name = self::clean($p['name'] ?? '', 81);
         $id = $p['registrationId'] ?? '';
@@ -89,7 +103,7 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
             !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
-            ($international_enabled && $intent !== 'demo') ||
+            (($international_enabled || $training) && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
             return self::error($international_enabled ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
         }
