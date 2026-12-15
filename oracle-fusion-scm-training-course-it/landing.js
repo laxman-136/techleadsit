@@ -269,6 +269,9 @@ async function submitDemo(form, resend = false) {
     });
     const result = await response.json();
     if (!response.ok || result.success !== true) {
+      if (isCodeStep() && !sendCode && response.status === 400) {
+        for (const box of codeBoxes(form)) box.value = '';
+      }
       showStatus(result.message || 'Please check your details and try again.', 'error');
       return;
     }
