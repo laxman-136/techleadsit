@@ -196,7 +196,7 @@ async function submitDemo(form, resend = false) {
     return;
   }
   if (resend) {
-    for (const field of [fields.fullname, fields.phone]) if (!field.reportValidity()) return;
+    for (const field of [fields.fullname, fields.email, fields.phone]) if (!field.reportValidity()) return;
   } else if (!form.reportValidity()) return;
   if (!window.scmTraining) {
     showStatus('Open the live course page to submit your request.', 'error');
@@ -213,7 +213,7 @@ async function submitDemo(form, resend = false) {
       }
     };
   }
-  const request = {...draft.request, name: fields.fullname.value.trim(),
+  const request = {...draft.request, name: fields.fullname.value.trim(), email: fields.email.value.trim(),
     goal: fields.careerGoal.value, question: fields.topic.value};
   const india = phone.startsWith('+91');
   const sendCode = india && (resend || !draft.challenge);
@@ -258,7 +258,9 @@ async function submitDemo(form, resend = false) {
     busy = false;
     updateForms();
     const target = draft.challenge ? form.querySelector('.otp-digit') : form.querySelector('.form-status');
-    target.focus();
+    target.focus({preventScroll:true});
+    // Keep the verification action in view when the form grows on a phone.
+    form.querySelector('[type=submit]').scrollIntoView({block:'nearest'});
     target.scrollIntoView({block:'nearest'});
   }
 }

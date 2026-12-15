@@ -323,8 +323,7 @@ final class TLIT_LP_Leads {
         $name=self::clean($p['name']??'',80);$phone=self::canonical_phone($p['phone']??'');
         $email=is_string($p['email']??null)?sanitize_email($p['email']):'';
         $source=$context['source']??($p['intent']??'');
-        // Only trusted server adapters can opt out of email collection.
-        $optional_email=$email==='' && ($source==='chatbot' || !empty($context['scm_training']));
+        $optional_email=$source==='chatbot'&&$email==='';
         if(!preg_match('/^[A-Za-z0-9_.:-]{8,80}$/D',$id)||strlen($name)<2||!$phone||(!$optional_email&&!is_email($email))||strlen($email)>254||!isset(self::labels()[$source])) { return self::error('Please check the lead contact details.'); }
         $tracking=TLIT_Attribution::normalize($p);
         foreach(['landing_page','referrer'] as $key) { $tracking[$key]=self::url($tracking[$key])?:($key==='referrer'?'direct':''); }

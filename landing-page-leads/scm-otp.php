@@ -30,7 +30,7 @@ trait TLIT_LP_SCM_OTP {
         $placement = $form['source'] ?? '';
         $goal = $form['goal'] ?? '';
         $topics = ['Is this course right for me?', 'Fees and upcoming batches', 'Hands-on practice and modules', 'Career and interview support'];
-        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || ($email !== '' && !is_email($email)) ||
+        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
             !in_array($placement, ['inline', 'popup'], true) || !in_array($form['question'] ?? '', $topics, true) ||
             ($goal !== '' && !in_array($goal, self::scm_event_goal_labels(), true)) ||
             ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null) ||
@@ -53,7 +53,7 @@ trait TLIT_LP_SCM_OTP {
                 return self::error('Too many requests. Please try again later.', 429);
             }
             $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
-            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false, 'scm_training' => true]);
+            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
         }
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
@@ -92,6 +92,9 @@ trait TLIT_LP_SCM_OTP {
         $p = self::body($request);
         $international_enabled = $scope === 'rm-smc-788988';
         $training = $scope === 'oracle-fusion-scm-training-course-it';
+        if ($training && (!is_string($p['email'] ?? null) || strlen($p['email']) > 254 || !is_email($p['email']))) {
+            return self::error('Enter a valid email address for your demo details.');
+        }
         if ($training && !str_starts_with(self::scm_event_phone($p), '+91')) {
             return self::error('Only Indian (+91) mobile numbers require a verification code. Refresh the page to continue.');
         }
@@ -205,9 +208,7 @@ trait TLIT_LP_SCM_OTP {
             // The challenge authorizes one registration ID only. Keep it until
             // expiry so a lost response/database failure can be retried; ingest
             // rejects changed payloads and returns the same receipt for exact retries.
-            $context = ['source' => $source, 'otp_verified' => true];
-            if ($scope === 'oracle-fusion-scm-training-course-it') { $context['scm_training'] = true; }
-            return self::ingest($payload, $context);
+            return self::ingest($payload, ['source' => $source, 'otp_verified' => true]);
         } finally { delete_option($lock); }
     }
 }
