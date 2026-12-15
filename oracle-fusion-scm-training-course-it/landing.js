@@ -26,7 +26,7 @@ function openDemo(topic) {
     popupForm.elements.topic.dispatchEvent(new Event('input'));
   }
   popup.showModal();
-  if (draft?.challenge) popupForm.elements.smsCode.focus();
+  if (draft?.challenge) popupForm.querySelector('.otp-digit').focus();
 }
 popup.querySelector('button').onclick = () => popup.close();
 popup.addEventListener('click', e => {
@@ -66,7 +66,48 @@ function normalizedPhone(code, value) {
 const preferred = ['+91', '+1', '+44', '+971', '+966', '+61', '+49', '+65'];
 const remaining = Object.keys(dialCodes).filter(code => !preferred.includes(code))
   .sort((a,b) => dialCodes[a][0].localeCompare(dialCodes[b][0]));
+function codeBoxes(form) {
+  return Array.from(form.querySelectorAll('.otp-digit'));
+}
+function setupCodeBoxes(form) {
+  const boxes = codeBoxes(form);
+  function distribute(index, text) {
+    const digits = text.replace(/\D/g, '').slice(0, boxes.length);
+    if (digits.length === boxes.length) index = 0;
+    for (const digit of digits) {
+      if (index === boxes.length) break;
+      boxes[index++].value = digit;
+    }
+    boxes[Math.min(index, boxes.length - 1)].focus();
+  }
+  boxes.forEach((box, i) => {
+    box.addEventListener('focus', () => box.select());
+    box.addEventListener('paste', event => {
+      event.preventDefault();
+      distribute(i, event.clipboardData.getData('text'));
+    });
+    box.addEventListener('input', () => {
+      const digits = box.value.replace(/\D/g, '');
+      box.value = '';
+      if (digits) distribute(i, digits);
+    });
+    box.addEventListener('keydown', event => {
+      if (event.key === 'Backspace' && !box.value && i > 0) {
+        event.preventDefault();
+        boxes[i - 1].value = '';
+        boxes[i - 1].focus();
+      } else if (event.key === 'ArrowLeft' && i > 0) {
+        event.preventDefault();
+        boxes[i - 1].focus();
+      } else if (event.key === 'ArrowRight' && i < boxes.length - 1) {
+        event.preventDefault();
+        boxes[i + 1].focus();
+      }
+    });
+  });
+}
 for (const form of forms) {
+  setupCodeBoxes(form);
   const fields = form.elements;
   // Keep the native picker while letting long selections wrap on small screens.
   const goal = fields.careerGoal;
@@ -81,7 +122,7 @@ for (const form of forms) {
   for (const code of [...preferred.slice(1), ...remaining]) {
     fields.countryCode.add(new Option(dialCodes[code][0] + ' (' + code + ')', code));
   }
-  for (const field of form.querySelectorAll('input:not([type=hidden]):not([name=smsCode]),select')) {
+  for (const field of form.querySelectorAll('input:not([type=hidden]):not(.otp-digit),select')) {
     function syncField() {
       if (draft?.receipt || field.name === 'phone' || field.name === 'countryCode') {
         draft = null;
@@ -114,7 +155,7 @@ for (const form of forms) {
 let draft = null, busy = false, resendTimer;
 function clearCodes() {
   clearInterval(resendTimer);
-  for (const form of forms) form.elements.smsCode.value = '';
+  for (const form of forms) for (const box of codeBoxes(form)) box.value = '';
 }
 function showStatus(message, state = '') {
   for (const form of forms) {
@@ -137,7 +178,7 @@ function updateForms() {
   for (const form of forms) {
     for (const field of form.querySelectorAll('input:not([type=hidden]),select')) field.disabled = busy;
     form.querySelector('.otp-step').hidden = !sent;
-    form.elements.smsCode.disabled = busy || !sent;
+    for (const box of codeBoxes(form)) box.disabled = busy || !sent;
     form.querySelector('[type=submit]').disabled = busy || !!draft?.receipt;
     form.querySelector('.action-label').textContent = busy ? 'Please wait…' : draft?.receipt
       ? 'Request received' : sent ? 'Verify and submit' : 'Request a free demo';
@@ -177,7 +218,7 @@ async function submitDemo(form, resend = false) {
   const india = phone.startsWith('+91');
   const sendCode = india && (resend || !draft.challenge);
   const payload = india && !sendCode
-    ? {...request, challenge: draft.challenge, otp: fields.smsCode.value}
+    ? {...request, challenge: draft.challenge, otp: codeBoxes(form).map(box => box.value).join('')}
     : request;
   busy = true;
   updateForms();
@@ -216,7 +257,7 @@ async function submitDemo(form, resend = false) {
   } finally {
     busy = false;
     updateForms();
-    const target = draft.challenge ? fields.smsCode : form.querySelector('.form-status');
+    const target = draft.challenge ? form.querySelector('.otp-digit') : form.querySelector('.form-status');
     target.focus();
     target.scrollIntoView({block:'nearest'});
   }
