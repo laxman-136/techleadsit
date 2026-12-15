@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.48
+ * Version: 1.7.49
  * Author: TechLeadsIT
  */
 
@@ -48,7 +48,7 @@ function techleadsit_route_digital_marketing_early() {
         techleadsit_route_landing_pages();
         return;
     }
-    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
+    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-scm-training-course-it','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
         techleadsit_route_landing_pages();
     }
 }
@@ -96,6 +96,7 @@ function techleadsit_route_landing_pages() {
         $sitemap_entries = array(
             'https://lp.techleadsit.com/oracle-fusion-hcm-training/' => array('lastmod' => '2026-09-08', 'priority' => '1.0'),
             'https://lp.techleadsit.com/f-hcm-course/' => array('lastmod' => '2026-09-08', 'priority' => '0.9'),
+            'https://lp.techleadsit.com/oracle-fusion-scm-training-course-it' => array('lastmod' => '2026-12-15', 'priority' => '0.9'),
             'https://lp.techleadsit.com/oracle-fusion-scm-course-it' => array('lastmod' => '2026-11-24', 'priority' => '0.9'),
             'https://lp.techleadsit.com/cookie-policy/' => array('lastmod' => '2026-11-24', 'priority' => '0.6'),
             'https://lp.techleadsit.com/privacy-policy/' => array('lastmod' => '2026-11-24', 'priority' => '0.6'),
@@ -131,6 +132,7 @@ function techleadsit_route_landing_pages() {
         'ai-powered-digital-marketing-training/thank-you' => 'ai-powered-digital-marketing-training/thank-you.html',
         'scm-batch-80' => 'oracle-fusion-scm-live-demo/index.html',
         'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
+        'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
         'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
         'scm-demo' => 'scm-demo/index.html',
         'scm-demo-v2' => 'scm-demo-v2/index.html',
@@ -204,6 +206,15 @@ function techleadsit_route_landing_pages() {
                     }
                     nocache_headers();status_header(200);header('Content-Type: text/html; charset=utf-8');
                     if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD') echo techleadsit_with_tracking($html_content);
+                    exit;
+                }
+                if ($slug === 'oracle-fusion-scm-training-course-it') {
+                    $asset_url = esc_url(plugin_dir_url(__FILE__) . $slug . '/');
+                    $html_content = preg_replace('~\b(src|href)="(?=assets/|testimonials/|theme\.css"|landing\.(?:css|js)"|logo\.png")~', '$1="'.$asset_url, $html_content);
+                    $config = ['otp' => rest_url('tlit-leads/v1/scm-training-otp'), 'submit' => rest_url('tlit-leads/v1/scm-training-registration')];
+                    $html_content = str_replace('</head>', '<script>window.scmTraining='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
+                    nocache_headers(); status_header(200); header('Content-Type: text/html; charset=utf-8');
+                    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo techleadsit_with_tracking($html_content);
                     exit;
                 }
                 if ($slug === 'oracle-fusion-scm-course-it') {
@@ -1762,6 +1773,7 @@ function techleadsit_get_courses_registry() {
                 'scm-demo' => 'scm-demo/index.html',
                 'scm-demo-v2' => 'scm-demo-v2/index.html',
                 'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
+                'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
                 'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
                 'rise-v1' => 'rise-v1/index.html',
                 'rise-v2' => 'rise-v2/index.html',

@@ -141,6 +141,7 @@ if (substr_count($landing, 'datetime="2027-01-21T19:15:00+05:30"') !== 4 ||
     throw new RuntimeException('The course page should use its own metadata and saved demo details.');
 }
 if (($courses['scm']['slugs']['oracle-fusion-scm-course-it'] ?? '') !== 'oracle-fusion-scm-course-it/index.html' ||
+    ($courses['scm']['slugs']['oracle-fusion-scm-training-course-it'] ?? '') !== 'oracle-fusion-scm-training-course-it/index.html' ||
     isset($courses['scm']['slugs']['scm-batch-80'])) {
     throw new RuntimeException('Only the course page should appear in connected SCM landing pages.');
 }
@@ -158,6 +159,9 @@ $_GET = array('tab' => 'scm');
 ob_start();
 techleadsit_render_multi_course_settings_page();
 $settings_page = ob_get_clean();
+if (!str_contains($settings_page, 'href="'.home_url('/oracle-fusion-scm-training-course-it').'"')) {
+    throw new RuntimeException('SCM settings must list the training course URL.');
+}
 if (!str_contains($settings_page, 'name="techleadsit_course_settings_scm[scm_demo_datetime]" value="2027-01-21T19:15"') ||
     !str_contains($settings_page, 'name="techleadsit_course_settings_scm[scm_batch_datetime]" value="2027-01-25T20:30"') ||
     !str_contains($settings_page, 'name="techleadsit_course_settings_scm[scm_demo_platform]" value="Live on Google Meet"') ||

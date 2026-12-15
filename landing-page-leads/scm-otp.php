@@ -18,6 +18,37 @@ trait TLIT_LP_SCM_OTP {
         return self::scm_issue_otp($request, 'oracle-fusion-scm-course-it');
     }
 
+    static function scm_training_otp($request) {
+        return self::scm_issue_otp($request, 'oracle-fusion-scm-training-course-it');
+    }
+
+    static function scm_training_registration($request) {
+        $form = self::body($request);
+        $name = self::clean($form['name'] ?? '', 81);
+        $phone = self::scm_event_phone($form);
+        $email = $form['email'] ?? '';
+        $placement = $form['source'] ?? '';
+        $goal = $form['goal'] ?? '';
+        $topics = ['Is this course right for me?', 'Fees and upcoming batches', 'Hands-on practice and modules', 'Career and interview support'];
+        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
+            !in_array($placement, ['inline', 'popup'], true) || !in_array($form['question'] ?? '', $topics, true) ||
+            ($goal !== '' && !in_array($goal, self::scm_event_goal_labels(), true)) ||
+            ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null)) {
+            return self::error('Please check your contact details and selected course options.');
+        }
+        $scope = 'oracle-fusion-scm-training-course-it';
+        $payload = [
+            'request_id' => $form['registrationId'], 'name' => $name, 'email' => $email, 'phone' => $phone,
+            'goal' => $goal, 'question' => $form['question'], 'page_variant' => 'oracle_scm',
+            'submission_url' => home_url('/'.$scope), 'tracking' => TLIT_Attribution::normalize($form),
+            'details' => ['event' => 'Oracle Fusion SCM training demo', 'form_location' => $placement],
+            'consent_text' => 'Contact requested about the free Oracle Fusion SCM demo.',
+        ];
+        $result = self::scm_save_verified_registration($form, $payload, $placement === 'inline' ? 'general' : 'popup', $scope);
+        if (is_wp_error($result)) { return $result; }
+        return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
+    }
+
     static function scm_event_otp($request) {
         return self::scm_issue_otp($request, 'rm-smc-788988');
     }
@@ -49,8 +80,8 @@ trait TLIT_LP_SCM_OTP {
 
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
-        $event = $scope === 'rm-smc-788988';
-        $phone = $event ? self::scm_otp_phone_key(self::scm_event_phone($p)) : self::phone($p['phone'] ?? '');
+        $international_enabled = in_array($scope, ['rm-smc-788988', 'oracle-fusion-scm-training-course-it'], true);
+        $phone = $international_enabled ? self::scm_otp_phone_key(self::scm_event_phone($p)) : self::phone($p['phone'] ?? '');
         $name = self::clean($p['name'] ?? '', 81);
         $id = $p['registrationId'] ?? '';
         $intent = $p['intent'] ?? '';
@@ -58,9 +89,9 @@ trait TLIT_LP_SCM_OTP {
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
             !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
-            ($event && $intent !== 'demo') ||
+            ($international_enabled && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
-            return self::error($event ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
+            return self::error($international_enabled ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
         }
         if (!function_exists('techleadsit_send_vispl_sms')) {
             return self::error('SMS verification is unavailable. Please contact the course advisor.', 503);
@@ -83,7 +114,7 @@ trait TLIT_LP_SCM_OTP {
                 'hash' => self::hash($challenge.'|'.$code), 'tries' => 0, 'expires' => time() + 300,
             ];
             if (!set_transient($key, $state, 300)) return self::error('We could not prepare verification. Please try again.', 503);
-            $sent = techleadsit_send_vispl_sms($phone, $code, $name, $event && str_starts_with($phone, '+'));
+            $sent = techleadsit_send_vispl_sms($phone, $code, $name, $international_enabled && str_starts_with($phone, '+'));
             if (empty($sent['success'])) {
                 delete_transient($key);
                 return self::error('We could not send the SMS code. Please try again or contact the course advisor.', 502);

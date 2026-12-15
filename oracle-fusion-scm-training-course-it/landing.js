@@ -1,0 +1,342 @@
+'use strict';
+const lesson = document.querySelector('#lesson');
+const lessons = [
+  [lesson.querySelector('h4').textContent, lesson.querySelector('p').textContent],
+  ['Inventory management', 'Receive the 40 units against the purchase order. Check the warehouse location and confirm all 100 units are now available for the customer.'],
+  ['Order management', 'Reserve all 100 units, check the promised date and release the order for picking. Confirm the shipment and trace the order through to invoicing.']
+];
+const controls = document.querySelectorAll('[data-step]');
+for (const button of controls) button.addEventListener('click', () => {
+  for (const other of controls) other.setAttribute('aria-pressed', String(button === other));
+  const [title, body] = lessons[button.dataset.step];
+  lesson.querySelector('h4').textContent = title;
+  lesson.querySelector('p').textContent = body;
+});
+
+const reply = document.querySelector('#reply');
+const popup = document.getElementById('demo-popup');
+const popupForm = document.getElementById('demo').cloneNode(true);
+popupForm.id = 'popup-form';
+popupForm.querySelector('h2').id = 'popup-title';
+popupForm.setAttribute('aria-labelledby','popup-title');
+popup.append(popupForm);
+function openDemo(topic) {
+  if (document.querySelector('dialog[open]')) return;
+  if (topic) {
+    popupForm.elements.topic.selectedIndex = Number(topic);
+    popupForm.elements.topic.dispatchEvent(new Event('input'));
+  }
+  popup.showModal();
+}
+popup.querySelector('button').onclick = () => popup.close();
+popup.addEventListener('click', e => {
+  if (e.target === popup) popup.close();
+});
+for (const link of document.querySelectorAll('[data-enquire]')) {
+  link.addEventListener('click', e => {
+    e.preventDefault();
+    openDemo(link.dataset.enquire);
+  });
+}
+const forms = document.querySelectorAll('form.lead');
+for (const link of document.querySelectorAll('a[href="#demo"]')) {
+  link.addEventListener('click', event => {
+    event.preventDefault();
+    const demo = document.getElementById('demo');
+    demo.scrollIntoView({block:'nearest'});
+    demo.elements.fullname.focus({preventScroll:true});
+  });
+}
+
+function normalizedPhone(code, value) {
+  const [, lengths, usesZero] = dialCodes[code];
+  let number = value.trim().replace(/[\s().-]/g, '');
+  if (number.startsWith('+')) {
+    if (!number.startsWith(code)) return null;
+    number = number.slice(code.length);
+  }
+  if (usesZero && number.startsWith('0')) number = number.slice(1);
+  if (code === '+91' && /^91\d{10}$/.test(number)) number = number.slice(2);
+  if (code === '+1' && /^1\d{10}$/.test(number)) number = number.slice(1);
+  if (code === '+91' && !/^[6-9]\d{9}$/.test(number)) return null;
+  if (code === '+1' && !/^[2-9]\d{9}$/.test(number)) return null;
+  if (!/^\d+$/.test(number) || !lengths.includes(number.length) || code.length + number.length > 16) return null;
+  return code + number;
+}
+const preferred = ['+91', '+1', '+44', '+971', '+966', '+61', '+49', '+65'];
+const remaining = Object.keys(dialCodes).filter(code => !preferred.includes(code))
+  .sort((a,b) => dialCodes[a][0].localeCompare(dialCodes[b][0]));
+for (const form of forms) {
+  const fields = form.elements;
+  // Keep the native picker while letting long selections wrap on small screens.
+  const goal = fields.careerGoal;
+  const picker = document.createElement('span');
+  picker.className = 'goal-picker';
+  const value = document.createElement('span');
+  value.className = 'goal-value';
+  value.setAttribute('aria-hidden', 'true');
+  value.textContent = goal.selectedOptions[0].text;
+  goal.before(picker);
+  picker.append(goal, value);
+  for (const code of [...preferred.slice(1), ...remaining]) {
+    fields.countryCode.add(new Option(dialCodes[code][0] + ' (' + code + ')', code));
+  }
+  for (const field of form.querySelectorAll('input,select')) {
+    function syncField() {
+      for (const target of forms) {
+        const input = target.elements[field.name];
+        if (input !== field) input.value = field.value;
+        input.setCustomValidity('');
+        if (field.name === 'careerGoal') target.querySelector('.goal-value').textContent = input.selectedOptions[0].text;
+        if (field.name === 'countryCode') {
+          target.querySelector('.dial-display').textContent = field.value;
+          target.elements.phone.setCustomValidity('');
+        }
+      }
+    }
+    field.addEventListener('input', syncField);
+    field.addEventListener('change', syncField);
+  }
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const code = fields.countryCode.value;
+    const phone = normalizedPhone(code, fields.phone.value);
+    if (!phone) {
+      fields.phone.setCustomValidity(code === '+91' ? 'Enter your 10-digit Indian mobile number or change the country code.' : 'Check the mobile number and selected country code.');
+      fields.phone.reportValidity();
+      return;
+    }
+    const body = [
+      'Hello Tech Leads IT, I’m ' + fields.fullname.value.trim() + '.',
+      'Please share the timing and joining link for the next free Oracle Fusion SCM demo.',
+      'My question is about ' + fields.topic.value.toLowerCase().replace('is this course right for me?', 'whether this course fits my background') + '.',
+      ...(fields.careerGoal.value ? ['My career goal is to ' + fields.careerGoal.value.replace(/^./, c => c.toLowerCase()) + '.'] : []),
+      'My contact number is ' + phone + '.'
+    ].join('\n');
+    reply.querySelector('#message').textContent = body;
+    reply.querySelector('#whatsapp').href = 'https://wa.me/918125323232?text=' + encodeURIComponent(body);
+    reply.querySelector('#email').href = 'mailto:info@techleadsit.com?subject=Oracle%20Fusion%20SCM%20demo&body=' + encodeURIComponent(body);
+    prepareRequest(form, phone);
+    reply.showModal();
+    reply.scrollTop = 0;
+  });
+}
+const verify = reply.querySelector('#verify-demo');
+const statusText = reply.querySelector('#verify-status');
+const resend = reply.querySelector('#resend');
+const confirmDemo = verify.querySelector('[type=submit]');
+const codeInput = verify.elements.smsCode;
+const emailInput = verify.elements.contactEmail;
+let draft, busy = false;
+function prepareRequest(form, phone) {
+  const details = {
+    name: form.elements.fullname.value.trim(), phone, intent: 'demo',
+    source: form === popupForm ? 'popup' : 'inline',
+    goal: form.elements.careerGoal.value, question: form.elements.topic.value
+  };
+  const key = JSON.stringify(details);
+  if (draft?.key !== key) {
+    draft = {key, formId: form.id, details};
+    codeInput.value = '';
+    statusText.textContent = '';
+  }
+  reply.querySelector('#reply-title').textContent = 'Review your request';
+  reply.querySelector('#send-options').hidden = false;
+  verify.hidden = !window.scmTraining || !window.TLITAttribution || !crypto.randomUUID;
+  updateVerification();
+}
+function updateVerification() {
+  const sent = !!draft.challenge;
+  codeInput.disabled = !sent;
+  codeInput.parentElement.hidden = !sent;
+  emailInput.readOnly = busy;
+  confirmDemo.disabled = resend.disabled = busy;
+  resend.hidden = !sent;
+  confirmDemo.textContent = busy ? 'Please wait…' : sent ? 'Confirm my request' : 'Send verification code';
+}
+async function sendRequest(sendCode) {
+  if (busy || !verify.reportValidity()) return;
+  busy = true;
+  updateVerification();
+  statusText.textContent = '';
+  try {
+    const email = emailInput.value.trim();
+    if (!draft.request || draft.request.email !== email) {
+      draft.challenge = null;
+      draft.request = {...draft.details, email, registrationId: crypto.randomUUID(), tracking: window.TLITAttribution.collect()};
+      sendCode = true;
+    }
+    const payload = sendCode ? draft.request : {...draft.request, challenge: draft.challenge, otp: codeInput.value};
+    const response = await fetch(sendCode ? window.scmTraining.otp : window.scmTraining.submit, {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload), signal:AbortSignal.timeout(30000)
+    });
+    const result = await response.json();
+    if (!response.ok || result.success !== true) {
+      statusText.textContent = result.message || 'Please check your details and try again.';
+      return;
+    }
+    if (sendCode) {
+      if (!/^[a-f0-9]{48}$/.test(result.challenge)) throw new Error();
+      draft.challenge = result.challenge;
+      codeInput.value = '';
+      statusText.textContent = 'Check your phone for a code. It expires in 5 minutes.';
+      return;
+    }
+    if (result.registrationId !== draft.request.registrationId || !/^LP-[1-9]\d*$/.test(result.receipt)) throw new Error();
+    reply.querySelector('#send-options').hidden = true;
+    reply.querySelector('#reply-title').textContent = 'Request received';
+    reply.querySelector('#message').textContent = 'We’ll contact you with the next demo time and joining link. Your reference is ' + result.receipt + '.';
+    reply.scrollTop = 0;
+    if (popup.open) popup.close();
+    try {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({event:'form_submitted',event_id:'scm-' + result.receipt,
+        form_id:draft.formId,form_name:'scm_training_demo',form_location:draft.details.source,
+        lead_type:'demo',course:'oracle_fusion_scm',page_path:'/oracle-fusion-scm-training-course-it'});
+    } catch {} // Tracking cannot invalidate a saved receipt.
+    draft = null;
+    verify.reset();
+    reply.querySelector('.dismiss').focus();
+  } catch {
+    statusText.textContent = 'We couldn’t confirm that step. Please retry or contact us below.';
+  } finally {
+    busy = false;
+    if (draft) {
+      updateVerification();
+      if (draft.challenge) codeInput.focus();
+    }
+  }
+}
+verify.addEventListener('submit', event => {
+  event.preventDefault();
+  sendRequest(!draft.challenge);
+});
+resend.onclick = () => {
+  if (!emailInput.reportValidity()) return;
+  codeInput.disabled = true;
+  sendRequest(true);
+};
+reply.querySelectorAll('.dismiss,.edit').forEach(button => button.onclick = () => { if (!busy) reply.close(); });
+reply.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+reply.addEventListener('close', () => {
+  reply.querySelector('#message').textContent = '';
+  for (const link of reply.querySelectorAll('a')) link.removeAttribute('href');
+});
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Visual feedback only. Keep the native pointer and ignore touch and pen input.
+const ring = document.createElement('span');
+ring.className = 'cursor-ring';
+ring.setAttribute('aria-hidden', 'true');
+const hideRing = () => ring.remove();
+document.addEventListener('pointermove', event => {
+  if (event.pointerType !== 'mouse' || reducedMotion.matches) return hideRing();
+  const layer = event.target.closest('dialog[open]') || document.body;
+  if (ring.parentElement !== layer) layer.append(ring);
+  ring.classList.toggle('over-control', !!event.target.closest('a,button,summary,input,select'));
+  ring.style.transform = 'translate3d(' + event.clientX + 'px,' + event.clientY + 'px,0)';
+}, {passive:true});
+document.addEventListener('pointerleave', hideRing);
+document.addEventListener('keydown', hideRing);
+document.addEventListener('close', hideRing, true);
+window.addEventListener('blur', hideRing);
+reducedMotion.addEventListener('change', hideRing);
+// A second identical set makes each track wrap without a visible jump.
+function syncTrustLoops() {
+  for (const loop of document.querySelectorAll('.trust-loop')) {
+    const track = loop.querySelector('.trust-track');
+    track.querySelector('ul[aria-hidden]')?.remove();
+    if (!reducedMotion.matches) {
+      const repeat = track.firstElementChild.cloneNode(true);
+      repeat.setAttribute('aria-hidden','true');
+      track.append(repeat);
+      loop.scrollLeft = 0;
+    }
+    loop.classList.toggle('running', !reducedMotion.matches);
+  }
+}
+reducedMotion.addEventListener('change', syncTrustLoops);
+syncTrustLoops();
+// Keep one accessible set of five reviews per row. The copies fill the loop at either end.
+const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
+  const original = row.firstElementChild;
+  row.classList.add('ready');
+  for (const position of ['beforebegin','afterend']) {
+    const copy = original.cloneNode(true);
+    copy.setAttribute('aria-hidden','true');
+    copy.querySelectorAll('a,button').forEach(control => control.tabIndex = -1);
+    original.insertAdjacentElement(position, copy);
+  }
+  const state = {row, direction:row.dataset.direction === 'right' ? -1 : 1, width:0, offset:0, hold:false};
+  function updateExcerpts() {
+    // Only collapse reviews that actually have more than four lines to read.
+    Array.from(original.children).forEach((card, index) => {
+      if (card.classList.contains('expanded')) return;
+      const quote = card.querySelector('p');
+      const clipped = quote.scrollHeight > quote.clientHeight + 1;
+      for (const set of row.children) set.children[index].classList.toggle('clipped', clipped);
+    });
+  }
+  function resize() {
+    updateExcerpts();
+    const fraction = state.width ? row.scrollLeft / state.width : 1;
+    state.width = original.getBoundingClientRect().width;
+    row.scrollLeft = state.width * fraction;
+    state.offset = 0;
+  }
+  new ResizeObserver(resize).observe(original);
+  document.fonts.ready.then(updateExcerpts);
+  resize();
+  row.addEventListener('pointerenter', e => state.hold = e.pointerType === 'mouse');
+  row.addEventListener('pointerleave', () => state.hold = false);
+  row.addEventListener('touchmove', () => state.resumeAt = performance.now() + 3500, {passive:true});
+  row.addEventListener('click', event => {
+    const button = event.target.closest('.review-more');
+    if (!button) return;
+    const card = button.closest('article');
+    const open = !card.classList.contains('expanded');
+    const index = [...card.parentElement.children].indexOf(card);
+    // Keep the same review in sync across the ends of the loop.
+    for (const set of row.children) {
+      const item = set.children[index];
+      const control = item.querySelector('.review-more');
+      item.classList.toggle('expanded', open);
+      control.setAttribute('aria-expanded', String(open));
+      control.textContent = open ? 'Read less' : 'Read more';
+    }
+    state.reading = !!original.querySelector('.expanded');
+    if (!open) updateExcerpts();
+    if (open) card.scrollIntoView({block:'nearest', inline:'nearest'});
+  });
+  row.addEventListener('focusin', e => {
+    if (e.target.matches(':focus-visible')) e.target.closest('article').scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  return state;
+});
+let moving, inView = false, lastFrame = 0, animation;
+function moveReviews(time) {
+  const distance = Math.min(64, time - (lastFrame || time)) * .027;
+  lastFrame = time;
+  for (const state of reviewRows) {
+    const {row,width,direction,hold} = state;
+    if (!width || hold || state.reading || time < state.resumeAt || row.querySelector(':focus-visible')) continue;
+    let x = row.scrollLeft + state.offset + distance * direction;
+    if (x < width * .5) x += width;
+    if (x >= width * 1.5) x -= width;
+    row.scrollLeft = x;
+    state.offset = x - row.scrollLeft;
+  }
+  animation = requestAnimationFrame(moveReviews);
+}
+function setReviewMotion(enabled) {
+  moving = enabled;
+  cancelAnimationFrame(animation);
+  lastFrame = 0;
+  if (moving && inView) animation = requestAnimationFrame(moveReviews);
+}
+reducedMotion.onchange = () => setReviewMotion(!reducedMotion.matches);
+setReviewMotion(!reducedMotion.matches);
+new IntersectionObserver(([entry]) => {
+  inView = entry.isIntersecting;
+  setReviewMotion(moving);
+}).observe(document.querySelector('#review-rows'));

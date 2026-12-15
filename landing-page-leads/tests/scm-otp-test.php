@@ -221,3 +221,27 @@ $row = SCM_OTP_Test::$rows[$international['registrationId']];
 check($row['payload']['phone']===$international['phone'] && $row['context']===['source'=>'popup','otp_verified'=>true] &&
     $row['payload']['tracking']===$tracking, 'The Bridge must receive the verified number, popup source and original attribution.');
 echo "PASS: Batch 80 event OTP for Indian and international numbers, country binding, receipt retries, course isolation and all hidden tracking fields.\n";
+
+$trainingSave = static fn($p) => SCM_OTP_Test::scm_training_registration(new SCM_Request($p));
+foreach (['inline'=>'+919123456789','popup'=>'+6581234567'] as $source=>$number) {
+    $request = [
+        'registrationId'=>($source==='inline'?'abcde123':'abcde456').'-1111-4111-8111-111111111111',
+        'intent'=>'demo', 'source'=>$source, 'name'=>'Synthetic QA', 'phone'=>$number, 'email'=>'qa@example.invalid',
+        'question'=>'Fees and upcoming batches', 'goal'=>$source==='inline'?'Switch careers':'', 'tracking'=>$tracking,
+    ];
+    delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash($source==='inline'?'9123456789':$number));
+    $issued = SCM_OTP_Test::scm_training_otp(new SCM_Request($request));
+    check(!is_wp_error($issued), 'Training form can request an SMS.');
+    $request['challenge'] = $issued['challenge'];
+    check(is_wp_error($trainingSave($request)), 'Training form cannot be saved without a code.');
+    $request['otp'] = end($GLOBALS['sms'])['code'];
+    check(is_wp_error($eventSave(array_replace($request,['goal'=>'Switch careers']))), 'Training codes cannot verify an event.');
+    check(is_wp_error($trainingSave(array_replace($request,['question'=>'Other']))), 'Reject unknown topics.');
+    $saved = $trainingSave($request);
+    check(!is_wp_error($saved) && $saved===$trainingSave($request), 'Exact retry returns the same training receipt.');
+    $row = SCM_OTP_Test::$rows[$request['registrationId']];
+    check($row['context']['otp_verified'] && $row['payload']['submission_url']===home_url('/oracle-fusion-scm-training-course-it') &&
+        $row['payload']['goal']===$request['goal'] && $row['payload']['question']===$request['question'] &&
+        $row['payload']['tracking']===$tracking, 'Training answers and attribution reach the Bridge.');
+}
+echo "PASS: SCM training inline and popup, OTP, receipts and tracking.\n";
