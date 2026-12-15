@@ -8,11 +8,11 @@
 <link rel="canonical" href="https://lp.techleadsit.com/oracle-fusion-scm-training-course-it">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="landing.css?v=1.7.52">
+<link rel="stylesheet" href="landing.css?v=1.7.53">
 <link rel="stylesheet" href="testimonials/stories.css">
 <script defer src="testimonials/stories.js"></script>
 <script defer src="assets/dial-codes.js"></script>
-<script defer src="landing.js?v=1.7.52"></script>
+<script defer src="landing.js?v=1.7.53"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to the course</a>
@@ -35,43 +35,46 @@
       </div>
     </div>
     <form class="lead" id="demo" method="dialog" aria-labelledby="demo-title">
+      <button class="edit-details" type="button" hidden>← Edit details</button>
       <h2 id="demo-title">Join a free live demo</h2>
-      <p>Get the next session time and joining link.</p>
-      <label>Full name<input name="fullname" autocomplete="name" required maxlength="80" pattern=".*\S.*\S.*" placeholder="Your name"></label>
-      <label>Email address <span class="required" aria-hidden="true">*</span>
-        <input type="email" name="email" autocomplete="email" placeholder="Your email address" maxlength="254" pattern=".+@.+\..+" required>
-      </label>
-      <div class="phone-row">
-        <label>Country code
-          <span class="dial">
-            <select name="countryCode" autocomplete="tel-country-code" required><option value="+91">India (+91)</option></select>
-            <span class="dial-display" aria-hidden="true">+91</span>
-          </span>
+      <fieldset class="details-step">
+        <p>Get the next session time and joining link.</p>
+        <label>Full name<input name="fullname" autocomplete="name" required maxlength="80" pattern=".*\S.*\S.*" placeholder="Your name"></label>
+        <label>Email address <span class="required" aria-hidden="true">*</span>
+          <input type="email" name="email" autocomplete="email" placeholder="Your email address" maxlength="254" pattern=".+@.+\..+" required>
         </label>
-        <label>Mobile number <span class="required" aria-hidden="true">*</span>
-          <input type="tel" name="phone" inputmode="tel" autocomplete="tel-national" placeholder="Your mobile number" required maxlength="24">
-        </label>
-      </div>
-      <label>What would you like to know?<select name="topic">
-        <option>Is this course right for me?</option><option>Fees and upcoming batches</option><option>Hands-on practice and modules</option><option>Career and interview support</option>
-      </select></label>
-      <label>What’s your career goal?<select name="careerGoal">
-        <option value="">Select your career goal</option>
-        <option>Land my first SCM or ERP job</option>
-        <option>Increase my salary</option>
-        <option>Switch careers</option>
-        <option>Move into a consultant or lead role</option>
-        <option>Build skills for long-term job security</option>
-      </select></label>
+        <div class="phone-row">
+          <label>Country code
+            <span class="dial">
+              <select name="countryCode" autocomplete="tel-country-code" required><option value="+91">India (+91)</option></select>
+              <span class="dial-display" aria-hidden="true">+91</span>
+            </span>
+          </label>
+          <label>Mobile number <span class="required" aria-hidden="true">*</span>
+            <input type="tel" name="phone" inputmode="tel" autocomplete="tel-national" placeholder="Your mobile number" required maxlength="24">
+          </label>
+        </div>
+        <label>What would you like to know?<select name="topic">
+          <option>Is this course right for me?</option><option>Fees and upcoming batches</option><option>Hands-on practice and modules</option><option>Career and interview support</option>
+        </select></label>
+        <label>What’s your career goal?<select name="careerGoal">
+          <option value="">Select your career goal</option>
+          <option>Land my first SCM or ERP job</option>
+          <option>Increase my salary</option>
+          <option>Switch careers</option>
+          <option>Move into a consultant or lead role</option>
+          <option>Build skills for long-term job security</option>
+        </select></label>
+      </fieldset>
       <div class="otp-step" hidden>
-        <strong>4-digit SMS code</strong>
+        <p>Enter the 4-digit code we sent by SMS to <strong class="otp-number"></strong>.</p>
         <div class="otp-digits" role="group" aria-label="4-digit SMS code">
           <input class="otp-digit" aria-label="Digit 1 of 4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]" maxlength="4" required disabled>
           <input class="otp-digit" aria-label="Digit 2 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 3 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 4 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
         </div>
-        <button class="resend" type="button">Resend code</button>
+        <div class="otp-help"><span>Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
       </div>
       <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>
@@ -268,43 +271,46 @@
   <p>Join a free live demo with Krishna V. Bring a question about your background, see how a class works and ask about fees, practice access or batch timings.</p>
   </div>
   <form class="lead" id="request" method="dialog" aria-labelledby="request-title">
+      <button class="edit-details" type="button" hidden>← Edit details</button>
       <h2 id="request-title">Join a free live demo</h2>
-      <p>Get the next session time and joining link.</p>
-      <label>Full name<input name="fullname" autocomplete="name" required maxlength="80" pattern=".*\S.*\S.*" placeholder="Your name"></label>
-      <label>Email address <span class="required" aria-hidden="true">*</span>
-        <input type="email" name="email" autocomplete="email" placeholder="Your email address" maxlength="254" pattern=".+@.+\..+" required>
-      </label>
-      <div class="phone-row">
-        <label>Country code
-          <span class="dial">
-            <select name="countryCode" autocomplete="tel-country-code" required><option value="+91">India (+91)</option></select>
-            <span class="dial-display" aria-hidden="true">+91</span>
-          </span>
+      <fieldset class="details-step">
+        <p>Get the next session time and joining link.</p>
+        <label>Full name<input name="fullname" autocomplete="name" required maxlength="80" pattern=".*\S.*\S.*" placeholder="Your name"></label>
+        <label>Email address <span class="required" aria-hidden="true">*</span>
+          <input type="email" name="email" autocomplete="email" placeholder="Your email address" maxlength="254" pattern=".+@.+\..+" required>
         </label>
-        <label>Mobile number <span class="required" aria-hidden="true">*</span>
-          <input type="tel" name="phone" inputmode="tel" autocomplete="tel-national" placeholder="Your mobile number" required maxlength="24">
-        </label>
-      </div>
-      <label>What would you like to know?<select name="topic">
-        <option>Is this course right for me?</option><option>Fees and upcoming batches</option><option>Hands-on practice and modules</option><option>Career and interview support</option>
-      </select></label>
-      <label>What’s your career goal?<select name="careerGoal">
-        <option value="">Select your career goal</option>
-        <option>Land my first SCM or ERP job</option>
-        <option>Increase my salary</option>
-        <option>Switch careers</option>
-        <option>Move into a consultant or lead role</option>
-        <option>Build skills for long-term job security</option>
-      </select></label>
+        <div class="phone-row">
+          <label>Country code
+            <span class="dial">
+              <select name="countryCode" autocomplete="tel-country-code" required><option value="+91">India (+91)</option></select>
+              <span class="dial-display" aria-hidden="true">+91</span>
+            </span>
+          </label>
+          <label>Mobile number <span class="required" aria-hidden="true">*</span>
+            <input type="tel" name="phone" inputmode="tel" autocomplete="tel-national" placeholder="Your mobile number" required maxlength="24">
+          </label>
+        </div>
+        <label>What would you like to know?<select name="topic">
+          <option>Is this course right for me?</option><option>Fees and upcoming batches</option><option>Hands-on practice and modules</option><option>Career and interview support</option>
+        </select></label>
+        <label>What’s your career goal?<select name="careerGoal">
+          <option value="">Select your career goal</option>
+          <option>Land my first SCM or ERP job</option>
+          <option>Increase my salary</option>
+          <option>Switch careers</option>
+          <option>Move into a consultant or lead role</option>
+          <option>Build skills for long-term job security</option>
+        </select></label>
+      </fieldset>
       <div class="otp-step" hidden>
-        <strong>4-digit SMS code</strong>
+        <p>Enter the 4-digit code we sent by SMS to <strong class="otp-number"></strong>.</p>
         <div class="otp-digits" role="group" aria-label="4-digit SMS code">
           <input class="otp-digit" aria-label="Digit 1 of 4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]" maxlength="4" required disabled>
           <input class="otp-digit" aria-label="Digit 2 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 3 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 4 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
         </div>
-        <button class="resend" type="button">Resend code</button>
+        <div class="otp-help"><span>Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
       </div>
       <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>

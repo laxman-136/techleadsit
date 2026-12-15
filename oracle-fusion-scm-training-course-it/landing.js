@@ -21,12 +21,12 @@ popupForm.setAttribute('aria-labelledby','popup-title');
 popup.append(popupForm);
 function openDemo(topic) {
   if (document.querySelector('dialog[open]')) return;
-  if (topic && !busy && !draft?.receipt) {
+  if (topic && !busy && !draft?.receipt && !isCodeStep()) {
     popupForm.elements.topic.selectedIndex = Number(topic);
     popupForm.elements.topic.dispatchEvent(new Event('input'));
   }
   popup.showModal();
-  if (draft?.challenge) popupForm.querySelector('.otp-digit').focus();
+  if (isCodeStep()) popupForm.querySelector('.otp-digit').focus();
 }
 popup.querySelector('button').onclick = () => popup.close();
 popup.addEventListener('click', e => {
@@ -44,7 +44,9 @@ for (const link of document.querySelectorAll('a[href="#demo"]')) {
     event.preventDefault();
     const demo = document.getElementById('demo');
     demo.scrollIntoView({block:'nearest'});
-    demo.elements.fullname.focus({preventScroll:true});
+    const target = draft?.receipt ? demo.querySelector('.form-status')
+      : isCodeStep() ? demo.querySelector('.otp-digit') : demo.elements.fullname;
+    target.focus({preventScroll:true});
   });
 }
 
@@ -149,6 +151,15 @@ for (const form of forms) {
     submitDemo(form);
   });
   form.querySelector('.resend').addEventListener('click', () => submitDemo(form, true));
+  form.querySelector('.edit-details').addEventListener('click', () => {
+    if (busy || !isCodeStep()) return;
+    draft.editing = true;
+    for (const target of forms) for (const box of codeBoxes(target)) box.value = '';
+    showStatus('');
+    updateForms();
+    form.elements.phone.focus({preventScroll:true});
+    form.elements.phone.scrollIntoView({block:'nearest'});
+  });
 }
 
 // The three forms share one request so moving between sections never sends a second SMS.
@@ -173,15 +184,36 @@ function updateResend() {
   }
   if (!seconds) clearInterval(resendTimer);
 }
+function isCodeStep() {
+  return !!draft?.challenge && !draft.editing;
+}
+function focusStep(form) {
+  const target = isCodeStep() ? form.querySelector('.otp-digit') : form.querySelector('.form-status');
+  target.focus({preventScroll:true});
+  if (form === popupForm) popup.scrollTop = 0;
+  form.scrollIntoView({block:'nearest'});
+  target.scrollIntoView({block:'nearest'});
+}
 function updateForms() {
-  const sent = !!draft?.challenge;
+  const sent = isCodeStep();
+  const done = !!draft?.receipt;
   for (const form of forms) {
-    for (const field of form.querySelectorAll('input:not([type=hidden]),select')) field.disabled = busy;
+    const details = form.querySelector('.details-step');
+    const edit = form.querySelector('.edit-details');
+    const submit = form.querySelector('[type=submit]');
+    form.dataset.stage = done ? 'done' : sent ? 'code' : draft?.editing ? 'edit' : 'details';
+    form.querySelector('h2').textContent = done ? 'Request received' : sent ? 'Verify your number' : 'Join a free live demo';
+    details.hidden = sent || done;
+    details.disabled = busy || sent || done;
+    edit.hidden = !sent;
+    edit.disabled = busy;
     form.querySelector('.otp-step').hidden = !sent;
+    form.querySelector('.otp-number').textContent = sent ? '+91 ••••••' + draft.request.phone.slice(-4) : '';
     for (const box of codeBoxes(form)) box.disabled = busy || !sent;
-    form.querySelector('[type=submit]').disabled = busy || !!draft?.receipt;
-    form.querySelector('.action-label').textContent = busy ? 'Please wait…' : draft?.receipt
-      ? 'Request received' : sent ? 'Verify and submit' : 'Request a free demo';
+    submit.hidden = done;
+    submit.disabled = busy || done;
+    form.querySelector('.action-label').textContent = busy ? 'Please wait…' : sent ? 'Verify and submit'
+      : draft?.challenge ? 'Continue to code' : 'Request a free demo';
   }
   updateResend();
 }
@@ -198,6 +230,14 @@ async function submitDemo(form, resend = false) {
   if (resend) {
     for (const field of [fields.fullname, fields.email, fields.phone]) if (!field.reportValidity()) return;
   } else if (!form.reportValidity()) return;
+  // Reuse the SMS when returning from Edit details with the same phone number.
+  if (draft?.challenge && draft.editing && draft.request.phone === phone) {
+    draft.editing = false;
+    showStatus('');
+    updateForms();
+    focusStep(form);
+    return;
+  }
   if (!window.scmTraining) {
     showStatus('Open the live course page to submit your request.', 'error');
     return;
@@ -238,14 +278,14 @@ async function submitDemo(form, resend = false) {
       draft.challenge = result.challenge;
       draft.resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
       resendTimer = setInterval(updateResend, 1000);
-      showStatus('We sent a code to the number ending in ' + phone.slice(-4) + '. It expires in 5 minutes.');
+      showStatus(resend ? 'A new code has been sent.' : '');
       return;
     }
     if (result.registrationId !== request.registrationId || !/^LP-[1-9]\d*$/.test(result.receipt)) throw new Error();
     clearCodes();
     draft.receipt = result.receipt;
     draft.challenge = null;
-    showStatus('Request received. We’ll contact you with the next demo time and joining link. Reference ' + result.receipt + '.', 'success');
+    showStatus('We’ll contact you with the next demo time and joining link. Reference ' + result.receipt + '.', 'success');
     try {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({event:'form_submitted',event_id:'scm-' + result.receipt,
@@ -257,11 +297,7 @@ async function submitDemo(form, resend = false) {
   } finally {
     busy = false;
     updateForms();
-    const target = draft.challenge ? form.querySelector('.otp-digit') : form.querySelector('.form-status');
-    target.focus({preventScroll:true});
-    // Keep the verification action in view when the form grows on a phone.
-    form.querySelector('[type=submit]').scrollIntoView({block:'nearest'});
-    target.scrollIntoView({block:'nearest'});
+    focusStep(form);
   }
 }
 
