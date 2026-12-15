@@ -226,7 +226,7 @@ $trainingSave = static fn($p) => SCM_OTP_Test::scm_training_registration(new SCM
 foreach (['inline'=>'+919123456789','popup'=>'+6581234567'] as $source=>$number) {
     $request = [
         'registrationId'=>($source==='inline'?'abcde123':'abcde456').'-1111-4111-8111-111111111111',
-        'intent'=>'demo', 'source'=>$source, 'name'=>'Synthetic QA', 'phone'=>$number, 'email'=>'qa@example.invalid',
+        'intent'=>'demo', 'source'=>$source, 'name'=>'Synthetic QA', 'phone'=>$number,
         'question'=>'Fees and upcoming batches', 'goal'=>$source==='inline'?'Switch careers':'', 'tracking'=>$tracking,
     ];
     delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash($source==='inline'?'9123456789':$number));
@@ -247,10 +247,12 @@ foreach (['inline'=>'+919123456789','popup'=>'+6581234567'] as $source=>$number)
         check(is_wp_error($trainingSave($request)), 'International forms retain registration rate limits.');
         SCM_OTP_Test::$rejectRate = false;
     }
+    check(is_wp_error($trainingSave(array_replace($request,['email'=>'invalid']))), 'Validate any email supplied by cached clients.');
     check(is_wp_error($trainingSave(array_replace($request,['question'=>'Other']))), 'Reject unknown topics.');
     $saved = $trainingSave($request);
     check(!is_wp_error($saved) && $saved===$trainingSave($request), 'Exact retry returns the same training receipt.');
     $row = SCM_OTP_Test::$rows[$request['registrationId']];
+    check($row['context']['scm_training'] === true && $row['payload']['email'] === '', 'Training registration works without an email.');
     check($row['context']['otp_verified'] === $india && $row['payload']['submission_url']===home_url('/oracle-fusion-scm-training-course-it') &&
         $row['payload']['goal']===$request['goal'] && $row['payload']['question']===$request['question'] &&
         $row['payload']['tracking']===$tracking, 'Training answers and attribution reach the Bridge.');

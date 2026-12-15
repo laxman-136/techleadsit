@@ -13,7 +13,6 @@ for (const button of controls) button.addEventListener('click', () => {
   lesson.querySelector('p').textContent = body;
 });
 
-const reply = document.querySelector('#reply');
 const popup = document.getElementById('demo-popup');
 const popupForm = document.getElementById('demo').cloneNode(true);
 popupForm.id = 'popup-form';
@@ -22,11 +21,12 @@ popupForm.setAttribute('aria-labelledby','popup-title');
 popup.append(popupForm);
 function openDemo(topic) {
   if (document.querySelector('dialog[open]')) return;
-  if (topic) {
+  if (topic && !busy && !draft?.receipt) {
     popupForm.elements.topic.selectedIndex = Number(topic);
     popupForm.elements.topic.dispatchEvent(new Event('input'));
   }
   popup.showModal();
+  if (draft?.challenge) popupForm.elements.smsCode.focus();
 }
 popup.querySelector('button').onclick = () => popup.close();
 popup.addEventListener('click', e => {
@@ -81,8 +81,14 @@ for (const form of forms) {
   for (const code of [...preferred.slice(1), ...remaining]) {
     fields.countryCode.add(new Option(dialCodes[code][0] + ' (' + code + ')', code));
   }
-  for (const field of form.querySelectorAll('input,select')) {
+  for (const field of form.querySelectorAll('input:not([type=hidden]):not([name=smsCode]),select')) {
     function syncField() {
+      if (draft?.receipt || field.name === 'phone' || field.name === 'countryCode') {
+        draft = null;
+        clearCodes();
+        showStatus('');
+        updateForms();
+      }
       for (const target of forms) {
         const input = target.elements[field.name];
         if (input !== field) input.value = field.value;
@@ -97,133 +103,124 @@ for (const form of forms) {
     field.addEventListener('input', syncField);
     field.addEventListener('change', syncField);
   }
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const code = fields.countryCode.value;
-    const phone = normalizedPhone(code, fields.phone.value);
-    if (!phone) {
-      fields.phone.setCustomValidity(code === '+91' ? 'Enter your 10-digit Indian mobile number or change the country code.' : 'Check the mobile number and selected country code.');
-      fields.phone.reportValidity();
-      return;
-    }
-    const body = [
-      'Hello Tech Leads IT, I’m ' + fields.fullname.value.trim() + '.',
-      'Please share the timing and joining link for the next free Oracle Fusion SCM demo.',
-      'My question is about ' + fields.topic.value.toLowerCase().replace('is this course right for me?', 'whether this course fits my background') + '.',
-      ...(fields.careerGoal.value ? ['My career goal is to ' + fields.careerGoal.value.replace(/^./, c => c.toLowerCase()) + '.'] : []),
-      'My contact number is ' + phone + '.'
-    ].join('\n');
-    reply.querySelector('#message').textContent = body;
-    reply.querySelector('#whatsapp').href = 'https://wa.me/918125323232?text=' + encodeURIComponent(body);
-    reply.querySelector('#email').href = 'mailto:info@techleadsit.com?subject=Oracle%20Fusion%20SCM%20demo&body=' + encodeURIComponent(body);
-    prepareRequest(form, phone);
-    reply.showModal();
-    reply.scrollTop = 0;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    submitDemo(form);
   });
+  form.querySelector('.resend').addEventListener('click', () => submitDemo(form, true));
 }
-const verify = reply.querySelector('#verify-demo');
-const statusText = reply.querySelector('#verify-status');
-const resend = reply.querySelector('#resend');
-const confirmDemo = verify.querySelector('[type=submit]');
-const codeInput = verify.elements.smsCode;
-const emailInput = verify.elements.contactEmail;
-let draft, busy = false;
-function prepareRequest(form, phone) {
-  const details = {
-    name: form.elements.fullname.value.trim(), phone, intent: 'demo',
-    source: form === popupForm ? 'popup' : 'inline',
-    goal: form.elements.careerGoal.value, question: form.elements.topic.value
-  };
-  const key = JSON.stringify(details);
-  if (draft?.key !== key) {
-    draft = {key, formId: form.id, details, requiresOtp: phone.startsWith('+91')};
-    codeInput.value = '';
-    statusText.textContent = '';
+
+// The three forms share one request so moving between sections never sends a second SMS.
+let draft = null, busy = false, resendTimer;
+function clearCodes() {
+  clearInterval(resendTimer);
+  for (const form of forms) form.elements.smsCode.value = '';
+}
+function showStatus(message, state = '') {
+  for (const form of forms) {
+    const status = form.querySelector('.form-status');
+    status.className = 'form-status ' + state;
+    status.textContent = message;
   }
-  reply.querySelector('#reply-title').textContent = 'Review your request';
-  reply.querySelector('#send-options').hidden = false;
-  verify.hidden = !window.scmTraining || !window.TLITAttribution || !crypto.randomUUID;
-  updateVerification();
 }
-function updateVerification() {
-  const sent = !!draft.challenge;
-  codeInput.disabled = !sent;
-  codeInput.parentElement.hidden = !sent;
-  emailInput.readOnly = busy;
-  confirmDemo.disabled = resend.disabled = busy;
-  resend.hidden = !sent;
-  confirmDemo.textContent = busy ? 'Please wait…' : draft.requiresOtp && !sent ? 'Send verification code' : 'Confirm my request';
+function updateResend() {
+  const seconds = Math.max(0, Math.ceil(((draft?.resendAt || 0) - Date.now()) / 1000));
+  for (const form of forms) {
+    const button = form.querySelector('.resend');
+    button.disabled = busy || seconds > 0;
+    button.textContent = seconds ? 'Resend code in ' + seconds + 's' : 'Resend code';
+  }
+  if (!seconds) clearInterval(resendTimer);
 }
-async function sendRequest(resending = false) {
-  if (busy || !verify.reportValidity()) return;
+function updateForms() {
+  const sent = !!draft?.challenge;
+  for (const form of forms) {
+    for (const field of form.querySelectorAll('input:not([type=hidden]),select')) field.disabled = busy;
+    form.querySelector('.otp-step').hidden = !sent;
+    form.elements.smsCode.disabled = busy || !sent;
+    form.querySelector('[type=submit]').disabled = busy || !!draft?.receipt;
+    form.querySelector('.action-label').textContent = busy ? 'Please wait…' : draft?.receipt
+      ? 'Request received' : sent ? 'Verify and submit' : 'Request a free demo';
+  }
+  updateResend();
+}
+async function submitDemo(form, resend = false) {
+  if (busy || draft?.receipt || (resend && (!draft?.challenge || Date.now() < draft.resendAt))) return;
+  const fields = form.elements;
+  const code = fields.countryCode.value;
+  const phone = normalizedPhone(code, fields.phone.value);
+  if (!phone) {
+    fields.phone.setCustomValidity(code === '+91' ? 'Enter your 10-digit Indian mobile number or change the country code.' : 'Check the mobile number and selected country code.');
+    fields.phone.reportValidity();
+    return;
+  }
+  if (resend) {
+    for (const field of [fields.fullname, fields.phone]) if (!field.reportValidity()) return;
+  } else if (!form.reportValidity()) return;
+  if (!window.scmTraining) {
+    showStatus('Open the live course page to submit your request.', 'error');
+    return;
+  }
+  if (draft?.request.phone !== phone) {
+    clearCodes();
+    draft = {
+      formId: form.id,
+      request: {
+        phone, registrationId: crypto.randomUUID(), intent: 'demo',
+        source: form === popupForm ? 'popup' : 'inline',
+        tracking: window.TLITAttribution?.collect() || {}
+      }
+    };
+  }
+  const request = {...draft.request, name: fields.fullname.value.trim(),
+    goal: fields.careerGoal.value, question: fields.topic.value};
+  const india = phone.startsWith('+91');
+  const sendCode = india && (resend || !draft.challenge);
+  const payload = india && !sendCode
+    ? {...request, challenge: draft.challenge, otp: fields.smsCode.value}
+    : request;
   busy = true;
-  updateVerification();
-  statusText.textContent = '';
+  updateForms();
+  showStatus(sendCode ? 'Sending your SMS code…' : 'Submitting your request…');
   try {
-    const email = emailInput.value.trim();
-    if (!draft.request || draft.request.email !== email) {
-      draft.challenge = null;
-      draft.request = {...draft.details, email, registrationId: crypto.randomUUID(), tracking: window.TLITAttribution.collect()};
-    }
-    const sendCode = draft.requiresOtp && (resending || !draft.challenge);
-    const payload = draft.requiresOtp && !sendCode
-      ? {...draft.request, challenge: draft.challenge, otp: codeInput.value}
-      : draft.request;
     const response = await fetch(sendCode ? window.scmTraining.otp : window.scmTraining.submit, {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload), signal:AbortSignal.timeout(30000)
     });
     const result = await response.json();
     if (!response.ok || result.success !== true) {
-      statusText.textContent = result.message || 'Please check your details and try again.';
+      showStatus(result.message || 'Please check your details and try again.', 'error');
       return;
     }
     if (sendCode) {
       if (!/^[a-f0-9]{48}$/.test(result.challenge)) throw new Error();
+      clearCodes();
       draft.challenge = result.challenge;
-      codeInput.value = '';
-      statusText.textContent = 'Check your phone for a code. It expires in 5 minutes.';
+      draft.resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
+      resendTimer = setInterval(updateResend, 1000);
+      showStatus('We sent a code to the number ending in ' + phone.slice(-4) + '. It expires in 5 minutes.');
       return;
     }
-    if (result.registrationId !== draft.request.registrationId || !/^LP-[1-9]\d*$/.test(result.receipt)) throw new Error();
-    reply.querySelector('#send-options').hidden = true;
-    reply.querySelector('#reply-title').textContent = 'Request received';
-    reply.querySelector('#message').textContent = 'We’ll contact you with the next demo time and joining link. Your reference is ' + result.receipt + '.';
-    reply.scrollTop = 0;
-    if (popup.open) popup.close();
+    if (result.registrationId !== request.registrationId || !/^LP-[1-9]\d*$/.test(result.receipt)) throw new Error();
+    clearCodes();
+    draft.receipt = result.receipt;
+    draft.challenge = null;
+    showStatus('Request received. We’ll contact you with the next demo time and joining link. Reference ' + result.receipt + '.', 'success');
     try {
       window.dataLayer = window.dataLayer || [];
       window.dataLayer.push({event:'form_submitted',event_id:'scm-' + result.receipt,
-        form_id:draft.formId,form_name:'scm_training_demo',form_location:draft.details.source,
+        form_id:draft.formId,form_name:'scm_training_demo',form_location:request.source,
         lead_type:'demo',course:'oracle_fusion_scm',page_path:'/oracle-fusion-scm-training-course-it'});
     } catch {} // Tracking cannot invalidate a saved receipt.
-    draft = null;
-    verify.reset();
-    reply.querySelector('.dismiss').focus();
   } catch {
-    statusText.textContent = 'We couldn’t confirm that step. Please retry or contact us below.';
+    showStatus('We couldn’t confirm that step. Please try again.', 'error');
   } finally {
     busy = false;
-    if (draft) {
-      updateVerification();
-      if (draft.challenge) codeInput.focus();
-    }
+    updateForms();
+    const target = draft.challenge ? fields.smsCode : form.querySelector('.form-status');
+    target.focus();
+    target.scrollIntoView({block:'nearest'});
   }
 }
-verify.addEventListener('submit', event => {
-  event.preventDefault();
-  sendRequest();
-});
-resend.onclick = () => {
-  if (!emailInput.reportValidity()) return;
-  codeInput.disabled = true;
-  sendRequest(true);
-};
-reply.querySelectorAll('.dismiss,.edit').forEach(button => button.onclick = () => { if (!busy) reply.close(); });
-reply.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-reply.addEventListener('close', () => {
-  reply.querySelector('#message').textContent = '';
-  for (const link of reply.querySelectorAll('a')) link.removeAttribute('href');
-});
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // Visual feedback only. Keep the native pointer and ignore touch and pen input.

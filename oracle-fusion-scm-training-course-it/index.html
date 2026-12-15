@@ -8,11 +8,11 @@
 <link rel="canonical" href="https://lp.techleadsit.com/oracle-fusion-scm-training-course-it">
 <link rel="icon" type="image/png" href="assets/favicon.png">
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="landing.css?v=1.7.51">
 <link rel="stylesheet" href="testimonials/stories.css">
 <script defer src="testimonials/stories.js"></script>
 <script defer src="assets/dial-codes.js"></script>
-<script defer src="landing.js?v=1.7.50"></script>
+<script defer src="landing.js?v=1.7.51"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to the course</a>
@@ -60,8 +60,12 @@
         <option>Move into a consultant or lead role</option>
         <option>Build skills for long-term job security</option>
       </select></label>
-      <button class="button primary" type="submit">Request a free demo <span aria-hidden="true">→</span></button>
-      <small>Review your details before sending your request.</small>
+      <div class="otp-step" hidden>
+        <label>4-digit SMS code<input name="smsCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" placeholder="Enter code" required disabled></label>
+        <button class="resend" type="button">Resend code</button>
+      </div>
+      <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
+      <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>
     </form>
   </div>
 </section>
@@ -280,8 +284,12 @@
         <option>Move into a consultant or lead role</option>
         <option>Build skills for long-term job security</option>
       </select></label>
-      <button class="button primary" type="submit">Request a free demo <span aria-hidden="true">→</span></button>
-      <small>Review your details before sending your request.</small>
+      <div class="otp-step" hidden>
+        <label>4-digit SMS code<input name="smsCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" placeholder="Enter code" required disabled></label>
+        <button class="resend" type="button">Resend code</button>
+      </div>
+      <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
+      <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>
     </form>
 </div></section>
 </main>
@@ -291,22 +299,5 @@
 <a href="#top">Back to top ↑</a></div></footer>
 <dialog id="demo-popup" aria-labelledby="popup-title">
   <button type="button" aria-label="Close demo form" autofocus>×</button>
-</dialog>
-<dialog id="reply" aria-labelledby="reply-title">
-<button class="dismiss" aria-label="Close request">×</button>
-<h2 id="reply-title">Review your request</h2><p id="message"></p>
-<div id="send-options">
-  <form id="verify-demo" method="dialog" hidden>
-    <label>Email for demo details<input name="contactEmail" type="email" autocomplete="email" required maxlength="254" placeholder="Your email address"></label>
-    <label id="code-field" hidden>4-digit SMS code<input name="smsCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" required disabled></label>
-    <p id="verify-status" role="status"></p>
-    <button class="button primary" type="submit">Send verification code</button>
-    <button type="button" id="resend" hidden>Resend code</button>
-  </form>
-  <p>Prefer to send your request yourself? Open WhatsApp or email and press Send.</p>
-  <div class="alternatives"><a id="whatsapp" target="_blank" rel="noopener noreferrer">Open WhatsApp ↗</a>
-  <a id="email">Open email ↗</a></div>
-  <button class="edit">Edit details</button>
-</div>
 </dialog>
 </body></html>

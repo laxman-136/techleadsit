@@ -30,7 +30,7 @@ trait TLIT_LP_SCM_OTP {
         $placement = $form['source'] ?? '';
         $goal = $form['goal'] ?? '';
         $topics = ['Is this course right for me?', 'Fees and upcoming batches', 'Hands-on practice and modules', 'Career and interview support'];
-        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
+        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || ($email !== '' && !is_email($email)) ||
             !in_array($placement, ['inline', 'popup'], true) || !in_array($form['question'] ?? '', $topics, true) ||
             ($goal !== '' && !in_array($goal, self::scm_event_goal_labels(), true)) ||
             ($form['intent'] ?? '') !== 'demo' || ($form['website'] ?? '') !== '' || !is_string($form['registrationId'] ?? null) ||
@@ -53,7 +53,7 @@ trait TLIT_LP_SCM_OTP {
                 return self::error('Too many requests. Please try again later.', 429);
             }
             $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
-            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
+            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false, 'scm_training' => true]);
         }
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
@@ -205,7 +205,9 @@ trait TLIT_LP_SCM_OTP {
             // The challenge authorizes one registration ID only. Keep it until
             // expiry so a lost response/database failure can be retried; ingest
             // rejects changed payloads and returns the same receipt for exact retries.
-            return self::ingest($payload, ['source' => $source, 'otp_verified' => true]);
+            $context = ['source' => $source, 'otp_verified' => true];
+            if ($scope === 'oracle-fusion-scm-training-course-it') { $context['scm_training'] = true; }
+            return self::ingest($payload, $context);
         } finally { delete_option($lock); }
     }
 }
