@@ -310,7 +310,6 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 function setupCareerChart(chart) {
   const roles = chart.querySelectorAll('.pay-role');
   const detail = chart.querySelector('.pay-detail');
-  const replay = chart.querySelector('.pay-replay');
   const rupees = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:0});
   for (const role of roles) {
     role.addEventListener('click', () => {
@@ -322,23 +321,13 @@ function setupCareerChart(chart) {
       detail.querySelector('p').textContent = role.dataset.work;
     });
   }
-  function play() {
-    if (reducedMotion.matches) return;
-    chart.classList.remove('growing');
-    void chart.offsetWidth;
-    chart.classList.add('growing');
-  }
-  function syncMotion() {
-    replay.hidden = reducedMotion.matches;
+  reducedMotion.addEventListener('change', () => {
     if (reducedMotion.matches) chart.classList.remove('growing');
-  }
-  syncMotion();
-  reducedMotion.addEventListener('change', syncMotion);
-  replay.addEventListener('click', play);
+  });
   const observer = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return;
     observer.disconnect();
-    play();
+    if (!reducedMotion.matches) chart.classList.add('growing');
   }, {threshold:0.2});
   observer.observe(chart.querySelector('.pay-plot'));
 }

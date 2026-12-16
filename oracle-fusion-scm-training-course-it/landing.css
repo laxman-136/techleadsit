@@ -149,14 +149,10 @@ details p{padding:0 10px 22px 0}
 .salary{--plot-h:clamp(220px,20vw,264px);--axis:54px;--scale:60;--bar-radius:10px 10px 0 0;
   margin:44px 0 0;padding:clamp(22px,3vw,40px);background:#fff;color:var(--ink);
   border:var(--edge);border-radius:22px;box-shadow:7px 7px var(--mint)}
-.salary figcaption{display:flex;justify-content:space-between;align-items:center;gap:16px}
 .salary h3{font-size:clamp(26px,2.65vw,38px);line-height:1.2}
 .salary mark{color:inherit}
 .salary mark::before{display:block}
 .salary figcaption p{margin-top:10px;font-size:clamp(14px,1.3vw,16px)}
-.pay-replay:not([hidden]){display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border:var(--edge);
-  box-shadow:3px 3px var(--ink);border-radius:24px;color:var(--ink);background:var(--mint);font-size:14px;font-weight:600}
-.pay-replay:hover{box-shadow:1px 1px var(--ink);transform:translate(2px,2px)}
 .pay-plot{position:relative;margin:62px 0 24px;padding-left:var(--axis)}
 .pay-axis{position:absolute;inset:0 0 auto;height:var(--plot-h);display:flex;flex-direction:column;justify-content:space-between;
   font-size:13px;font-weight:600;color:#48627a;line-height:1}
@@ -189,10 +185,7 @@ details p{padding:0 10px 22px 0}
 }
 @media(max-width:860px){
  .salary{--bar-radius:0 6px 6px 0;padding:22px 17px;box-shadow:5px 5px var(--mint);margin-top:32px}
- .salary figcaption{align-items:flex-start;position:relative}
  .salary h3{font-size:clamp(21px,6vw,26px);text-wrap:balance}
- .salary figcaption:has(.pay-replay:not([hidden])) h3{padding-right:49px}
- .salary .pay-replay:not([hidden]){position:absolute;top:0;right:0;font-size:0;gap:0;padding:10px}
  .pay-plot{padding:0;margin:22px 0}
  .pay-axis{display:none}
  .pay-roles{grid-template-columns:1fr;gap:18px}
