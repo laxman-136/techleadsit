@@ -47,8 +47,10 @@ mark::before{content:"";position:absolute;inset:64% -1.7% 4%;background:var(--mi
 .hero-actions{display:flex;align-items:center;gap:18px 28px;flex-wrap:wrap;margin-top:26px}
 .pitch p{margin:12px 0 0;font-size:16px;line-height:1.5;max-width:580px;text-wrap:pretty}
 .pitch strong{font-weight:600;white-space:nowrap}
+.pitch .news-label,.pitch .news-label+p strong{background:#ffdf46;color:var(--ink)}
+.pitch .news-label+p strong{padding-inline:.18em;border-radius:3px}
 .pitch .news-label{display:block;width:fit-content;margin:18px 0 0;padding:6px 16px;
-  background:#ffdf46;color:var(--ink);border:var(--edge);border-radius:8px;box-shadow:3px 3px var(--ink);
+  border:var(--edge);border-radius:8px;box-shadow:3px 3px var(--ink);
   font-size:clamp(15px,1.25vw,17px);font-weight:800;letter-spacing:.045em;line-height:1.3}
 .pitch .news-label+p{margin-top:16px}
 .final p,.trainer p,.fit>div:first-child p,.center p{margin:18px 0 22px;font-size:clamp(16px,1.35vw,18px);max-width:580px}
