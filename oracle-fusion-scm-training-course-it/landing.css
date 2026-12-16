@@ -264,6 +264,9 @@ footer a{display:block;margin:4px 0}
 #demo-popup>button{position:absolute;z-index:1;right:10px;top:10px;width:36px;height:36px;background:var(--pale);border-radius:50%;text-align:center;font:26px/1 Arial}
 .lead .button .action-label{font:inherit}
 .lead .button:disabled{cursor:default;opacity:.82}
+.lead .demo-offer{margin-top:16px;font-size:13px;text-wrap:balance}
+.demo-offer strong{color:var(--accent);font-weight:800}
+.lead:is([data-stage="code"],[data-stage="edit"],[data-stage="done"]) .demo-offer{display:none}
 .lead [hidden]{display:none}
 .lead .details-step{min-inline-size:0;margin:0;padding:0;border:0}
 .edit-details{color:var(--accent);font-size:14px;font-weight:600;padding:4px 0;margin:0 0 14px}
