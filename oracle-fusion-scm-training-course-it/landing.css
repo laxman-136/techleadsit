@@ -47,7 +47,7 @@ mark::before{content:"";position:absolute;inset:64% -1.7% 4%;background:var(--mi
 .hero-actions{display:flex;align-items:center;gap:18px 28px;flex-wrap:wrap;margin-top:26px}
 .pitch p{margin:12px 0 0;font-size:16px;line-height:1.5;max-width:580px;text-wrap:pretty}
 .pitch strong{font-weight:600;white-space:nowrap}
-.pitch .news-label{display:block;width:fit-content;margin:18px auto 0;padding:6px 16px;
+.pitch .news-label{display:block;width:fit-content;margin:18px 0 0;padding:6px 16px;
   background:#ffdf46;color:var(--ink);border:var(--edge);border-radius:8px;box-shadow:3px 3px var(--ink);
   font-size:clamp(15px,1.25vw,17px);font-weight:800;letter-spacing:.045em;line-height:1.3}
 .pitch .news-label+p{margin-top:16px}
@@ -340,7 +340,7 @@ footer a{display:block;margin:4px 0}
  .split,.fit,.trainer,.example,.topics,.roles{grid-template-columns:1fr;gap:32px}
  .hero{padding-top:24px}
  .pitch,.final .split>div:first-child{text-align:center}
- .pitch p,.final p{margin-inline:auto}.pitch h2{margin-top:24px}
+ .pitch .news-label,.pitch p,.final p{margin-inline:auto}.pitch h2{margin-top:24px}
  .lead{margin:auto;width:min(100%,490px)}
  .trust-loop{--gap:14px}
  .ratings .trust-track{width:400%}
@@ -371,7 +371,7 @@ footer a{display:block;margin:4px 0}
  .hero .details-step p{text-wrap:balance}
  .hero-actions .textlink{min-height:40px}
  .trainer .metrics dd{font-size:clamp(10px,3vw,12px);overflow-wrap:anywhere}
- .pitch p{font-size:clamp(15px,4vw,16px);text-align:left}
+ .pitch p{font-size:clamp(15px,4vw,16px)}
  .lead{padding:20px 17px;box-shadow:5px 5px var(--ink)}
  .lead p{font-size:13px}
  input,select{font-size:16px;padding:0 8px}
