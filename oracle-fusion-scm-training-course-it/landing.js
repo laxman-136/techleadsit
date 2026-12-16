@@ -112,15 +112,16 @@ for (const form of forms) {
   setupCodeBoxes(form);
   const fields = form.elements;
   // Keep the native picker while letting long selections wrap on small screens.
-  const goal = fields.careerGoal;
-  const picker = document.createElement('span');
-  picker.className = 'goal-picker';
-  const value = document.createElement('span');
-  value.className = 'goal-value';
-  value.setAttribute('aria-hidden', 'true');
-  value.textContent = goal.selectedOptions[0].text;
-  goal.before(picker);
-  picker.append(goal, value);
+  for (const select of [fields.careerGoal, fields.topic]) {
+    const picker = document.createElement('span');
+    picker.className = 'goal-picker';
+    const value = document.createElement('span');
+    value.className = 'goal-value';
+    value.setAttribute('aria-hidden', 'true');
+    value.textContent = select.selectedOptions[0].text;
+    select.before(picker);
+    picker.append(select, value);
+  }
   for (const code of [...preferred.slice(1), ...remaining]) {
     fields.countryCode.add(new Option(dialCodes[code][0] + ' (' + code + ')', code));
   }
@@ -136,7 +137,7 @@ for (const form of forms) {
         const input = target.elements[field.name];
         if (input !== field) input.value = field.value;
         input.setCustomValidity('');
-        if (field.name === 'careerGoal') target.querySelector('.goal-value').textContent = input.selectedOptions[0].text;
+        if (input.matches('.goal-picker select')) input.nextElementSibling.textContent = input.selectedOptions[0].text;
         if (field.name === 'countryCode') {
           target.querySelector('.dial-display').textContent = field.value;
           target.elements.phone.setCustomValidity('');
@@ -368,6 +369,7 @@ function syncTrustLoops() {
 reducedMotion.addEventListener('change', syncTrustLoops);
 syncTrustLoops();
 // Keep one accessible set of five reviews per row. The copies fill the loop at either end.
+const pagedReviews = matchMedia('(max-width: 1024px)');
 const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
   const original = row.firstElementChild;
   row.classList.add('ready');
@@ -378,6 +380,49 @@ const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
     original.insertAdjacentElement(position, copy);
   }
   const state = {row, direction:row.dataset.direction === 'right' ? -1 : 1, width:0, offset:0, hold:false};
+  const count = original.childElementCount;
+  const pages = document.createElement('div');
+  pages.className = 'review-pages';
+  pages.setAttribute('role','group');
+  pages.setAttribute('aria-label', row.getAttribute('aria-label') + ' navigation');
+  row.after(pages);
+  const step = () => state.width / count;
+  const position = () => Math.round(row.scrollLeft / step());
+  function goTo(index) {
+    row.scrollTo({left:index * step(), behavior:reducedMotion.matches ? 'instant' : 'smooth'});
+  }
+  for (const [i, card] of Array.from(original.children).entries()) {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.setAttribute('aria-label','Show review by ' + card.querySelector('h3').textContent);
+    dot.onclick = () => {
+      state.resumeAt = performance.now() + 12000;
+      goTo(count + i);
+    };
+    pages.append(dot);
+  }
+  function showPage() {
+    if (!pagedReviews.matches || !state.width) return;
+    const index = position() % count;
+    Array.from(pages.children).forEach((dot, i) => dot.setAttribute('aria-current',String(i === index)));
+  }
+  // Return to the original set after a swipe across either end of the loop.
+  let settle;
+  row.addEventListener('scroll', () => {
+    if (!pagedReviews.matches) return;
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      if (!pagedReviews.matches || state.touching || !state.width) return;
+      const index = position();
+      if (index < count || index >= count * 2) row.scrollLeft = (count + index % count) * step();
+      showPage();
+    }, 120);
+  }, {passive:true});
+  state.advance = time => {
+    if (state.touching || state.hold || state.reading || time < state.resumeAt ||
+        row.matches(':focus-within') || pages.querySelector(':focus-visible')) return;
+    goTo(position() + state.direction);
+  };
   function updateExcerpts() {
     // Only collapse reviews that actually have more than four lines to read.
     Array.from(original.children).forEach((card, index) => {
@@ -391,7 +436,8 @@ const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
     updateExcerpts();
     const fraction = state.width ? row.scrollLeft / state.width : 1;
     state.width = original.getBoundingClientRect().width;
-    row.scrollLeft = state.width * fraction;
+    row.scrollLeft = pagedReviews.matches ? Math.round(fraction * count) * step() : state.width * fraction;
+    showPage();
     state.offset = 0;
   }
   new ResizeObserver(resize).observe(original);
@@ -399,7 +445,13 @@ const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
   resize();
   row.addEventListener('pointerenter', e => state.hold = e.pointerType === 'mouse');
   row.addEventListener('pointerleave', () => state.hold = false);
-  row.addEventListener('touchmove', () => state.resumeAt = performance.now() + 3500, {passive:true});
+  row.addEventListener('touchstart', () => state.touching = true, {passive:true});
+  for (const event of ['touchend','touchcancel']) {
+    row.addEventListener(event, () => {
+      state.touching = false;
+      state.resumeAt = performance.now() + (pagedReviews.matches ? 12000 : 3500);
+    }, {passive:true});
+  }
   row.addEventListener('click', event => {
     const button = event.target.closest('.review-more');
     if (!button) return;
@@ -423,13 +475,13 @@ const reviewRows = [...document.querySelectorAll('.reviews')].map(row => {
   });
   return state;
 });
-let moving, inView = false, lastFrame = 0, animation;
+let inView = false, lastFrame = 0, animation, slideTimer;
 function moveReviews(time) {
   const distance = Math.min(64, time - (lastFrame || time)) * .027;
   lastFrame = time;
   for (const state of reviewRows) {
     const {row,width,direction,hold} = state;
-    if (!width || hold || state.reading || time < state.resumeAt || row.querySelector(':focus-visible')) continue;
+    if (!width || hold || state.touching || state.reading || time < state.resumeAt || row.querySelector(':focus-visible')) continue;
     let x = row.scrollLeft + state.offset + distance * direction;
     if (x < width * .5) x += width;
     if (x >= width * 1.5) x -= width;
@@ -438,15 +490,23 @@ function moveReviews(time) {
   }
   animation = requestAnimationFrame(moveReviews);
 }
-function setReviewMotion(enabled) {
-  moving = enabled;
+function setReviewMotion() {
   cancelAnimationFrame(animation);
+  clearInterval(slideTimer);
   lastFrame = 0;
-  if (moving && inView) animation = requestAnimationFrame(moveReviews);
+  if (!inView || reducedMotion.matches || document.hidden) return;
+  if (pagedReviews.matches) {
+    slideTimer = setInterval(() => {
+      for (const state of reviewRows) state.advance(performance.now());
+    }, 7500);
+  } else {
+    animation = requestAnimationFrame(moveReviews);
+  }
 }
-reducedMotion.onchange = () => setReviewMotion(!reducedMotion.matches);
-setReviewMotion(!reducedMotion.matches);
+pagedReviews.addEventListener('change', setReviewMotion);
+reducedMotion.addEventListener('change', setReviewMotion);
+document.addEventListener('visibilitychange', setReviewMotion);
 new IntersectionObserver(([entry]) => {
   inView = entry.isIntersecting;
-  setReviewMotion(moving);
+  setReviewMotion();
 }).observe(document.querySelector('#review-rows'));
