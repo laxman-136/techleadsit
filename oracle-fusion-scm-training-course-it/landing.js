@@ -305,6 +305,46 @@ async function submitDemo(form, resend = false) {
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+// All ranges remain readable without JavaScript. Animate once when the chart comes into view.
+function setupCareerChart(chart) {
+  const roles = chart.querySelectorAll('.pay-role');
+  const detail = chart.querySelector('.pay-detail');
+  const replay = chart.querySelector('.pay-replay');
+  const rupees = new Intl.NumberFormat('en-IN', {style:'currency', currency:'INR', maximumFractionDigits:0});
+  for (const role of roles) {
+    role.addEventListener('click', () => {
+      for (const option of roles) option.setAttribute('aria-pressed', String(option === role));
+      const amount = rupees.format(Number(role.style.getPropertyValue('--pay')) * 100000);
+      const plus = role.querySelector('.pay-label').textContent.endsWith('+') ? '+' : '';
+      detail.querySelector('strong').textContent = role.querySelector('.pay-title').textContent;
+      detail.querySelector('span').textContent = amount + plus + ' per year';
+      detail.querySelector('p').textContent = role.dataset.work;
+    });
+  }
+  function play() {
+    if (reducedMotion.matches) return;
+    chart.classList.remove('growing');
+    void chart.offsetWidth;
+    chart.classList.add('growing');
+  }
+  function syncMotion() {
+    replay.hidden = reducedMotion.matches;
+    if (reducedMotion.matches) chart.classList.remove('growing');
+  }
+  syncMotion();
+  reducedMotion.addEventListener('change', syncMotion);
+  replay.addEventListener('click', play);
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    play();
+  }, {threshold:0.2});
+  observer.observe(chart.querySelector('.pay-plot'));
+}
+const careerChart = document.querySelector('#salaries');
+if (careerChart) setupCareerChart(careerChart);
+
 // Visual feedback only. Keep the native pointer and ignore touch and pen input.
 const ring = document.createElement('span');
 ring.className = 'cursor-ring';
