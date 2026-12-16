@@ -36,7 +36,7 @@ nav{gap:clamp(16px,2.1vw,34px);font:600 14px Poppins}
 .compact{font-size:14px;padding:10px 18px}
 .dots{background:radial-gradient(#0067B01c 1.1px,transparent 1.4px) center/22px 22px}
 .split,.trainer,.fit,.example{display:grid;grid-template-columns:1.36fr 1fr;gap:clamp(35px,6vw,90px);align-items:center}
-.hero{padding-block:clamp(28px,3vw,56px) clamp(54px,5vw,80px)}
+.hero{padding-block:clamp(28px,2.7vw,42px) clamp(40px,3.4vw,52px)}
 h1,h2,h3,h4,dt{font-weight:800;line-height:1.14;letter-spacing:-.036em;text-wrap:balance}
 h1{font-size:clamp(58px,6.1vw,86px);letter-spacing:-.05em;line-height:1.06}
 h2{font-size:clamp(36px,3.7vw,54px)}
@@ -195,6 +195,27 @@ footer a{display:block;margin:4px 0}
 .lead .form-status:empty{display:none}
 .lead .form-status.error{color:#a61b34}
 .lead .form-status.success{padding:14px;border-radius:10px;background:#e2faef;color:#064b36;font-weight:600}
+/* Keep the course introduction and demo form balanced as the columns narrow. */
+.hero .lead{--field-size:44px;padding:clamp(20px,1.8vw,26px)}
+.hero .lead h2{font-size:clamp(23px,2vw,28px)}
+.hero .details-step p{margin:4px 0 10px;line-height:1.45}
+.hero .details-step label{line-height:1.35;margin-top:10px}
+.hero .details-step :is(input,select){height:var(--field-size)}
+.hero .goal-value{min-height:var(--field-size);padding-block:7px}
+.hero .goal-picker select{height:100%}
+.hero .lead .button{margin-top:17px;padding-block:11px}
+@media(min-width:801px){
+ .hero.split{grid-template-columns:minmax(0,1fr) clamp(348px,34vw,420px);gap:clamp(30px,calc(10vw - 58px),80px)}
+ .hero .pitch{container-type:inline-size}
+ .hero h1{font-size:clamp(48px,14.5cqi,94px)}
+ .pitch h2{font-size:clamp(22px,5.1cqi,34px);line-height:1.22;margin-top:30px}
+ .pitch p{font-size:clamp(18px,3.55cqi,21px);line-height:1.58;max-width:610px;text-wrap:balance}
+ .hero-actions{font-size:clamp(16px,2.65cqi,18px);column-gap:clamp(18px,4cqi,28px)}
+ .hero-actions .button{font-size:inherit}
+}
+@media(min-width:801px) and (pointer:fine){
+ .hero .lead{--field-size:40px}
+}
 @media(max-width:1000px){
  nav{display:none}
  .split{grid-template-columns:1.05fr 1fr;gap:30px}
@@ -233,9 +254,12 @@ footer a{display:block;margin:4px 0}
  body{font-size:15px}.strip{gap:10px;font-size:11px}
  header{padding:15px 0}.compact{font-size:12px;padding:9px 12px;gap:6px}
  header img{width:38vw}.button span{font-size:17px}
- h1{font-size:11.3vw}h2{font-size:clamp(28px,8vw,38px)}
- .pitch h2{font-size:5.2vw}
- .pitch p{margin:14px auto;font-size:15px}
+ h1{font-size:12vw}h2{font-size:clamp(28px,8vw,38px)}
+ .pitch h2{font-size:clamp(20px,5.6vw,25px);line-height:1.25}
+ .hero .lead{padding:20px 17px}
+ .hero select[name="topic"]{font-size:clamp(13px,5vw - 3px,16px);padding-inline:6px}
+ .hero .details-step p{text-wrap:balance}
+ .pitch p{margin:14px auto;font-size:16px;line-height:1.55;text-wrap:pretty}
  .lead{padding:20px 17px;box-shadow:5px 5px var(--ink)}
  .lead p{font-size:13px}
  input,select{font-size:16px;padding:0 8px}
