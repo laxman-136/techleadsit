@@ -9,7 +9,7 @@
     ['Manohar','manohar',15,'From EEE to SCM consulting'],
     ['Sai Kiran','sai-kiran',4,'Preparing for interviews'],
     ['Daniel','daniel',9,'Landing an SCM analyst role'],
-    ['Mani','mani',23,'12 years in procurement'],
+    ['Mani','mani',null,'12 years in procurement','mani-poster.webp'],
     ['Bashir Ahmad','bashir-ahmad',3,'Choosing SCM training']
   ];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,7 +45,7 @@
     player.load();
     updateMotion();
   };
-  function cardFor([name,slug,start,topic], repeat) {
+  function cardFor([name,slug,start,topic,poster], repeat) {
     const card = document.createElement('button');
     card.className = 'story-card';
     card.type = 'button';
@@ -60,7 +60,8 @@
     clip.preload = 'metadata';
     clip.setAttribute('aria-hidden','true');
     const url = new URL(slug + '.mp4', mediaBase).href;
-    clip.dataset.source = url + '#t=' + start;
+    if (poster) clip.poster = new URL(poster, mediaBase).href;
+    else clip.dataset.source = url + '#t=' + start;
     const label = document.createElement('span');
     label.textContent = name;
     const description = document.createElement('small');
@@ -79,7 +80,7 @@
       loader.unobserve(entry.target);
     }
   },{rootMargin:'350px'});
-  track.querySelectorAll('video').forEach(v => loader.observe(v));
+  track.querySelectorAll('video[data-source]').forEach(v => loader.observe(v));
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     updateMotion();
