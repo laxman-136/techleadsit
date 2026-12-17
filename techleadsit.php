@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.70
+ * Version: 1.7.71
  * Author: TechLeadsIT
  */
 
@@ -48,7 +48,7 @@ function techleadsit_route_digital_marketing_early() {
         techleadsit_route_landing_pages();
         return;
     }
-    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-scm-training-course-it','/oracle-fusion-scm-sale','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
+    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-scm-training-course-it','/oracle-fusion-scm-sale','/'.TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG,'/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
         techleadsit_route_landing_pages();
     }
 }
@@ -134,6 +134,7 @@ function techleadsit_route_landing_pages() {
         'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
         'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
         'oracle-fusion-scm-sale' => 'oracle-fusion-scm-sale/index.html',
+        TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-scm-sale/index.html',
         'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
         'scm-demo' => 'scm-demo/index.html',
         'scm-demo-v2' => 'scm-demo-v2/index.html',
@@ -209,18 +210,20 @@ function techleadsit_route_landing_pages() {
                     if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD') echo techleadsit_with_tracking($html_content);
                     exit;
                 }
-                if ($slug === TLIT_LP_Leads::SCM_SALE_SLUG) {
-                    $asset_url = esc_url(plugin_dir_url(__FILE__) . $slug . '/');
-                    $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)")~', '$1="'.$asset_url, $html_content);
-                    $options = techleadsit_get_course_options('scm');
+                if (in_array($slug, [TLIT_LP_Leads::SCM_SALE_SLUG, TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG], true)) {
+                    $asset_url = esc_url(plugin_dir_url(__FILE__) . 'oracle-fusion-scm-sale/');
+                    $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)(?:\?v=[0-9.]+)?")~', '$1="'.$asset_url, $html_content);
+                    $options = techleadsit_get_course_options('offer');
                     $config = [
                         'otp' => rest_url('tlit-leads/v1/scm-sale-otp'),
                         'submit' => rest_url('tlit-leads/v1/scm-sale-registration'),
+                        'pageSlug' => TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG,
+                        'smsRequired' => !empty($options['sms_verification_enabled']),
                         'countdownEnabled' => !empty($options['countdown_enabled']),
-                        'checkoutEnabled' => (bool) apply_filters('techleadsit_scm_sale_checkout_enabled', false),
+                        'checkoutEnabled' => (bool) apply_filters('techleadsit_scm_sale_checkout_enabled', !empty($options['checkout_enabled'])),
                     ];
                     $html_content = str_replace('</head>',
-                        '<link rel="canonical" href="'.esc_url(home_url('/'.$slug)).'">'.
+                        '<link rel="canonical" href="'.esc_url(home_url('/'.TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG.'/')).'">'.
                         '<script>window.tlitScmSale='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
                     nocache_headers(); status_header(200); header('Content-Type: text/html; charset=utf-8');
                     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo techleadsit_with_tracking($html_content);
@@ -1792,7 +1795,6 @@ function techleadsit_get_courses_registry() {
                 'scm-demo-v2' => 'scm-demo-v2/index.html',
                 'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
                 'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
-                'oracle-fusion-scm-sale' => 'oracle-fusion-scm-sale/index.html',
                 'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
                 'rise-v1' => 'rise-v1/index.html',
                 'rise-v2' => 'rise-v2/index.html',
@@ -1879,6 +1881,15 @@ function techleadsit_get_courses_registry() {
                 'otp_required_gate' => 1,
                 'otp_disabled_slugs' => array()
             )
+        ),
+        'offer' => array(
+            'id' => 'offer',
+            'name' => 'Offer Landing Page',
+            'icon' => 'dashicons-tag',
+            'badge_color' => '#45712e',
+            'default_template' => 'oracle-fusion-scm-sale/index.html',
+            'slugs' => array(TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-scm-sale/index.html'),
+            'defaults' => array('countdown_enabled' => 1, 'checkout_enabled' => 0, 'sms_verification_enabled' => 0),
         )
     );
 }
@@ -1976,8 +1987,17 @@ add_action('admin_init', 'techleadsit_register_multi_course_settings');
 function techleadsit_register_multi_course_settings() {
     $courses = techleadsit_get_courses_registry();
     foreach ($courses as $course_id => $course) {
-        register_setting('techleadsit_course_group_' . $course_id, 'techleadsit_course_settings_' . $course_id, 'techleadsit_sanitize_course_settings');
+        $sanitize = $course_id === 'offer' ? 'techleadsit_sanitize_offer_settings' : 'techleadsit_sanitize_course_settings';
+        register_setting('techleadsit_course_group_' . $course_id, 'techleadsit_course_settings_' . $course_id, $sanitize);
     }
+}
+
+function techleadsit_sanitize_offer_settings($input) {
+    return array(
+        'countdown_enabled' => empty($input['countdown_enabled']) ? 0 : 1,
+        'checkout_enabled' => empty($input['checkout_enabled']) ? 0 : 1,
+        'sms_verification_enabled' => empty($input['sms_verification_enabled']) ? 0 : 1,
+    );
 }
 
 function techleadsit_sanitize_course_settings($input) {
@@ -2071,7 +2091,11 @@ function techleadsit_render_multi_course_settings_page() {
         <?php if ($scm_errors) settings_errors('techleadsit_course_settings_scm'); ?>
         <?php if (isset($_GET['settings-updated']) && $_GET['settings-updated'] && !$scm_errors) : ?>
             <div class="notice notice-success is-dismissible" style=" margin-bottom: 20px">
-                <p><strong>Campaign Updated!</strong> Landing pages for <strong><?php echo esc_html($current_course['name']); ?></strong> are now broadcasting your updated schedule.</p>
+                <?php if ($active_tab === 'offer') : ?>
+                    <p>Offer landing page settings saved.</p>
+                <?php else : ?>
+                    <p><strong>Campaign Updated!</strong> Landing pages for <strong><?php echo esc_html($current_course['name']); ?></strong> are now broadcasting your updated schedule.</p>
+                <?php endif; ?>
             </div>
         <?php endif; ?>
 
@@ -2090,6 +2114,31 @@ function techleadsit_render_multi_course_settings_page() {
                 </a>
             <?php endforeach; ?>
         </nav>
+
+        <?php if ($active_tab === 'offer') : ?>
+            <?php $offer_url = home_url('/'.TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG.'/'); ?>
+            <section class="tl-panel" id="tl-offer" aria-labelledby="tl-offer-title">
+                <h2 id="tl-offer-title">Offer Landing Page</h2>
+                <p>Live URL <a href="<?php echo esc_url($offer_url); ?>"><?php echo esc_html($offer_url); ?></a></p>
+                <p>Offer window 20–31 December 2026, India Standard Time.</p>
+                <form id="techleadsitForm" method="post" action="options.php">
+                    <?php settings_fields('techleadsit_course_group_offer'); ?>
+                    <input type="hidden" name="techleadsit_course_settings_offer[checkout_enabled]" value="0">
+                    <p><label><input type="checkbox" name="techleadsit_course_settings_offer[countdown_enabled]" value="1" <?php checked(1, (int) $opts['countdown_enabled']); ?>> Show offer countdown</label></p>
+                    <p><label><input type="checkbox" name="techleadsit_course_settings_offer[checkout_enabled]" value="1" <?php checked(1, (int) $opts['checkout_enabled']); ?>> Enable plan checkout during the offer window</label></p>
+                    <p class="description">Confirm each checkout accepts its coupon at the advertised price and grants the stated access before enabling payment links.</p>
+                    <p><label><input type="checkbox" name="techleadsit_course_settings_offer[sms_verification_enabled]" value="1" <?php checked(1, (int) $opts['sms_verification_enabled']); ?>> Require SMS verification for Indian enquiries</label></p>
+                    <p id="tl-feedback" role="status"></p>
+                    <div class="tl-save">
+                        <span></span>
+                        <?php submit_button('Save offer settings', 'primary', 'submit', false); ?>
+                    </div>
+                </form>
+            </section>
+            <script><?php readfile(__DIR__ . "/admin-settings/settings.js"); ?></script>
+    </div>
+            <?php return; ?>
+        <?php endif; ?>
 
         <!-- 🚀 Marketing Strategy Quick Presets Panel -->
         <div class="tl-presets" style=" padding: 18px 24px; margin-bottom: 24px">

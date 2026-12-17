@@ -15,6 +15,27 @@
     return { phase, digits };
   }
 
+  function parsePhone(code, value) {
+    let number = value.trim().replace(/[\s().-]/g, '');
+    if (number.startsWith('00')) number = '+' + number.slice(2);
+    if (number.startsWith('+')) {
+      code = [2, 3, 4].map(length => number.slice(0, length)).find(prefix => Object.hasOwn(dialCodes, prefix));
+      if (!code) return null;
+      number = number.slice(code.length);
+    }
+
+    const [, lengths, usesZero] = dialCodes[code];
+    if (usesZero && number.startsWith('0') && lengths.includes(number.length - 1)) number = number.slice(1);
+    if (code === '+91' && /^91\d{10}$/.test(number)) number = number.slice(2);
+    if (code === '+1' && /^1\d{10}$/.test(number)) number = number.slice(1);
+    if (code === '+91' && !/^[6-9]\d{9}$/.test(number)) return null;
+    if (code === '+1' && !/^[2-9]\d{9}$/.test(number)) return null;
+
+    const normalized = code + number;
+    if (!/^\d+$/.test(number) || !lengths.includes(number.length) || !/^\+[1-9]\d{7,14}$/.test(normalized)) return null;
+    return { code, number, normalized };
+  }
+
   function setupPage() {
     const root = document.querySelector(".sale-site");
     const get = (selector) => root.querySelector(selector);
@@ -48,9 +69,27 @@
     new ResizeObserver(setHeaderHeight).observe(header);
     const aside = get("#course-inquiry"), form = get("form");
     const course = get("#inquiry-course"), name = get("#inquiry-name"), phone = get("[name=phone]");
+    const countryCode = form.elements.countryCode;
+    const preferredCodes = ['+91', '+1', '+44', '+971', '+966', '+61', '+49', '+65'];
+    const otherCodes = Object.keys(dialCodes).filter(code => !preferredCodes.includes(code))
+      .sort((a, b) => Number(a) - Number(b));
+    for (const code of [...preferredCodes.slice(1), ...otherCodes]) {
+      countryCode.add(new Option(code, code));
+    }
+    function updatePhonePlaceholder() {
+      phone.placeholder = countryCode.value === '+91' ? '98765 43210' : 'Enter mobile number';
+    }
+    countryCode.addEventListener('change', () => {
+      phone.setCustomValidity('');
+      updatePhonePlaceholder();
+    });
     const response = get(".response");
     const offersStep = get('#course-offers-step');
     const stepLabels = Array.from(get('.enrollment-steps').children);
+    function offerPhase() {
+      const phase = salePhase(Date.now());
+      return phase === 'upcoming' && config?.previewUpcomingOffers === true ? 'active' : phase;
+    }
     function setFormStep(step) {
       form.hidden = step === 2;
       offersStep.hidden = step !== 2;
@@ -59,81 +98,117 @@
         else label.removeAttribute('aria-current');
       });
     }
-    function showCourseOffers() {
+    function showCourseOffers(enquirySaved = true) {
       const selected = course.value;
       const packageInfo = window.COURSE_OFFERS[selected];
       const videoOnly = ['WMS','OTM'].includes(selected);
-      const ended = salePhase(Date.now()) === 'ended';
+      const phase = offerPhase();
+      const ended = phase === 'ended';
       const container = get('#course-offer-cards');
       container.replaceChildren();
-      const offers = packageInfo?.offers?.length ? packageInfo.offers : [null];
+      const offers = !ended && packageInfo ? packageInfo.offers : [null];
       response.textContent='';
-      for (const offer of offers) {
-      const card = document.createElement('article');
-      card.className = 'coupon-card';
-      card.dataset.course = selected;
-      function add(tag,text,className) {
-        const element = document.createElement(tag);
-        element.textContent = text;
-        if(className)element.className = className;
-        card.append(element);
-        return element;
-      }
       get('#offer-course-name').textContent = packageInfo?.name || (videoOnly?'Oracle '+selected:'Help me choose a course');
       get('#form-heading').textContent = packageInfo ? 'Your course offers' : 'Your course enquiry';
-      get('#form-description').textContent = packageInfo ? 'Enquiry received for '+packageInfo.name+'.' : videoOnly ? selected+' is available as video-only training.' : 'Choose a course to see its available offers.';
-      if(packageInfo) {
-        const ready = !ended && salePhase(Date.now()) === "active" && config?.checkoutEnabled === true && Boolean(offer?.code && offer?.paymentUrl);
-        const offerPrice = offer?.price ?? packageInfo.price;
-        add('h3',ended?'Year-End Sale ended':'Year-End Sale · Self-paced training');
-        if(!ended){
-          const price=add('p','₹'+offerPrice.toLocaleString('en-IN')+' ','coupon-price');
-          const tax=document.createElement('small');tax.textContent='+ GST';price.append(tax);
+      get('#form-description').textContent = packageInfo
+        ? (enquirySaved ? 'Enquiry received for ' : 'Choose a plan for ') + packageInfo.name + '.'
+        : videoOnly ? selected + ' is available as video-only training.' : 'Choose a course to see its available offers.';
+      for (const offer of offers) {
+        const card = document.createElement('article');
+        card.className = 'coupon-card';
+        card.dataset.course = selected;
+        function add(tag,text,className) {
+          const element = document.createElement(tag);
+          element.textContent = text;
+          if(className)element.className = className;
+          card.append(element);
+          return element;
         }
-        add('p','1 year of video access · 3 months of instance access');
-        const codeSlot=add('div','','coupon-code-slot');
-        const codeLabel=document.createElement('span');codeLabel.textContent=ready?offer.code:'';
-        if(ready)codeLabel.className='coupon-code-value';
-        const copy=document.createElement('button');copy.type='button';copy.textContent='Copy code';copy.disabled=!ready;
-        if(ready) codeSlot.append(codeLabel,copy);
-        else codeSlot.remove();
-        add('p',ended?'Contact us for current offers.':ready?'Paste this coupon on the '+packageInfo.name+' payment page to claim the offer. GST is added at checkout.':'Our team will confirm the offer and help you enrol.');
-        const pay=add('button',ended?'Offer ended':ready?'Pay ₹'+offerPrice.toLocaleString('en-IN')+' + GST →':'Payment link coming soon','coupon-pay');
-        pay.type='button';
-        if(!ready) {
-          pay.remove();
-          const contact = add('a', 'Call +91 81253 23232', 'offers-contact');
-          contact.href = 'tel:+918125323232';
-        }
-        if(ready){
-          pay.dataset.paymentUrl=offer.paymentUrl;
-          let copied=false;
-          async function copyCoupon(){
-            try {
-              await navigator.clipboard.writeText(offer.code);
-              copied=true;copy.textContent='Copied ✓';
-              response.textContent=offer.code+' copied. Paste it in the coupon field at checkout.';
-              return true;
-            } catch {
-              copy.textContent='Copy code';
-              response.textContent='Select and copy '+offer.code+' manually, then paste it at checkout.';
+        if(offer) {
+          add('h3', offer.name);
+          add('p', '₹' + offer.price.toLocaleString('en-IN'), 'coupon-price');
+          const ready = phase === 'active' && config?.checkoutEnabled === true && Boolean(offer.code && packageInfo.paymentUrl);
+          if(ready) {
+            const codeSlot = add('div', '', 'coupon-code-slot');
+            const codeLabel = document.createElement('span');
+            codeLabel.className = 'coupon-code-value';
+            codeLabel.textContent = offer.code;
+            const copy = document.createElement('button');
+            copy.type = 'button';
+            copy.textContent = 'Copy code';
+            codeSlot.append(codeLabel, copy);
+            const payLabel = offer.action;
+            const pay = add('button', payLabel, 'coupon-pay');
+            pay.type = 'button';
+            let continueAfterManualCopy = false;
+
+            async function copyCoupon(){
+              try {
+                await navigator.clipboard.writeText(offer.code);
+                copy.textContent = 'Copied ✓';
+                response.textContent = offer.code + ' copied. Paste it in the coupon field at checkout.';
+                return true;
+              } catch {
+                copy.textContent = 'Copy code';
+                response.textContent = 'Copy ' + offer.code + ' manually before opening the payment page.';
+                return false;
+              }
+            }
+            function paymentAvailable() {
+              if (offerPhase() === 'active') return true;
+              pay.disabled = true;
+              pay.textContent = 'Offer ended';
               return false;
             }
+            copy.addEventListener('click', async () => {
+              if (await copyCoupon() && paymentAvailable()) {
+                continueAfterManualCopy = false;
+                pay.textContent = payLabel;
+              }
+            });
+            pay.addEventListener('click', async () => {
+              if (!paymentAvailable()) return;
+              if (!continueAfterManualCopy) {
+                pay.disabled = true;
+                const copied = await copyCoupon();
+                pay.disabled = false;
+                if (!paymentAvailable()) return;
+                if (!copied) {
+                  continueAfterManualCopy = true;
+                  pay.textContent = 'Continue to payment →';
+                  return;
+                }
+              }
+              window.location.assign(packageInfo.paymentUrl);
+            });
           }
-          copy.addEventListener('click',copyCoupon);
-          pay.addEventListener('click',async()=>{
-            if(salePhase(Date.now())!=='active'){pay.disabled=true;pay.textContent='Offer ended';return;}
-            pay.disabled=true;
-            if(!copied)await copyCoupon();
-            window.location.assign(offer.paymentUrl);
-          });
+          add('small', offer.instanceMonths + ' months of Oracle Fusion instance access. Price excludes GST.', 'coupon-plan-note');
+        } else if (packageInfo) {
+          add('h3', 'Year-End Sale ended');
+          add('p', 'Contact us for current offers.');
+          const contact = add('a', 'Call +91 81253 23232', 'offers-contact');
+          contact.href = 'tel:+918125323232';
+        } else {
+          add('h3',videoOnly?'Course details on request':'Let’s find your course');
+          add('p',videoOnly?'Recorded videos only. Instance access is not included. Contact us for pricing and video access details.':'Return to your details to select a course, or speak with our team for guidance.');
+          if(videoOnly){const contact=add('a','Call +91 81253 23232','offers-contact');contact.href='tel:+918125323232';}
         }
-      } else {
-        add('h3',videoOnly?'Course details on request':'Let’s find your course');
-        add('p',videoOnly?'Recorded videos only. Instance access is not included. Contact us for pricing and video access details.':'Return to your details to select a course, or speak with our team for guidance.');
-        if(videoOnly){const contact=add('a','Call +91 81253 23232','offers-contact');contact.href='tel:+918125323232';}
+        container.append(card);
       }
-      container.append(card);
+      if (packageInfo && !ended) {
+        const note = document.createElement('p');
+        note.className = 'offers-footnote';
+        if (phase === 'active' && config?.checkoutEnabled === true) {
+          note.textContent = 'Your plan button copies the coupon. Paste it at checkout and confirm the total before paying.';
+          if (config.previewUpcomingOffers && salePhase(Date.now()) === 'upcoming') {
+            note.textContent += ' The sale starts on 20 December.';
+          }
+        } else if (phase === 'upcoming') {
+          note.textContent = 'The sale starts on 20 December. Check back for checkout availability.';
+        } else {
+          note.textContent = 'Our team will confirm the offer and help you enrol.';
+        }
+        container.append(note);
       }
       setFormStep(2);
       get('#form-heading').setAttribute('tabindex','-1');
@@ -321,8 +396,8 @@
       const idx=featured.indexOf(c);
       if(idx>=0&&idx!==active)showCard(idx);
       response.textContent="";
-      get("#form-heading").textContent=more?"Ask about "+c:help?"Find a course":"Enquire Now";
-      get("#form-description").textContent=videoOnly?c+" includes recorded videos only. Instance access is not included. Call +91 81253 23232 for pricing and video access details.":c==="PPM"?"Oracle Fusion PPM: ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":help?"Tell our team about your experience and the work you want to do.":idx>=0?"Oracle Fusion "+c+": ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":"Choose your course to get the fee, access details and steps to enroll.";
+      get("#form-heading").textContent=more?"Ask about "+c:help?"Find a course":"Your details";
+      get("#form-description").textContent=videoOnly?c+" includes recorded videos only. Instance access is not included. Call +91 81253 23232 for pricing and video access details.":c==="PPM"?"Oracle Fusion PPM: ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":help?"Tell our team about your experience and the work you want to do.":idx>=0?"Oracle Fusion "+c+": ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":"Enter your details to see the offers for your course.";
       if (salePhase(Date.now()) === 'ended' && !more && !help) {
         get('#form-description').textContent = 'Ask our team for current fees and access details.';
       }
@@ -334,6 +409,9 @@
       formLabels();
       course.focus({preventScroll:true});
       if(enquiryDialog.open)enquiryDialog.scrollTop=0;
+    });
+    get('.plan-skip').addEventListener('click', () => {
+      if (!busy && course.reportValidity()) showCourseOffers(false);
     });
     formLabels();
     course.addEventListener('change', () => { resetEnquiry(); savedReceipt = null; formLabels(); });
@@ -404,7 +482,7 @@
     });
     async function postEnquiry(sendOtp, resending = false) {
       if (busy) return;
-      if (!config?.otp || !config?.submit) {
+      if (!config?.submit || (sendOtp && !config.otp)) {
         response.textContent = 'The enquiry form is unavailable. Please call +91 81253 23232.';
         return;
       }
@@ -483,15 +561,16 @@
         return;
       }
       name.value = name.value.trim().replace(/\s+/g, ' ');
-      const cleaned = phone.value.replace(/[ ()-]/g, '');
-      const normalized = /^\d{10}$/.test(cleaned) ? '+91' + cleaned
-        : /^91\d{10}$/.test(cleaned) ? '+' + cleaned : cleaned;
+      const parsed = parsePhone(countryCode.value, phone.value);
       if (!/\p{L}/u.test(name.value) || name.value.length < 2)
         name.setCustomValidity('Enter your name using at least two characters.');
-      if (!/^\+[1-9]\d{7,14}$/.test(normalized) ||
-          (normalized.startsWith('+91') && !/^\+91[6-9]\d{9}$/.test(normalized)))
-        phone.setCustomValidity('Enter a valid mobile number, with the country code for international numbers.');
+      if (!parsed)
+        phone.setCustomValidity('Enter a valid mobile number for the selected country code.');
       if (!form.reportValidity()) return;
+      const { code, number, normalized } = parsed;
+      countryCode.value = code;
+      phone.value = number;
+      updatePhonePlaceholder();
       if (savedReceipt) {
         showCourseOffers();
         response.textContent = 'Enquiry received. Reference ' + savedReceipt + '.';
@@ -499,11 +578,12 @@
       }
       enquiry ??= {
         registrationId: crypto.randomUUID(), intent: 'sale', source: enquiryDialog.open ? 'popup' : 'inline',
+        pageSlug: config?.pageSlug,
         name: name.value, phone: normalized, email: form.elements.email.value.trim(), course: course.value,
         consent: form.elements.consent.checked, website: form.elements.website.value,
         tracking: window.TLITAttribution?.collect() || {},
       };
-      postEnquiry(normalized.startsWith('+91'));
+      postEnquiry(config?.smsRequired !== false && normalized.startsWith('+91'));
     });
     const scene = get(".learning-scene");
     const journeyVideo = scene.querySelector("video");

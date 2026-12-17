@@ -298,4 +298,26 @@ check(is_wp_error(SCM_OTP_Test::scm_sale_otp(new SCM_Request($international))), 
 check(!is_wp_error($saleSave($international)) && count($GLOBALS['sms'])===$smsCount, 'International enquiries save without SMS.');
 $row = SCM_OTP_Test::$rows[$international['registrationId']];
 check($row['context']===['source'=>'general','otp_verified'=>false] && $row['payload']['page_variant']==='oracle_wms', 'International leads retain their selected course and unverified status.');
-echo "PASS: Sale enquiries save the selected course and tracking with scope-bound OTP or international rules. No real messages sent.\n";
+function techleadsit_get_course_options($course) {
+    check($course === 'offer', 'Only the offer settings control offer SMS.');
+    return ['sms_verification_enabled' => $GLOBALS['offer_sms_required'] ?? false];
+}
+$public = array_replace($international, [
+    'registrationId'=>'abcd9999-1111-4111-8111-111111111111', 'phone'=>'+919123456789',
+    'pageSlug'=>SCM_OTP_Test::SCM_SALE_PUBLIC_SLUG, 'course'=>'Manufacturing',
+]);
+$GLOBALS['offer_sms_required'] = true;
+check(is_wp_error($saleSave($public)), 'The offer-specific setting can require SMS verification.');
+$GLOBALS['offer_sms_required'] = false;
+SCM_OTP_Test::$rejectRate = true;
+check(is_wp_error($saleSave($public)), 'Direct offer enquiries retain registration rate limits.');
+SCM_OTP_Test::$rejectRate = false;
+$saved = $saleSave($public);
+check(!is_wp_error($saved) && $saved === $saleSave($public), 'Direct offer enquiries save once and retain the receipt.');
+$row = SCM_OTP_Test::$rows[$public['registrationId']];
+check($row['context']===['source'=>'general','otp_verified'=>false] &&
+    $row['payload']['submission_url']===home_url('/'.SCM_OTP_Test::SCM_SALE_PUBLIC_SLUG) &&
+    $row['payload']['page_variant']==='oracle_manufacturing' &&
+    $row['payload']['tracking']===$tracking &&
+    count($GLOBALS['sms'])===$smsCount, 'The direct offer path preserves lead attribution and does not mark an Indian number as verified.');
+echo "PASS: Sale enquiries preserve legacy OTP, offer settings, selected course and tracking. No real messages sent.\n";
