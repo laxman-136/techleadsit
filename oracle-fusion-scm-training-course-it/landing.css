@@ -24,11 +24,11 @@ img{display:block;max-width:100%;height:auto}
 .strip{justify-content:center;gap:24px;font-size:14px;padding:9px;font-weight:600}
 .strip b,.strip i{font-style:normal;color:var(--mint);font-weight:600}
 header{padding-block:19px;padding-inline:max(5%,(100% - 1160px)/2);justify-content:space-between;background:white}
-header{position:fixed;inset:0 0 auto;z-index:4;box-shadow:0 3px 12px #091f351a}
-header:not(.past-hero){visibility:hidden}
+header{position:sticky;top:0;z-index:4;box-shadow:0 3px 12px #091f351a}
+header:not(.past-hero) .compact{visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
- header.past-hero{animation:header-appear .2s ease-out}
- @keyframes header-appear{from{opacity:0;translate:0 -100%}}
+ header.past-hero .compact{animation:demo-appear .2s ease-out}
+ @keyframes demo-appear{from{opacity:0;translate:0 -5px}}
 }
 header img{width:clamp(150px,16vw,210px)}
 nav{gap:clamp(16px,2.1vw,34px);font:600 14px Poppins}
