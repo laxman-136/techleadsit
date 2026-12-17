@@ -53,7 +53,8 @@
       if (root.dataset.phase !== phase) {
         root.dataset.phase = phase;
         countdown.hidden = phase === "ended" || config?.countdownEnabled === false;
-        get(".count-label").textContent = phase === "upcoming" ? "Starts in" : "Ends in";
+        countdown.querySelector(".countdown-text").textContent = phase === "upcoming" ? "Starts in" : "Ends in";
+        if (phase === "ended") document.title = "Oracle Fusion Self-Paced Training | Tech Leads IT";
       }
       if (phase === "ended") return;
       digits.forEach((value, i) => {
@@ -67,7 +68,7 @@
     const setHeaderHeight = () => root.style.setProperty("--header-height", header.offsetHeight + "px");
     setHeaderHeight();
     new ResizeObserver(setHeaderHeight).observe(header);
-    const aside = get("#course-inquiry"), form = get("form");
+    const form = get("#sale-enquiry");
     const course = get("#inquiry-course"), name = get("#inquiry-name"), phone = get("[name=phone]");
     const countryCode = form.elements.countryCode;
     const preferredCodes = ['+91', '+1', '+44', '+971', '+966', '+61', '+49', '+65'];
@@ -216,17 +217,8 @@
       if(enquiryDialog.open)enquiryDialog.scrollTop=0;
     }
     const enquiryDialog = get('#enrollment-dialog');
-    let formSlot, popupTrigger;
+    let popupTrigger;
     const onPhone = matchMedia("(max-width: 660px)");
-    function placeForm(){
-      if(enquiryDialog.open)return;
-      const dest = onPhone.matches ? get("#mobile-inquiry .wrap") : get(".intro");
-      if (aside.parentElement !== dest) dest.append(aside);
-      // Phone visitors reach the form through any sales CTA; keep the page compact.
-      get("#mobile-inquiry").hidden = true;
-    }
-    placeForm();
-    onPhone.addEventListener("change",placeForm);
     const menu=get(".menu-toggle");
     function menuOpen(open){
       menu.setAttribute("aria-expanded",String(open));
@@ -426,12 +418,6 @@
       popupTrigger=trigger;
       menuOpen(false);
       if(!enquiryDialog.open){
-        formSlot=document.createElement('div');
-        formSlot.className='enquiry-form-placeholder';
-        formSlot.style.height=aside.offsetHeight+'px';
-        formSlot.setAttribute('aria-hidden','true');
-        aside.before(formSlot);
-        enquiryDialog.querySelector('.enquiry-dialog-body').append(aside);
         document.documentElement.classList.add('enquiry-open');
         enquiryDialog.showModal();
         sizeEnquiry();
@@ -455,9 +441,7 @@
       if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)enquiryDialog.close();
     });
     enquiryDialog.addEventListener('close',()=>{
-      if(formSlot){formSlot.replaceWith(aside);formSlot=null;}
       document.documentElement.classList.remove('enquiry-open');
-      placeForm();
       popupTrigger?.focus({preventScroll:true});
     });
     root.querySelectorAll("[data-course]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -636,78 +620,20 @@
         observer.unobserve(entry.target);
       }
     },{threshold:.1});
-    // Animate content, not section backgrounds or the sticky hero scene.
-    root.querySelectorAll('main > section > .wrap, .intro, #mobile-inquiry > .wrap').forEach(el=>{
+    root.querySelectorAll('main > section:not(.offer-hero) > .wrap').forEach(el=>{
       el.classList.add('section-entrance');
       observer.observe(el);
     });
-    if(['#courses','#course-inquiry','#how','#included','#faqs','#success-stories','#trust','#reviews','#career-growth'].includes(location.hash)){
+    function openEnquiryFromHash() {
+      if (location.hash === '#course-inquiry' && !enquiryDialog.open) openEnquiry(get('.nav-cta'));
+    }
+    window.addEventListener('hashchange', openEnquiryFromHash, {signal});
+    if(location.hash === '#course-inquiry'){
+      document.fonts.ready.then(openEnquiryFromHash);
+    } else if(['#courses','#how','#included','#faqs','#success-stories','#trust','#reviews','#career-growth'].includes(location.hash)){
       const target=get(location.hash);
-      document.fonts.ready.then(()=>{
-        if(location.hash==='#course-inquiry'&&onPhone.matches)openEnquiry(get('.nav-cta'));
-        else target.scrollIntoView({behavior:'instant',block:'start'});
-      });
+      document.fonts.ready.then(()=>target.scrollIntoView({behavior:'instant',block:'start'}));
     }
   }
 
-// Drive the original hero clips with scroll position, keeping the poster for reduced motion.
-function setupHero() {
-  const band = document.querySelector('#learning-world');
-  const layer = document.querySelector('.scroll-scrub__layer');
-  if (!band || !layer) return;
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const mobile = matchMedia('(hover: none) and (pointer: coarse), (max-width: 860px)');
-  const video = document.createElement('video');
-  video.className = 'scroll-scrub__video';
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = 'auto';
-  video.hidden = true;
-  layer.append(video);
-  let raf = 0, introAt = 0, heroVisible=false;
-  let introProgress=0;
-  function tick(){
-    raf = 0;
-    if(reduced.matches || !heroVisible || document.hidden || document.querySelector('#enrollment-dialog')?.open || !Number.isFinite(video.duration) || video.seeking) return;
-    const {top, height} = band.getBoundingClientRect();
-    // Reveal the course icons on arrival. Scrolling completes the scene.
-    if(!introAt)introAt=performance.now();
-    introProgress=Math.min(1,(performance.now()-introAt)/2200);
-    const scrollProgress=Math.max(0,Math.min(1,1-top/height-0.78));
-    const reveal=0.4*(1-(1-introProgress)**2);
-    const target=(reveal+(1-reveal)*scrollProgress)*(video.duration-0.03);
-    if(introProgress<1)refresh();
-    const delta = target-video.currentTime;
-    if(Math.abs(delta) > 0.014){
-      video.currentTime = Math.abs(delta)<0.065 ? target : video.currentTime + delta*0.3;
-    }
-  }
-  function refresh(){ if(!raf) raf=requestAnimationFrame(tick); }
-  function load(){
-    video.hidden=true;
-    layer.removeAttribute('data-video-painted');
-    if(reduced.matches) video.removeAttribute('src');
-    else video.src=mobile.matches ? '/assets/world/learning-mobile.mp4' : '/assets/world/learning.mp4';
-    video.load();
-  }
-  video.addEventListener('loadeddata',()=>{
-    if(!reduced.matches){
-      video.hidden=false;
-      layer.dataset.videoPainted='true';
-      refresh();
-    }
-  });
-  video.addEventListener('error',()=>{video.hidden=true;layer.removeAttribute('data-video-painted')});
-  video.addEventListener('seeked',refresh);
-  mobile.addEventListener('change',load);
-  reduced.addEventListener('change',load);
-  window.addEventListener('scroll',refresh,{passive:true});
-  window.addEventListener('resize',refresh);
-  new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;if(heroVisible)refresh();}).observe(document.querySelector('.scroll-scrub__stage'));
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-  document.querySelector('#enrollment-dialog')?.addEventListener('close',refresh);
-  document.fonts.ready.then(refresh);
-  load();
-}
 setupPage();
-setupHero();
