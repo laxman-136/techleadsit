@@ -17,6 +17,7 @@ html,body{background:#080908}
 .live-theme .nav nav a{color:#c7ccc1;font-weight:500;font-size:13px}
 .live-theme .nav nav a:hover{color:var(--lime)}
 .live-theme .brand{display:inline-flex;background:#fff;border-radius:8px;padding:8px 11px;width:fit-content}
+.sale-site.live-theme .nav .brand{align-items:center;min-height:44px;background:transparent;border-radius:0;padding:0}
 .live-theme .nav .brand img{width:182px}
 .sale-site.live-theme :is(.nav-cta,.browse,form button,.study a,.close-sale a,.detail button,.career-next a){background:var(--lime);color:#131a04;border:1px solid #d9ff78;border-radius:9px;box-shadow:0 8px 28px -17px #c4f538aa;min-height:46px;font-weight:600;transition:background .2s,box-shadow .2s,transform .2s}
 .sale-site.live-theme :is(.nav-cta,.browse,form button,.study a,.close-sale a,.detail button,.career-next a):hover{background:#d4ff67;color:#131a04;box-shadow:0 9px 30px -14px #c4f53880;transform:translateY(-1px)}

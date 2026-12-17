@@ -21,9 +21,10 @@
 <link rel="stylesheet" href="sales-refresh.css">
 <link rel="stylesheet" href="livetv-theme.css">
 <link rel="stylesheet" href="course-packages.css">
-<link rel="stylesheet" href="coupon-flow.css">
-  <script defer src="course-offers.js"></script>
-  <script defer src="page.js"></script>
+<link rel="stylesheet" href="coupon-flow.css?v=1.7.71">
+  <script defer src="course-offers.js?v=1.7.71"></script>
+  <script defer src="assets/dial-codes.js"></script>
+  <script defer src="page.js?v=1.7.71"></script>
   <script defer src="success-stories.js"></script>
   <link rel="stylesheet" href="wordpress.css">
 </head>
@@ -44,7 +45,7 @@
 </div>
 <div class="wrap nav">
 <a class="brand" href="#top" aria-label="Tech Leads IT home">
-<img src="assets/logo-trim.png" width="261" height="51" alt="Tech Leads IT">
+<img src="assets/logo-light.svg" width="237" height="40" alt="">
 </a>
 <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="main-nav" aria-expanded="false"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
 <nav id="main-nav" aria-label="Main">
@@ -54,7 +55,7 @@
 <a href="#success-stories">Success stories</a>
 <a href="#faqs">FAQs</a>
 </nav>
-<a class="nav-cta" href="#courses"><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<a class="nav-cta" href="#courses"><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -78,16 +79,12 @@
 <div class="valid-offer">
 <div class="fee">
 <b>₹11,999</b> <span class="fee-unit">per course <small>+ GST</small></span></div>
-<div class="savings">
-<s>₹20,000</s>
-<strong>Save ₹8,001 (40%)</strong>
-</div>
-<p class="offer-scope">₹11,999 + GST each: SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM. Savings shown apply to SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
+<p class="offer-scope">Essential Plan ₹11,999 + GST · Premium Plan ₹13,999 + GST. Available for SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM.</p>
 <p class="deadline"><span class="period">20–31 Dec 2026 · Ends at 11:59 PM IST</span></p>
 </div>
 <p class="expired-only">The sale has ended. Ask us about current fees.</p>
 <div class="hero-buttons">
-<a href="#course-inquiry" class="browse"><span class="valid-offer">Enquiry Now</span><span class="expired-only">Ask for fees</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<a href="#course-inquiry" class="browse"><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -102,14 +99,23 @@
 </section>
 <aside id="course-inquiry" aria-labelledby="form-heading">
 <ol class="enrollment-steps" aria-label="Enrollment progress"><li aria-current="step"><span>1</span> Your details</li><li><span>2</span> Course offers</li></ol>
-<h2 id="form-heading">Enquire Now</h2>
-<p id="form-description" aria-live="polite">Choose your course to get the fee, access details and steps to enroll.</p>
+<h2 id="form-heading">Your details</h2>
+<p id="form-description" aria-live="polite">Enter your details to see the offers for your course.</p>
 <form id="sale-enquiry" method="dialog" aria-describedby="form-description">
 <fieldset id="sale-details">
 <label>Full name<input name="name" id="inquiry-name" placeholder="Your name" autocomplete="name" required="true" minlength="2" maxlength="80">
 </label>
-<label>Mobile number<input name="phone" type="tel" inputmode="tel" placeholder="+91 98765 43210" autocomplete="tel" required="true" maxlength="22">
+<label>Email address
+<input name="email" type="email" required placeholder="you@example.com" autocomplete="email" maxlength="254">
 </label>
+<div class="phone-fields">
+<label>Country code
+<select name="countryCode" autocomplete="tel-country-code" required><option value="+91">+91</option></select>
+</label>
+<label>Mobile number
+<input name="phone" type="tel" inputmode="tel" placeholder="98765 43210" autocomplete="tel-national" required maxlength="24">
+</label>
+</div>
 <label>Course of interest<select name="course" id="inquiry-course" required="true">
 <option value="" selected disabled>Select a course</option>
 <option value="SCM">Oracle Fusion SCM</option>
@@ -125,9 +131,6 @@
 
 </optgroup>
 </select>
-</label>
-<label>Email address
-<input name="email" type="email" required placeholder="you@example.com" autocomplete="email" maxlength="254">
 </label>
 <input hidden="true" name="website" autocomplete="off" tabindex="-1">
 <label class="consent">
@@ -152,7 +155,8 @@
 </path>
 </svg>
 </button>
-<p class="offer-urgency valid-offer">Hurry! Limited-time offer.</p>
+<button class="plan-skip" type="button">View plans without an enquiry</button>
+<p class="offer-urgency valid-offer">Offer available 20–31 December 2026 (IST).</p>
 </form>
 <section id="course-offers-step" hidden aria-labelledby="form-heading">
 <button type="button" class="offers-back">← Back to your details</button>
@@ -181,7 +185,7 @@
 <div>
 <p class="section-kicker">CHOOSE YOUR DIRECTION</p>
 <h2 id="course-title">Choose your <mark>Oracle Fusion course</mark></h2>
-<p class="valid-offer">Six self-paced courses. <b>₹11,999 + GST per course</b>, including 1 year of videos and 3 months of instance access.
+<p class="valid-offer">Six self-paced courses. The Essential Plan starts at <b>₹11,999 + GST per course</b> and includes 1 year of videos and 3 months of instance access.
 </p>
 <p class="expired-only">Select a course to ask about current pricing.</p>
 </div>
@@ -216,8 +220,8 @@
 <h3>Oracle Fusion <span>SCM</span></h3>
 <p class="suits">Purchasing, logistics and inventory</p>
 <p>Build your understanding of purchasing, inventory and order flows in Oracle Fusion.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="SCM"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion SCM</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<div class="card-fee valid-offer"><b>₹11,999</b> <span class="tax-note">+ GST</span></div>
+<button type="button" data-course="SCM"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion SCM</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -230,8 +234,8 @@
 <h3>Oracle Fusion <span>HCM</span></h3>
 <p class="suits">HR and workforce operations</p>
 <p>Learn how Oracle Fusion supports employee records and everyday HR processes.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="HCM"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion HCM</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<div class="card-fee valid-offer"><b>₹11,999</b> <span class="tax-note">+ GST</span></div>
+<button type="button" data-course="HCM"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion HCM</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -244,8 +248,8 @@
 <h3>Oracle Fusion <span>Tech + OIC</span></h3>
 <p class="suits">Development and integration</p>
 <p>Explore Fusion development and connect applications using Oracle Integration Cloud.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="Tech + OIC"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Tech + OIC</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<div class="card-fee valid-offer"><b>₹11,999</b> <span class="tax-note">+ GST</span></div>
+<button type="button" data-course="Tech + OIC"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Tech + OIC</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -258,8 +262,8 @@
 <h3>Oracle Fusion <span>Financials</span></h3>
 <p class="suits">Accounting and finance</p>
 <p>Connect accounting concepts with invoice processing and financial reporting in Oracle Fusion.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="Financials"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Financials</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<div class="card-fee valid-offer"><b>₹11,999</b> <span class="tax-note">+ GST</span></div>
+<button type="button" data-course="Financials"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Financials</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -272,8 +276,8 @@
 <h3>Oracle Fusion <span>Manufacturing</span></h3>
 <p class="suits">Production and plant operations</p>
 <p>Understand how materials, work orders and production activities connect in Oracle Fusion.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="Manufacturing"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Manufacturing</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<div class="card-fee valid-offer"><b>₹11,999</b> <span class="tax-note">+ GST</span></div>
+<button type="button" data-course="Manufacturing"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Manufacturing</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -287,7 +291,7 @@
 <p class="suits">Project Portfolio Management</p>
 <p>Learn at your own pace with 1 year of videos and 3 months of Oracle Fusion instance access.</p>
 <div class="card-fee valid-offer"><b>₹11,999</b><span class="tax-note">+ GST</span></div>
-<button type="button" data-course="PPM"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion PPM</span></span><span aria-hidden="true">→</span></button>
+<button type="button" data-course="PPM"><span><span class="valid-offer">Buy Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion PPM</span></span><span aria-hidden="true">→</span></button>
 </div>
 </article>
 </div>
@@ -330,7 +334,7 @@
 
 
 <section id="included" aria-label="What’s included" class="benefit-strip">
-<div class="wrap inclusion-heading"><p class="section-kicker">THE COMPLETE LEARNING PACKAGE</p><h2>More than videos.<br><mark>Room to learn and practise.</mark></h2><p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM each include 1 year of videos and 3 months of instance access. WMS and OTM are video-only courses, without instance access.</p></div>
+<div class="wrap inclusion-heading"><p class="section-kicker">THE COMPLETE LEARNING PACKAGE</p><h2>More than videos.<br><mark>Room to learn and practise.</mark></h2><p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM include 1 year of videos. The Essential Plan includes 3 months of instance access, and the Premium Plan includes 5 months. WMS and OTM are video-only courses, without instance access.</p></div>
 <div class="wrap benefits">
 <article>
 <span class="benefit-symbol"><svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m13 11 9 5-9 5z"/></svg></span>
@@ -343,7 +347,7 @@
 <article>
 <span class="benefit-symbol"><svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="26" height="20" rx="3"/><path d="M10 29h12m-6-5v5m-6-17 4 4 8-8"/></svg></span>
 <div>
-<h2>3 months</h2>
+<h2>3 or 5 months</h2>
 <strong>of Fusion instance access</strong>
 <p>Move from watching a process to trying it in an Oracle Fusion instance.</p>
 </div>
@@ -383,7 +387,7 @@
 <li>
 <div>
 <h3>Put the steps into practice</h3>
-<p>For SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM, use three months of instance access to practise. WMS and OTM include videos only.</p>
+<p>For SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM, the Essential Plan includes 3 months of instance access and the Premium Plan includes 5 months. WMS and OTM include videos only.</p>
 </div>
 </li>
 <li>
@@ -393,7 +397,7 @@
 </div>
 </li>
 </ol>
-<a href="#course-inquiry">Enquire Now <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<a href="#course-inquiry">Buy Now <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -656,7 +660,7 @@
 <div>
 <h2>Your questions.<br><mark>Clear answers.</mark></h2>
 <p>Need help choosing a course?</p>
-<a href="#course-inquiry">Enquire Now <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
+<a href="#course-inquiry">Buy Now <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
 </svg>
@@ -669,7 +673,7 @@
 </details>
 <details>
 <summary>What does the course fee cover?</summary>
-<p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM each cost ₹11,999 + GST and include one year of videos and three months of Fusion instance access. Lifetime study materials are included with SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
+<p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM each offer an Essential Plan at ₹11,999 with 3 months of Fusion instance access and a Premium Plan at ₹13,999 with 5 months of access. Both prices exclude GST. Both plans include one year of videos. Lifetime study materials are included with SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
 </details>
 <details class="valid-offer">
 <summary>Does ₹11,999 include GST?</summary>

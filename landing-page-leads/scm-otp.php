@@ -4,6 +4,7 @@ if (!defined('ABSPATH')) { exit; }
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
     const SCM_SALE_SLUG = 'oracle-fusion-scm-sale';
+    const SCM_SALE_PUBLIC_SLUG = 'oracle-fusion-courses-year-end-sale';
     const SCM_SALE_COURSES = [
         'SCM' => 'oracle_scm', 'HCM' => 'oracle_hcm',
         'Tech + OIC' => 'oracle_oic', 'Financials' => 'oracle_financials',
@@ -58,9 +59,13 @@ trait TLIT_LP_SCM_OTP {
             !is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id)) {
             return self::error('Please check your contact details, course selection and permission to contact you.');
         }
+        $public_page = ($form['pageSlug'] ?? '') === self::SCM_SALE_PUBLIC_SLUG;
+        $require_indian_otp = !$public_page || !function_exists('techleadsit_get_course_options') ||
+            !empty(techleadsit_get_course_options('offer')['sms_verification_enabled']);
+        $submission_slug = $public_page ? self::SCM_SALE_PUBLIC_SLUG : self::SCM_SALE_SLUG;
         $payload = [
             'request_id' => $id, 'name' => $name, 'email' => $email, 'phone' => $phone,
-            'page_variant' => self::SCM_SALE_COURSES[$course], 'submission_url' => home_url('/'.self::SCM_SALE_SLUG),
+            'page_variant' => self::SCM_SALE_COURSES[$course], 'submission_url' => home_url('/'.$submission_slug),
             'tracking' => TLIT_Attribution::normalize($form),
             'consent_text' => 'Tech Leads IT may contact me about this enquiry.',
             'details' => [
@@ -69,7 +74,7 @@ trait TLIT_LP_SCM_OTP {
             ],
         ];
         $source = $placement === 'inline' ? 'general' : 'popup';
-        $result = self::scm_save_course_enquiry($form, $payload, $source, self::SCM_SALE_SLUG);
+        $result = self::scm_save_course_enquiry($form, $payload, $source, self::SCM_SALE_SLUG, $require_indian_otp);
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $id, 'receipt' => $result['receipt']];
     }
@@ -103,14 +108,17 @@ trait TLIT_LP_SCM_OTP {
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
     }
 
-    private static function scm_save_course_enquiry(array $form, array $payload, $source, $scope) {
-        if (str_starts_with($payload['phone'], '+91')) {
+    private static function scm_save_course_enquiry(array $form, array $payload, $source, $scope, $require_indian_otp = true) {
+        $indian_number = str_starts_with($payload['phone'], '+91');
+        if ($indian_number && ($require_indian_otp || isset($form['challenge']))) {
             return self::scm_save_verified_registration($form, $payload, $source, $scope);
         }
         if (!self::rate('scm-registration-'.($_SERVER['REMOTE_ADDR'] ?? ''), 30, 3600)) {
             return self::error('Too many requests. Please try again later.', 429);
         }
-        $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
+        $payload['details']['phone_verification'] = $indian_number
+            ? 'Not required for this offer enquiry — not OTP verified'
+            : 'Not required for international number — not OTP verified';
         return self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
     }
 

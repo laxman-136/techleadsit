@@ -1,4 +1,7 @@
 .sale-site #course-inquiry [hidden]{display:none!important}
+.sale-site #sale-enquiry .phone-fields{display:grid;grid-column:1/-1;grid-template-columns:6rem minmax(0,1fr);gap:8px}
+.sale-site #sale-enquiry .phone-fields label{min-width:0}
+.sale-site.live-theme #sale-enquiry .plan-skip{grid-column:1/-1;background:transparent;border:1px solid #465239;color:#d8e1cd;box-shadow:none}
 .sale-site .enrollment-steps{display:flex;gap:16px;list-style:none;margin:0 0 18px;padding:0;font-size:12px;color:#aab1a2}
 .sale-site .enrollment-steps li{display:flex;align-items:center;gap:7px}
 .sale-site .enrollment-steps li span{display:grid;place-items:center;width:24px;height:24px;border:1px solid #424b39;border-radius:50%}
@@ -14,6 +17,7 @@
 .sale-site .coupon-card p{font-size:13px;color:#bac1b3;line-height:1.6;margin:8px 0}
 .sale-site .coupon-card .coupon-price{font-size:28px;line-height:1.25;font-weight:600;color:#c4f53b;margin:14px 0}
 .sale-site .coupon-price small{font-size:13px;font-weight:400;white-space:nowrap}
+.sale-site .coupon-plan-note{display:block;margin-top:9px;font-size:11px;line-height:1.5;color:#bac1b3}
 .sale-site .coupon-code-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px;border:1px dashed #53633b;border-radius:8px;background:#0b1008}
 .sale-site .coupon-code-slot span{font-size:12px;color:#bac1b3}
 .sale-site .coupon-code-slot button,.sale-site .coupon-pay{font:inherit;border:1px solid #465239;border-radius:8px;padding:8px 12px;background:#28311d;color:#aeb79f}
