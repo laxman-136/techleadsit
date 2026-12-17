@@ -1,13 +1,9 @@
 'use strict';
-// Keep the header in normal flow until a visitor scrolls back up.
+// Follow the actual hero height, including the stacked demo form on phones.
 const pageHeader = document.querySelector('header');
-let lastScroll = Math.max(0, window.scrollY);
-window.addEventListener('scroll', () => {
-  const y = Math.max(0, window.scrollY);
-  if (y > 0 && Math.abs(y - lastScroll) < 6) return;
-  pageHeader.classList.toggle('scroll-up', y > 0 && y < lastScroll);
-  lastScroll = y;
-}, {passive:true});
+new IntersectionObserver(([hero]) => {
+  pageHeader.classList.toggle('past-hero', hero.boundingClientRect.bottom <= 0);
+}, {threshold:[0, 0.00001]}).observe(document.querySelector('.hero'));
 
 const lesson = document.querySelector('#lesson');
 const lessons = [

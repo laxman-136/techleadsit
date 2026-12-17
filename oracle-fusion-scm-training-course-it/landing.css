@@ -5,7 +5,7 @@
 :root{--ink:var(--scm-navy);--accent:var(--scm-blue);--mint:var(--scm-mint);--pale:var(--scm-ice);--yellow:#ffdf46;--edge:2px solid var(--ink);--shadow:4px 4px 0 var(--ink)}
 body,h1,h2,h3,h4,figure,dl,dd,p{margin:0}
 body{font:400 16px/1.65 Poppins,Arial,sans-serif;color:var(--ink);background:white}
-html{scroll-padding-top:18px}
+html{scroll-padding-top:96px}
 body:has(dialog[open]){overflow:hidden}
 a{color:inherit;text-decoration:none}
 a:hover{text-decoration:underline;text-underline-offset:4px}
@@ -24,12 +24,11 @@ img{display:block;max-width:100%;height:auto}
 .strip{justify-content:center;gap:24px;font-size:14px;padding:9px;font-weight:600}
 .strip b,.strip i{font-style:normal;color:var(--mint);font-weight:600}
 header{padding-block:19px;padding-inline:max(5%,(100% - 1160px)/2);justify-content:space-between;background:white}
-header:not(.scroll-up) .compact{visibility:hidden}
-header.scroll-up{position:sticky;top:0;z-index:4;box-shadow:0 3px 12px #091f351a}
-html:has(header.scroll-up){scroll-padding-top:96px}
+header{position:fixed;inset:0 0 auto;z-index:4;box-shadow:0 3px 12px #091f351a}
+header:not(.past-hero){visibility:hidden}
 @media(prefers-reduced-motion:no-preference){
- header.scroll-up .compact{animation:demo-appear .18s ease-out}
- @keyframes demo-appear{from{opacity:0;translate:0 -5px}}
+ header.past-hero{animation:header-appear .2s ease-out}
+ @keyframes header-appear{from{opacity:0;translate:0 -100%}}
 }
 header img{width:clamp(150px,16vw,210px)}
 nav{gap:clamp(16px,2.1vw,34px);font:600 14px Poppins}
