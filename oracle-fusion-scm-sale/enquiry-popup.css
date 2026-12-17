@@ -1,0 +1,15 @@
+html.enquiry-open{overflow:hidden;scrollbar-gutter:stable}
+.sale-site #enrollment-dialog{padding:0;margin:auto;width:min(480px,calc(100% - 28px));max-width:calc(100% - 28px);max-height:calc(100dvh - 32px);overflow-y:auto;border:2px solid #13234c;border-radius:18px;background:#fff;color:#13234c;box-shadow:7px 7px 0 #13234c;overscroll-behavior:contain}
+.sale-site #enrollment-dialog::backdrop{background:#07152bc4;backdrop-filter:blur(3px)}
+.sale-site .enquiry-dialog-toolbar{position:sticky;top:0;z-index:2;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:9px 14px 0 24px}
+.sale-site .enquiry-dialog-toolbar>span{font-size:11px;font-weight:700;letter-spacing:.1em;color:#4b5373}
+.sale-site .enquiry-dialog-close{width:40px;height:40px;min-height:40px;display:grid;place-items:center;border:1px solid #13234c;border-radius:50%;background:#fffbea;color:#13234c;font:400 26px/1 Arial,sans-serif;box-shadow:none;cursor:pointer}
+.sale-site #enrollment-dialog #course-inquiry{width:auto;margin:0;padding:10px 24px 24px;border:0;border-radius:0;box-shadow:none}
+.sale-site #enrollment-dialog #course-inquiry form{grid-template-columns:1fr;gap:10px;margin-top:16px}
+.sale-site #enrollment-dialog #course-inquiry h2{font-size:26px}
+.sale-site #enrollment-dialog #course-inquiry :is(input:not([type=checkbox]),select){height:43px;font-size:16px}
+.sale-site #enrollment-dialog #course-inquiry>p{font-size:13px}
+.sale-site #enrollment-dialog .form-policies{font-size:11px}
+.sale-site #enrollment-dialog .offer-urgency{margin-top:4px}
+.sale-site .enquiry-form-placeholder{min-width:0}
+@media(max-width:480px){.sale-site #enrollment-dialog{max-height:calc(100dvh - 24px);width:calc(100% - 24px);max-width:calc(100% - 24px);border-radius:15px;box-shadow:4px 4px 0 #13234c}.sale-site .enquiry-dialog-toolbar{padding-left:18px}.sale-site #enrollment-dialog #course-inquiry{padding:8px 18px 22px}}

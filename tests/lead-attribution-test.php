@@ -47,3 +47,18 @@ echo "PASS: Mandatory hidden fields, Google/Meta names, Bridge visibility, all T
 
 // Keep form-answer fidelity in the existing required attribution CI check.
 require dirname(__DIR__).'/landing-page-leads/tests/learning-goal-test.php';
+
+$saleTracking = ['campaign_name'=>'Sale Campaign QA','ad_name'=>'Sale Video QA','adset_name'=>'Sale Ad Set QA'];
+$saleRow = (object) array_replace((array)$row, [
+    'page_variant'=>'oracle_hcm', 'submission_url'=>home_url('/oracle-fusion-scm-sale'),
+    'payload'=>json_encode(['tracking'=>$saleTracking,'details'=>['course_of_interest'=>'HCM','contact_permission'=>'Granted for this enquiry']]),
+]);
+$saleCrm = TLIT_LP_Leads::crm_payload($saleRow);
+verify_attribution($saleCrm['fields']['course']==='Oracle Fusion HCM' && $saleCrm['fields']['mode_of_training']==='Self-paced training', 'Sale leads retain the selected course and training mode in TeleCRM.');
+verify_attribution(str_contains($saleCrm['actions'][0]['text'],'Granted for this enquiry'), 'Sale contact permission is recorded in the CRM note.');
+$saleAlert = TLIT_Teams_Notifications::card(['variant'=>'oracle_hcm','page'=>$saleRow->submission_url,'tracking'=>$saleTracking], 'offline-sale');
+$saleBlocks = array_column($saleAlert['attachments'][0]['content']['body'],null,'type');
+$saleFacts = array_column($saleBlocks['FactSet']['facts'],'value','title');
+verify_attribution($saleFacts['Course']==='Oracle Fusion HCM' && $saleFacts['Campaign name']==='Sale Campaign QA' &&
+    $saleFacts['Ad name']==='Sale Video QA' && $saleFacts['Ad set / ad group name']==='Sale Ad Set QA', 'Sale alerts show the selected course and captured campaign, ad and ad set.');
+echo "PASS: Sale course, mode, contact permission and attribution reach the existing CRM and Teams formatters.\n";

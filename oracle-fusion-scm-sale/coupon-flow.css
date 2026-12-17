@@ -1,0 +1,28 @@
+.sale-site #course-inquiry [hidden]{display:none!important}
+.sale-site .enrollment-steps{display:flex;gap:16px;list-style:none;margin:0 0 18px;padding:0;font-size:12px;color:#aab1a2}
+.sale-site .enrollment-steps li{display:flex;align-items:center;gap:7px}
+.sale-site .enrollment-steps li span{display:grid;place-items:center;width:24px;height:24px;border:1px solid #424b39;border-radius:50%}
+.sale-site .enrollment-steps [aria-current=step]{color:#c4f53b;font-weight:600}
+.sale-site .enrollment-steps [aria-current=step] span{background:#c4f53b;color:#131a04;border-color:#c4f53b}
+.sale-site #course-offers-step{margin-top:16px}
+.sale-site .offers-back{border:0;background:transparent;color:#c4f53b;font:inherit;font-size:13px;cursor:pointer;padding:8px 0;margin:0 0 14px;min-height:40px;text-align:left}
+.sale-site .selected-course-summary{display:grid;gap:5px;margin-bottom:16px}
+.sale-site .selected-course-summary>span{font-size:10px;letter-spacing:.1em;color:#aab1a2}
+.sale-site .selected-course-summary strong{font-size:19px;line-height:1.35;color:#f2f3ed}
+.sale-site .coupon-card{padding:18px;border:1px solid #465526;border-radius:13px;background:linear-gradient(145deg,#1c2510,#101211);margin:0 0 12px}
+.sale-site .coupon-card h3{font-size:16px;line-height:1.4;margin:0 0 8px;color:#f2f3ed}
+.sale-site .coupon-card p{font-size:13px;color:#bac1b3;line-height:1.6;margin:8px 0}
+.sale-site .coupon-card .coupon-price{font-size:28px;line-height:1.25;font-weight:600;color:#c4f53b;margin:14px 0}
+.sale-site .coupon-price small{font-size:13px;font-weight:400;white-space:nowrap}
+.sale-site .coupon-code-slot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px;border:1px dashed #53633b;border-radius:8px;background:#0b1008}
+.sale-site .coupon-code-slot span{font-size:12px;color:#bac1b3}
+.sale-site .coupon-code-slot button,.sale-site .coupon-pay{font:inherit;border:1px solid #465239;border-radius:8px;padding:8px 12px;background:#28311d;color:#aeb79f}
+.sale-site .coupon-pay{width:100%;min-height:46px;margin-top:14px;font-size:14px;font-weight:600}
+.sale-site .coupon-card button:disabled{cursor:not-allowed;opacity:.8}
+.sale-site .coupon-code-slot .coupon-code-value{font-size:18px;font-weight:700;letter-spacing:.04em;color:#c4f53b;user-select:all;overflow-wrap:anywhere}
+.sale-site .coupon-card .coupon-pay:enabled{background:#c4f53b;border-color:#d9ff78;color:#131a04;cursor:pointer}
+.sale-site .coupon-code-slot button:enabled{color:#c4f53b;cursor:pointer}
+.sale-site .coupon-card button:focus-visible{outline:2px solid #c4f53b;outline-offset:3px}
+.sale-site .offers-footnote{font-size:11px;color:#aab1a2;line-height:1.6;margin:14px 0 0}
+.sale-site .offers-contact{display:block;color:#c4f53b;font-weight:600;margin-top:14px}
+@media(max-width:380px){.sale-site .enrollment-steps{gap:10px;font-size:11px}.sale-site .coupon-card{padding:14px}}

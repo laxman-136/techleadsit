@@ -1,0 +1,89 @@
+/* One visual rhythm from the offer to the closing decision. */
+.sale-site main>section:is(.section,.benefit-strip,.student-reviews,.career-growth,.close-sale){padding-block:clamp(40px,4.6vw,64px);border:0;border-bottom:1px solid #13234c22}
+.sale-site .section-kicker{font-size:11px;font-weight:800;letter-spacing:.15em;line-height:1.5;color:#58627c;margin:0 0 12px;text-transform:uppercase}
+.sale-site :is(.catalog-top,.inclusion-heading,.success-heading,.reviews-heading,.career-heading){max-width:850px;text-align:center;margin:0 auto 30px}
+.sale-site :is(.catalog-top h2,.inclusion-heading h2,.success-heading h2,.reviews-heading h2,.career-heading h2,.study h2,.faq h2,.close-sale h2){font-size:clamp(28px,3.1vw,42px);line-height:1.22;letter-spacing:-.04em;margin:0}
+.sale-site h2 mark{color:#13234c;background:#ffd60a;padding:0 .13em;border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.sale-site :is(.catalog-top,.inclusion-heading,.success-heading,.reviews-heading,.career-heading)>p:last-child{font-size:15px;line-height:1.65;color:#4b5373;margin:15px auto 0;max-width:690px}
+.sale-site .catalog-top>div{width:100%}
+.sale-site .catalog-top h2{margin-inline:auto}
+.sale-site .catalog-top p:not(.section-kicker){margin-top:14px;font-size:15px;line-height:1.6}
+.sale-site #trust{background:#fffbea;padding-block:32px}
+.sale-site #trust h2{font-size:clamp(24px,2.4vw,32px);margin:28px 0 20px}
+.sale-site #trust .rating-grid li{background:#fff;box-shadow:3px 3px 0 #13234c;min-height:128px}
+.sale-site #courses{background:#fff}
+.sale-site .choice-row{margin:0 0 24px;align-items:center}
+.sale-site .rail{grid-auto-columns:300px;--gap:20px;padding:0 5px 12px 0}
+.sale-site .rail article{overflow:hidden;box-shadow:3px 4px 0 #13234c;border-radius:16px}
+.sale-site .rail .art{position:relative;display:block;height:156px;padding:8px;background:#fdfaf5;overflow:hidden;border-bottom:1px solid #13234c18}
+.sale-site .rail .art img{display:block;width:100%;height:100%;object-fit:contain;animation:none;transform:none;translate:none;scale:1}
+.sale-site .course-format{position:absolute;left:12px;bottom:11px;padding:5px 8px;background:#13234ce8;border:1px solid #ffffff60;border-radius:5px;color:#fff;font-size:9px;font-weight:700;letter-spacing:.1em;line-height:1.25}
+.sale-site .rail .detail{padding:18px;gap:0}
+.sale-site .rail .detail h3{min-height:49px;font-size:13px;line-height:1.35;margin:0;color:#4b5373;font-weight:600}
+.sale-site .rail .detail h3 span{display:block;font-size:22px;line-height:1.25;color:#13234c;font-weight:800;margin-top:3px}
+.sale-site .rail .detail .suits{font-size:11px;text-transform:uppercase;letter-spacing:.035em;font-weight:700;line-height:1.5;margin:12px 0 0;color:#4b5373}
+.sale-site .rail .detail .suits+p{font-size:13px;line-height:1.6;min-height:64px;margin:8px 0 18px;color:#4b5373}
+.sale-site .rail .card-fee{margin-top:auto;margin-bottom:12px}
+.sale-site .rail .detail button{min-height:46px}
+.sale-site .additional{padding-top:24px;margin-top:18px;border-top:1px solid #13234c22;gap:16px}
+.sale-site .additional h3{font-size:20px}
+.sale-site .additional button{background:#fffbea;box-shadow:2px 2px 0 #13234c;padding:14px;gap:12px}
+.sale-site .extra-course-symbol{display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #13234c;background:#13234c;border-radius:9px;color:#ffd60a;font:800 12px/1 Inter,sans-serif;letter-spacing:.02em}
+.sale-site #included{background:#fffbea}
+.sale-site .inclusion-heading{margin-bottom:30px}
+.sale-site .benefits{gap:20px;padding-block:0}
+.sale-site .benefits article{display:flex;align-items:flex-start;border:1px solid #13234c30;border-radius:14px;background:#fff;padding:24px;gap:16px;box-shadow:3px 3px 0 #13234c}
+.sale-site .benefit-symbol{width:48px;height:48px;border-radius:12px;background:#ffd60a;padding:10px;flex:none;display:block;color:#13234c}
+.sale-site .benefit-symbol svg{width:100%;height:100%}
+.sale-site .benefits h2{font-size:27px;line-height:1.15;margin-bottom:5px}
+.sale-site .benefits strong{display:block;font-size:13px;line-height:1.4}
+.sale-site .benefits p{font-size:13px;line-height:1.6;margin:10px 0 0;color:#4b5373}
+.sale-site #how{background:#13234c}
+.sale-site .study .section-kicker{color:#ffd60a}
+.sale-site .study-grid{gap:clamp(28px,4vw,64px);align-items:center}
+.sale-site .study ol{margin:28px 0;gap:24px}
+.sale-site .study h3{font-size:20px;line-height:1.35}
+.sale-site .study li p{font-size:14px;line-height:1.65;margin-top:6px}
+.sale-site #success-stories{background:#fff}
+.sale-site #reviews{background:#fffbea}
+.sale-site .success-next{margin-top:24px;padding-top:22px;border-top:1px solid #13234c22}
+.sale-site #career-growth{background:#fff}
+.sale-site #faqs{background:#f4f1e4}
+.sale-site .faq{gap:clamp(28px,6vw,80px)}
+.sale-site .faq>div:first-child{align-self:start}
+.sale-site .faq>div:first-child>p{margin-top:20px}
+.sale-site .close-sale{background:#ffd60a;text-align:center}
+.sale-site .close-sale .wrap{padding-block:0}
+.sale-site .close-sale .section-kicker{color:#13234c}
+.sale-site .close-sale h2,.sale-site .close-sale p{margin-inline:auto}
+.sale-site .close-sale p.valid-offer{font-size:16px;line-height:1.9;margin-block:22px}
+.sale-site .close-sale p.valid-offer b{font-size:23px}
+.sale-site .close-sale a{min-width:230px;justify-content:center}
+@media(max-width:1000px) and (min-width:661px){.sale-site .benefits{gap:12px}.sale-site .benefits article{padding:16px;gap:10px;flex-direction:column}}
+@media(max-width:660px){
+ .sale-site main>section:is(.section,.benefit-strip,.student-reviews,.career-growth,.close-sale){padding-block:36px}
+ .sale-site :is(.catalog-top,.inclusion-heading,.success-heading,.reviews-heading,.career-heading){margin-bottom:24px}
+ .sale-site :is(.catalog-top h2,.inclusion-heading h2,.success-heading h2,.reviews-heading h2,.career-heading h2,.study h2,.faq h2,.close-sale h2){font-size:clamp(26px,7.2vw,31px);line-height:1.25}
+ .sale-site .section-kicker{font-size:10px;margin-bottom:10px}
+ .sale-site :is(.catalog-top,.inclusion-heading,.success-heading,.reviews-heading,.career-heading)>p:last-child,.sale-site .catalog-top p:not(.section-kicker){font-size:14px;line-height:1.6}
+ .sale-site #trust{padding-block:26px}
+ .sale-site #trust .rating-grid li{min-height:102px}
+ .sale-site .choice-row{margin-bottom:18px}
+ .sale-site .rail{grid-auto-columns:min(290px,calc(100% - 22px));--gap:14px}
+ .sale-site .rail .art{height:146px}
+ .sale-site .rail .detail{padding:16px}
+ .sale-site .rail .detail h3{font-size:13px}
+ .sale-site .rail .detail .suits+p{min-height:64px;margin-bottom:16px}
+ .sale-site .additional{gap:10px;padding-top:20px}
+ .sale-site .additional button{padding:10px}
+ .sale-site .extra-course-symbol{width:38px;height:38px;font-size:10px}
+ .sale-site .benefits{gap:12px}
+ .sale-site .benefits article{padding:18px;gap:14px}
+ .sale-site .benefits h2{font-size:24px}
+ .sale-site .benefits p{margin-top:7px}
+ .sale-site .study-grid{gap:28px}
+ .sale-site .study ol{margin-block:24px;gap:20px}
+ .sale-site .study h3{font-size:18px}
+ .sale-site .close-sale p.valid-offer{font-size:13px;line-height:1.9}
+ .sale-site .close-sale p.valid-offer b{font-size:19px}
+}

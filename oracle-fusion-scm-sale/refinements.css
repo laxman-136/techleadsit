@@ -1,0 +1,24 @@
+/* Compact, readable course cards with continuous motion. */
+.sale-site .rail{grid-auto-columns:296px;--gap:16px;scroll-snap-type:none;scroll-behavior:auto;padding-bottom:12px}
+.sale-site .rail article{scroll-snap-align:none;border-radius:16px}
+.sale-site .rail .art{height:132px;padding:8px}
+.sale-site .rail .art img{width:116px;height:116px;animation:none;translate:none;scale:1}
+.sale-site .rail .detail{padding:16px}
+.sale-site .rail .detail h3{font-size:20px;line-height:1.25;min-height:50px}
+.sale-site .rail .detail .suits{font-size:12px;line-height:1.4;margin:6px 0 0}
+.sale-site .rail .detail .suits+p{font-size:13px;line-height:1.5;margin:7px 0 12px;min-height:59px}
+.sale-site .rail .card-fee{margin:auto 0 10px;gap:4px 8px}
+.sale-site .rail .card-fee b{font-size:21px}
+.sale-site .rail .card-fee s{font-size:12px}
+.sale-site .rail .detail button{min-height:44px;padding:10px 13px;font-size:14px}
+.sale-site .rail .tax-note{font-size:11px}
+.sale-site .section-entrance{opacity:1}
+@keyframes section-slide-up{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ .sale-site .section-entrance:not(.entered){opacity:0}
+ .sale-site .section-entrance.entered{animation:section-slide-up .6s cubic-bezier(.2,.65,.3,1) both}
+}
+@media(max-width:660px){.sale-site .rail{grid-auto-columns:min(280px,87vw);--gap:14px}.sale-site .rail .art{height:118px}.sale-site .rail .art img{width:104px;height:104px}.sale-site .rail .detail{padding:14px}.sale-site .rail .detail h3{font-size:19px;min-height:48px}}
+@media(prefers-reduced-motion:reduce){.sale-site .rail [data-loop-copy]{display:none}.sale-site .section-entrance{opacity:1!important;transform:none!important}}
+
+.sale-site #course-inquiry .offer-urgency{margin:12px 0 0;text-align:center;font-size:13px;line-height:1.4;font-weight:700;color:#13234c}

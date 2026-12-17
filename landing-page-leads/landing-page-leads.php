@@ -174,9 +174,13 @@ final class TLIT_LP_Leads {
         if($next_day) { $date=$date->modify('+1 day'); }
         return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
-    static function variants() { return ['v1'=>'Digital Marketing — V1','v2'=>'Digital Marketing — V2','v3'=>'Digital Marketing — V3','oracle_financials'=>'Oracle Fusion Financials','oracle_scm'=>'Oracle Fusion SCM']; }
+    static function variants() { return ['v1'=>'Digital Marketing — V1','v2'=>'Digital Marketing — V2','v3'=>'Digital Marketing — V3','oracle_financials'=>'Oracle Fusion Financials','oracle_scm'=>'Oracle Fusion SCM',
+        'oracle_hcm'=>'Oracle Fusion HCM', 'oracle_oic'=>'Oracle Fusion Tech + OIC',
+        'oracle_manufacturing'=>'Oracle Fusion Manufacturing', 'oracle_ppm'=>'Oracle Fusion PPM',
+        'oracle_wms'=>'Oracle WMS', 'oracle_otm'=>'Oracle OTM',
+        'oracle_course_guidance'=>'Oracle Fusion course guidance']; }
     static function course_name($variant) {
-        return in_array($variant, ['oracle_financials','oracle_scm'], true) ? self::variants()[$variant] : 'AI Powered Digital Marketing';
+        return in_array($variant, self::SCM_SALE_COURSES, true) ? self::variants()[$variant] : 'AI Powered Digital Marketing';
     }
     static function scm_fields($details) {
         return [
@@ -202,6 +206,7 @@ final class TLIT_LP_Leads {
         $path=trim((string)wp_parse_url($url,PHP_URL_PATH),'/');
         if(in_array($path,['oracle-fusion-financials-demo','oracle-fusion-financials-course-online'],true)) { return 'oracle_financials'; }
         if(in_array($path,['oracle-fusion-scm-course-it','oracle-fusion-scm-training-course-it','scm-batch-80','rm-smc-788988'],true)) { return 'oracle_scm'; }
+        if($path===self::SCM_SALE_SLUG) { return 'oracle_course_guidance'; }
         if($path==='ai-powered-digital-marketing-course') { return 'v2'; }
         if($path==='ai-powered-digital-marketing-training') { return 'v3'; }
         if(str_contains($path,'digital-marketing-v3')||str_contains($path,'digital-marketing-3')) { return 'v3'; }

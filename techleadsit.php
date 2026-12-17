@@ -48,7 +48,7 @@ function techleadsit_route_digital_marketing_early() {
         techleadsit_route_landing_pages();
         return;
     }
-    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-scm-training-course-it','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
+    if(in_array($path,array('/scm-batch-80','/rm-smc-788988','/oracle-fusion-scm-course-it','/oracle-fusion-scm-training-course-it','/oracle-fusion-scm-sale','/oracle-fusion-financials-live-demo','/oracle-fusion-financials-course-online','/ai-powered-digital-marketing','/ai-powered-digital-marketing-course','/ai-powered-digital-marketing-course/thank-you','/ai-powered-digital-marketing-training','/ai-powered-digital-marketing-training/thank-you'),true)) {
         techleadsit_route_landing_pages();
     }
 }
@@ -133,6 +133,7 @@ function techleadsit_route_landing_pages() {
         'scm-batch-80' => 'oracle-fusion-scm-live-demo/index.html',
         'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
         'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
+        'oracle-fusion-scm-sale' => 'oracle-fusion-scm-sale/index.html',
         'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
         'scm-demo' => 'scm-demo/index.html',
         'scm-demo-v2' => 'scm-demo-v2/index.html',
@@ -206,6 +207,23 @@ function techleadsit_route_landing_pages() {
                     }
                     nocache_headers();status_header(200);header('Content-Type: text/html; charset=utf-8');
                     if(($_SERVER['REQUEST_METHOD']??'GET')!=='HEAD') echo techleadsit_with_tracking($html_content);
+                    exit;
+                }
+                if ($slug === TLIT_LP_Leads::SCM_SALE_SLUG) {
+                    $asset_url = esc_url(plugin_dir_url(__FILE__) . $slug . '/');
+                    $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)")~', '$1="'.$asset_url, $html_content);
+                    $options = techleadsit_get_course_options('scm');
+                    $config = [
+                        'otp' => rest_url('tlit-leads/v1/scm-sale-otp'),
+                        'submit' => rest_url('tlit-leads/v1/scm-sale-registration'),
+                        'countdownEnabled' => !empty($options['countdown_enabled']),
+                        'checkoutEnabled' => (bool) apply_filters('techleadsit_scm_sale_checkout_enabled', false),
+                    ];
+                    $html_content = str_replace('</head>',
+                        '<link rel="canonical" href="'.esc_url(home_url('/'.$slug)).'">'.
+                        '<script>window.tlitScmSale='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
+                    nocache_headers(); status_header(200); header('Content-Type: text/html; charset=utf-8');
+                    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo techleadsit_with_tracking($html_content);
                     exit;
                 }
                 if ($slug === 'oracle-fusion-scm-training-course-it') {
@@ -1774,6 +1792,7 @@ function techleadsit_get_courses_registry() {
                 'scm-demo-v2' => 'scm-demo-v2/index.html',
                 'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
                 'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
+                'oracle-fusion-scm-sale' => 'oracle-fusion-scm-sale/index.html',
                 'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
                 'rise-v1' => 'rise-v1/index.html',
                 'rise-v2' => 'rise-v2/index.html',

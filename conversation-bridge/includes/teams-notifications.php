@@ -217,9 +217,15 @@ final class TLIT_Teams_Notifications {
     public static function card(array $lead,$notification_id,$test=false) {
         $variant=$lead['variant']??'';
         $course=is_callable(array('TLIT_LP_Leads','course_name'))?TLIT_LP_Leads::course_name($variant):'AI Powered Digital Marketing';
-        $campaign=TLIT_Attribution::summary($lead['tracking']??array())['Campaign name'];
+        $attribution=TLIT_Attribution::summary($lead['tracking']??array());
+        $campaign=$attribution['Campaign name'];
         $name=$lead['name']??'Not recorded';
         $facts=array('Name'=>$name,'Campaign name'=>$campaign,'Course'=>$course,'Lead source'=>self::lead_source($lead['tracking']??array()));
+        if (class_exists('TLIT_LP_Leads') &&
+            trim((string) wp_parse_url($lead['page'] ?? '', PHP_URL_PATH), '/') === TLIT_LP_Leads::SCM_SALE_SLUG) {
+            $facts['Ad name'] = $attribution['Ad name'];
+            $facts['Ad set / ad group name'] = $attribution['Ad set / ad group name'];
+        }
         $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
         $heading=$test?'TEST — Teams notifications connected':'New lead — '.self::text($name).' — '.self::text($campaign);
         $body=array(array('type'=>'TextBlock','text'=>$heading,'weight'=>'Bolder','size'=>'Medium','wrap'=>true));

@@ -67,7 +67,10 @@ trait TLIT_LP_Integration {
             $note="Call notes:\n{$row->advisor_note}\n\n".$note;
         }
         $fields=tlit_lp_schema_lead_fields(['tracking'=>$tracking,'details'=>$details],$row->name,$row->phone,$row->email,$d['goal']??'',$note);
-        if(in_array($row->page_variant,['oracle_financials','oracle_scm'],true)) { $fields['Course Name']=$course; }
+        if(in_array($row->page_variant,self::SCM_SALE_COURSES,true)) { $fields['Course Name']=$course; }
+        if (trim((string) wp_parse_url($row->submission_url, PHP_URL_PATH), '/') === self::SCM_SALE_SLUG) {
+            $fields['Mode of Training'] = 'Self-paced training';
+        }
         // The handoff may happen days later; report the original capture date in IST.
         try {
             $captured=new DateTimeImmutable($row->created_at,new DateTimeZone('UTC'));

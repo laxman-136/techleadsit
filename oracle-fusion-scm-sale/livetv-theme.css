@@ -1,0 +1,212 @@
+/* LiveTVAds-inspired trial: charcoal surfaces, lime actions, Space Grotesk. */
+@font-face{font-family:'Space Grotesk';src:url('fonts/space-grotesk-latin.woff2') format('woff2');font-weight:300 700;font-style:normal;font-display:swap}
+html,body{background:#080908}
+.sale-site.live-theme{--head:'Space Grotesk',Inter,sans-serif;--navy:#f3f4ee;--blue:#c4f53b;--gold:#c4f53b;--slate:#b9beb4;--line:#2b302c;--surface:#101211;--ink:#f3f4ee;--muted:#b9beb4;--lime:#c4f53b;background:#080908;color:var(--ink);color-scheme:dark}
+.live-theme :is(h1,h2,h3){font-family:var(--head);font-weight:500;letter-spacing:-.04em;color:var(--ink)}
+.live-theme :is(button,a,input,select){-webkit-tap-highlight-color:#c4f53b22}
+.live-theme :focus-visible{outline:2px solid var(--lime);outline-offset:4px}
+.live-theme p{color:var(--muted)}
+.sale-site.live-theme .wrap{width:min(1200px,92%)}
+.sale-site.live-theme header{background:#080908ec;border-bottom:1px solid #262b28;box-shadow:none;backdrop-filter:blur(16px)}
+.sale-site.live-theme .announcement{background:#10130c;color:#e4e8dc;border-bottom:1px solid #c4f53b20;padding-block:7px;font-size:12px}
+.live-theme .sale-dates b{color:var(--lime);border-color:#c4f53b33}
+.sale-site.live-theme .count{background:#c4f53b12;border:1px solid #c4f53b44;color:var(--lime);padding:6px 12px;border-radius:999px}
+.sale-site.live-theme .count :is(svg,.count-unit:last-child){color:var(--lime)}
+.sale-site.live-theme .count-label{border-color:#c4f53b44}
+.sale-site.live-theme .nav{padding-block:11px;min-height:70px}
+.live-theme .nav nav a{color:#c7ccc1;font-weight:500;font-size:13px}
+.live-theme .nav nav a:hover{color:var(--lime)}
+.live-theme .brand{display:inline-flex;background:#fff;border-radius:8px;padding:8px 11px;width:fit-content}
+.live-theme .nav .brand img{width:182px}
+.sale-site.live-theme :is(.nav-cta,.browse,form button,.study a,.close-sale a,.detail button,.career-next a){background:var(--lime);color:#131a04;border:1px solid #d9ff78;border-radius:9px;box-shadow:0 8px 28px -17px #c4f538aa;min-height:46px;font-weight:600;transition:background .2s,box-shadow .2s,transform .2s}
+.sale-site.live-theme :is(.nav-cta,.browse,form button,.study a,.close-sale a,.detail button,.career-next a):hover{background:#d4ff67;color:#131a04;box-shadow:0 9px 30px -14px #c4f53880;transform:translateY(-1px)}
+.sale-site.live-theme .nav .nav-cta{background:#eef0e6;border-color:#eef0e6;color:#10130c;box-shadow:none}
+.sale-site.live-theme .hero{background:radial-gradient(ellipse at 50% 40%,#c4f53b09,transparent 58%),#080908;color:var(--ink);border-bottom:1px solid #262b28}
+.sale-site.live-theme .intro{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:36px;padding:64px 0;align-items:center}
+.sale-site.live-theme .sale-hero{display:contents}
+.sale-site.live-theme .sale-hero .scroll-scrub__story{grid-column:1/-1;grid-row:1;text-align:center;margin:0;padding:0;width:100%}
+.sale-site.live-theme .sale-hero .scroll-scrub__chapter{min-height:0!important;padding:0;height:auto}
+.sale-site.live-theme .sale-hero .scroll-scrub__chapter-pin{position:static;min-height:0;padding:0;height:auto}
+.sale-site.live-theme .sale-hero .scroll-scrub__copy{width:100%;max-width:940px;margin:auto;padding:0}
+.sale-site.live-theme .sale-hero .scroll-scrub__title{font-family:var(--head);font-weight:500;font-size:clamp(44px,5.4vw,76px);line-height:1.06;color:var(--ink);letter-spacing:-.045em;margin:19px 0 0}
+.sale-site.live-theme .scroll-scrub__title span{display:block}
+.sale-site.live-theme .scroll-scrub__title span:last-child{display:block;background:none;color:var(--lime);padding:0;border-radius:0}
+.sale-site.live-theme .sale-hero .scroll-scrub__body{color:var(--muted);font-size:17px;line-height:1.7;max-width:650px;margin:23px auto 0}
+.sale-site.live-theme .sale-hero .scroll-scrub__kicker{display:inline-flex;align-items:center;gap:9px;color:#f1f1e9;background:#ff2e7e08;border:1px solid #ff2e7e44;box-shadow:0 0 30px -14px #ff2e7e66;border-radius:999px;padding:8px 13px;font:500 11px/1.4 Inter,sans-serif;letter-spacing:.04em}
+.sale-site.live-theme .scroll-scrub__kicker:before{display:block;content:'';width:6px;height:6px;border-radius:50%;background:#ff2e7e;box-shadow:0 0 10px #ff2e7e}
+.sale-site.live-theme .fee{justify-content:center;align-items:center;color:var(--ink);margin-top:24px}
+.sale-site.live-theme .fee b{font-family:var(--head);font-weight:600;color:var(--ink);font-size:54px;letter-spacing:-.04em}
+.sale-site.live-theme .fee-unit{color:#d4d9cd;font-size:14px;text-align:left}
+.sale-site.live-theme .fee-unit small,.sale-site.live-theme .savings s{color:#a2aa9b}
+.sale-site.live-theme .savings{justify-content:center;margin-top:9px}
+.sale-site.live-theme .savings strong{background:#c4f53b0c;border:1px solid #c4f53b40;color:var(--lime);font-size:12px;font-weight:500}
+.sale-site.live-theme .deadline,.sale-site.live-theme .offer>.expired-only{color:#9ca594;font-size:12px}
+.sale-site.live-theme .hero-buttons{justify-content:center;margin-top:18px}
+.sale-site.live-theme .hero-buttons .browse{min-width:200px;justify-content:center;background:var(--lime);color:#131a04;box-shadow:0 10px 44px -15px #aaf01e88}
+.sale-site.live-theme .sale-hero .scroll-scrub__stage{grid-column:1;grid-row:2;position:relative;inset:auto;width:100%;height:auto;max-height:none;aspect-ratio:1.15;border:1px solid #363d38;border-radius:18px;background:#0b1019;box-shadow:0 25px 65px -35px #000;mask-image:none;margin:0;pointer-events:none}
+.sale-site.live-theme .intro>#course-inquiry,.sale-site.live-theme .intro>.enquiry-form-placeholder{grid-column:2;grid-row:2}
+.sale-site.live-theme #course-inquiry{background:#101211;color:var(--ink);border:1px solid #363d38;border-radius:16px;box-shadow:0 20px 60px -30px #000;padding:26px}
+.sale-site.live-theme #course-inquiry h2{font-weight:500;font-size:28px;color:var(--ink)}
+.sale-site.live-theme #course-inquiry :is(p,label,.consent,.form-policies){color:#b9beb4}
+.sale-site.live-theme #course-inquiry label{font-size:12px;font-weight:500}
+.sale-site.live-theme #course-inquiry :is(input:not([type=checkbox]),select){background:#090b09;border:1px solid #363d38;color:#f3f4ee;border-radius:8px}
+.sale-site.live-theme #course-inquiry input::placeholder,.sale-site.live-theme #course-inquiry select:invalid{color:#929b8b}
+.live-theme input[type=checkbox]{accent-color:var(--lime)}
+.sale-site.live-theme #course-inquiry .offer-urgency{color:var(--lime);font-size:12px;font-weight:500}
+.live-theme .form-policies a{color:#d8e1cd}
+.sale-site.live-theme #course-inquiry .response{color:#c4f53b}
+.sale-site.live-theme #mobile-inquiry{background:#080908}
+.sale-site.live-theme main>section:is(.section,.benefit-strip,.student-reviews,.career-growth,.close-sale){border-bottom:1px solid #262b28;background:#080908;padding-block:64px}
+.sale-site.live-theme :is(#included,#reviews,#faqs){background:#0c0e0c}
+.sale-site.live-theme :is(#trust,#courses,#how,#success-stories,#career-growth){background:#080908}
+.sale-site.live-theme #trust{border-bottom:1px solid #262b28;padding-block:32px}
+.sale-site.live-theme :is(.catalog-top h2,.inclusion-heading h2,.success-heading h2,.reviews-heading h2,.career-heading h2,.study h2,.faq h2,.close-sale h2){font-family:var(--head);font-weight:500;font-size:clamp(30px,3.8vw,49px);color:var(--ink);letter-spacing:-.04em;line-height:1.12}
+.sale-site.live-theme h2 mark,.sale-site.live-theme .success-heading h2 span{color:var(--lime);background:none;padding:0;border-radius:0}
+.sale-site.live-theme :is(.section-kicker,.success-eyebrow,.reviews-eyebrow,.career-heading>span){font:600 10px/1.5 Inter,sans-serif;letter-spacing:.15em;color:#8d9786}
+.sale-site.live-theme :is(.catalog-top,.inclusion-heading,.success-heading,.reviews-heading,.career-heading)>p:last-child,.sale-site.live-theme .catalog-top p:not(.section-kicker){color:var(--muted);font-size:15px}
+.sale-site.live-theme .catalog-top b{background:none;color:var(--lime);padding:0;font-weight:600}
+.sale-site.live-theme #trust h2{color:var(--ink);font-family:var(--head);font-weight:500;font-size:30px}
+.sale-site.live-theme #trust .rating-grid li{background:#101211;border:1px solid #363d38;border-radius:12px;box-shadow:none;padding:18px;gap:15px;min-height:138px}
+.sale-site.live-theme .rating-grid img{background:#fff;border-radius:7px;padding:9px 12px;box-sizing:border-box;height:58px;width:100%;max-width:190px;object-fit:contain}
+.sale-site.live-theme .rating-grid p{color:#b9beb4;font-size:13px}
+.sale-site.live-theme .rating-grid strong{color:var(--lime);font-weight:600;font-size:28px}
+.sale-site.live-theme .rating-grid .rating-star{color:var(--lime);font-size:18px}
+@media(max-width:660px){.sale-site.live-theme #trust .rating-grid li{padding:12px 10px;gap:12px;min-height:116px}.sale-site.live-theme .rating-grid img{height:44px;padding:7px 8px}.sale-site.live-theme .rating-grid strong{font-size:24px}.sale-site.live-theme .rating-grid p{font-size:11px}}
+.sale-site.live-theme .employer-group li{background:#f4f5ef;border:1px solid #363d38;border-radius:10px;box-shadow:none}
+.sale-site.live-theme .jump button{background:#101211;color:#b9beb4;border:1px solid #363d38;border-radius:999px;box-shadow:none;font-weight:500}
+.sale-site.live-theme .jump button:hover,.sale-site.live-theme .jump button[aria-pressed=true]{color:var(--lime);background:#c4f53b10;border-color:#c4f53b88;box-shadow:none}
+.sale-site.live-theme .finder summary{color:var(--lime)}
+.sale-site.live-theme .finder[open]{background:#141711;border:1px solid #363d38;box-shadow:0 20px 50px #0008}
+.sale-site.live-theme .finder-body button{color:#e0e6d7;background:#1b2114;border:1px solid #363d38;border-radius:8px}
+.live-theme .finder-body b,.live-theme .match-note{color:var(--lime)}
+.sale-site.live-theme .rail article,.sale-site.live-theme .rail article:is(:hover,.selected){background:#101211;border:1px solid #363d38;border-radius:14px;box-shadow:none}
+.sale-site.live-theme .rail article:hover{border-color:#c4f53b66}
+.sale-site.live-theme .rail .art{background:#fdfaf5;border-bottom:1px solid #363d38}
+.sale-site.live-theme .rail .detail h3{color:#a4ae9d;font-family:var(--head);font-weight:500}
+.sale-site.live-theme .rail .detail h3 span{color:var(--ink);font-family:var(--head);font-weight:600;font-size:24px}
+.sale-site.live-theme .rail .detail .suits{color:#929e87;font-size:10px;letter-spacing:.06em;font-weight:500}
+.sale-site.live-theme .rail .detail .suits+p{color:#b9beb4}
+.sale-site.live-theme .card-fee b{color:var(--ink);font-family:var(--head);font-weight:600}
+.sale-site.live-theme .card-fee s,.sale-site.live-theme .rail .tax-note{color:#99a28f}
+.sale-site.live-theme .rail .selected .detail button{background:var(--lime);color:#131a04}
+.sale-site.live-theme .additional{border-top-color:#262b28}
+.sale-site.live-theme .additional h3{font-family:var(--head);font-weight:500;color:var(--ink)}
+.sale-site.live-theme .additional button{background:#101211;border:1px solid #363d38;box-shadow:none;color:var(--ink);border-radius:10px}
+.sale-site.live-theme .additional button:hover{background:#1b2114;border-color:#c4f53b66}
+.sale-site.live-theme .additional small{color:#9ba591}
+.sale-site.live-theme .extra-course-symbol{color:var(--lime);background:#c4f53b0d;border-color:#c4f53b33}
+.sale-site.live-theme .benefits article{background:#101211;border:1px solid #363d38;box-shadow:none;border-radius:13px}
+.sale-site.live-theme .benefit-symbol{background:#c4f53b0e;color:var(--lime);border:1px solid #c4f53b33;border-radius:10px}
+.sale-site.live-theme .benefits h2{color:var(--ink);font-family:var(--head);font-weight:500}
+.sale-site.live-theme .benefits strong{color:#e1e7d9;font-weight:500}
+.sale-site.live-theme .benefits p{color:#a5af9b}
+.sale-site.live-theme .learning-scene{background:#101211;border:1px solid #363d38;box-shadow:0 22px 60px -30px #000;border-radius:16px}
+.sale-site.live-theme .journey-top{color:#a4ad9a}
+.sale-site.live-theme .journey-track i,.sale-site.live-theme .journey-top i{background:var(--lime)}
+.sale-site.live-theme .study .section-kicker{color:var(--lime)}
+.sale-site.live-theme .study h3{color:#eef0e6;font-family:var(--head);font-weight:500}
+.sale-site.live-theme .study li:before{color:var(--lime)}
+.sale-site.live-theme .study p{color:#b9beb4}
+.sale-site.live-theme .story-card{background:#101211;color:var(--ink);border:1px solid #363d38;box-shadow:none;border-radius:14px}
+.sale-site.live-theme .story-card-top{background:#15190f;border-bottom:1px solid #262b28}
+.sale-site.live-theme .story-card-top:before,.sale-site.live-theme .story-card-top:after{background:#c4f53b55}
+.sale-site.live-theme .story-portrait{box-shadow:0 0 0 4px #101211,0 0 0 5px #c4f53b44}
+.sale-site.live-theme .story-card h3{font-family:var(--head);font-weight:500;color:var(--ink)}
+.sale-site.live-theme .story-outcome{background:#c4f53b08;border:1px solid #c4f53b26;border-radius:8px}
+.sale-site.live-theme .story-outcome :is(p,strong){color:var(--lime)}
+.sale-site.live-theme .outcome-label{color:#9ba78d}
+.sale-site.live-theme .success-next{border-color:#262b28}
+.sale-site.live-theme .success-next p{color:#e5ebdc;font-weight:500}
+.sale-site.live-theme .review-card{background:#fff;border:1px solid #dfe5d9;box-shadow:0 6px 20px #0002;border-radius:13px;color:#18201c;color-scheme:light}
+.sale-site.live-theme .review-card-heading h3{font-family:var(--head);font-weight:600;color:#17221c;font-size:16px}
+.sale-site.live-theme .review-card-heading span{color:#606d64}
+.sale-site.live-theme .reviews-note{color:#99a48f}
+.sale-site.live-theme .review-card blockquote{color:#37473d}
+.sale-site.live-theme .review-card>a{color:#356400;font-weight:600}
+.sale-site.live-theme .career-chart{background:#101211;border:1px solid #363d38;box-shadow:none;border-radius:16px}
+.sale-site.live-theme .career-chart-top h3{font-family:var(--head);font-weight:500;color:var(--ink)}
+.sale-site.live-theme :is(.career-chart-top p,.salary-axis-title,.career-chart figcaption,.salary-y-axis,.salary-full-ranges caption){color:#9fa995}
+.sale-site.live-theme :is(.salary-legend,.salary-x-label,.career-next p){color:#d1dac7}
+.sale-site.live-theme .salary-column>span{color:var(--ink);font-family:var(--head);font-weight:600}
+.sale-site.live-theme .salary-column,.sale-site.live-theme .support-swatch{background:#77856b;border-color:#8d9a81}
+.sale-site.live-theme .fusion-column,.sale-site.live-theme .fusion-swatch{background:var(--lime);border-color:#d0ff5b}
+.sale-site.live-theme .salary-columns{border-color:#616a59;background:repeating-linear-gradient(to top,transparent 0,transparent calc(25% - 1px),#ffffff12 calc(25% - 1px),#ffffff12 25%)}
+.sale-site.live-theme .salary-full-ranges summary,.sale-site.live-theme .career-chart figcaption a{color:var(--lime)}
+.sale-site.live-theme .salary-full-ranges table{background:#0b0d0b;color:#d7dfce}
+.sale-site.live-theme .salary-full-ranges :is(td,th){border-color:#363d38}
+.sale-site.live-theme .faq details{background:#101211;border:1px solid #363d38;box-shadow:none;border-radius:10px}
+.sale-site.live-theme .faq summary{color:#e7ecdf;font-weight:500}
+.sale-site.live-theme .faq summary:after{color:var(--lime)}
+.sale-site.live-theme .faq :is(p,details p){color:#b9beb4}
+.sale-site.live-theme .faq a{color:var(--lime)}
+.sale-site.live-theme main>section.close-sale{background:radial-gradient(ellipse at 50% 100%,#c4f53b14,transparent 70%),#080908}
+.sale-site.live-theme .close-sale .section-kicker{color:var(--lime)}
+.sale-site.live-theme .close-sale p{color:#b9beb4}
+.sale-site.live-theme .close-sale p b{font-family:var(--head);font-weight:500;color:var(--ink)}
+.sale-site.live-theme footer{background:#080908;color:#a3ad97;border-top:1px solid #262b28}
+.sale-site.live-theme footer a{color:#c7cebc}
+.sale-site.live-theme footer small{color:#89937e}
+.sale-site.live-theme #enrollment-dialog{background:#101211;color:var(--ink);border:1px solid #526044;border-radius:16px;box-shadow:0 24px 90px #000b}
+.sale-site.live-theme #enrollment-dialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
+.sale-site.live-theme .enquiry-dialog-toolbar{background:#101211}
+.sale-site.live-theme .enquiry-dialog-toolbar>span{color:#97a18c}
+.sale-site.live-theme .enquiry-dialog-close{background:#1b2114;color:var(--lime);border-color:#363d38;box-shadow:none}
+.sale-site.live-theme #enrollment-dialog #course-inquiry{border:0;box-shadow:none;background:#101211}
+.sale-site.live-theme .nav .menu-toggle{background:#101211;color:#e5ebdc;border:1px solid #363d38;border-radius:9px}
+.sale-site.live-theme .nav #main-nav.open{background:#101211;color:#e5ebdc;border:1px solid #363d38;box-shadow:0 20px 50px #0009}
+@media(max-width:1000px){.sale-site.live-theme .intro{grid-template-columns:minmax(0,1fr) 360px;gap:24px}.sale-site.live-theme .sale-hero .scroll-scrub__stage{aspect-ratio:1;height:auto}.sale-site.live-theme .nav .brand img{width:164px}}
+@media(max-width:760px) and (min-width:661px){.sale-site.live-theme .intro{grid-template-columns:1fr}.sale-site.live-theme .sale-hero .scroll-scrub__stage{grid-column:1;grid-row:2;max-width:480px;justify-self:center}.sale-site.live-theme .intro>#course-inquiry,.sale-site.live-theme .intro>.enquiry-form-placeholder{grid-column:1;grid-row:3}}
+@media(max-width:660px){
+ .sale-site.live-theme .wrap{width:calc(100% - 32px)}
+ .sale-site.live-theme .nav{min-height:62px;padding-block:8px;gap:8px}
+ .sale-site.live-theme .brand{padding:6px 8px;border-radius:6px}
+ .sale-site.live-theme .nav .brand img{width:122px}
+ .sale-site.live-theme .nav .nav-cta{font-size:12px;padding:9px 11px;min-height:44px}
+ .sale-site.live-theme .announcement{font-size:10px;padding-block:6px}
+ .sale-site.live-theme .count{padding:5px 10px}
+ .sale-site.live-theme .hero .intro{display:grid;grid-template-columns:1fr;gap:25px;padding:32px 0}
+ .sale-site.live-theme .sale-hero .scroll-scrub__title{font-size:clamp(34px,9.4vw,50px);line-height:1.09;margin-top:16px}
+ .sale-site.live-theme .sale-hero .scroll-scrub__body{font-size:14px;line-height:1.65;margin-top:18px}
+ .sale-site.live-theme .sale-hero .scroll-scrub__kicker{font-size:9px;padding:7px 9px;letter-spacing:0}
+ .sale-site.live-theme .fee b{font-size:46px}
+ .sale-site.live-theme .fee-unit{font-size:12px}
+ .sale-site.live-theme .hero-buttons .browse{width:100%;max-width:320px}
+ .sale-site.live-theme .sale-hero .scroll-scrub__stage{grid-column:1;grid-row:2;position:relative;inset:auto;aspect-ratio:1.65;max-height:220px;max-width:100%;margin:0}
+ .sale-site.live-theme main>section:is(.section,.benefit-strip,.student-reviews,.career-growth,.close-sale){padding-block:38px}
+ .sale-site.live-theme :is(.catalog-top h2,.inclusion-heading h2,.success-heading h2,.reviews-heading h2,.career-heading h2,.study h2,.faq h2,.close-sale h2){font-size:clamp(28px,7.6vw,34px);line-height:1.15}
+ .sale-site.live-theme .rail .detail h3 span{font-size:22px}
+ .sale-site.live-theme #trust h2{font-size:25px}
+ .sale-site.live-theme #course-inquiry{padding:20px}
+ .sale-site.live-theme .salary-column>span{font-size:12px}
+}
+@media(max-width:360px){.sale-site.live-theme .wrap{width:calc(100% - 28px)}.sale-site.live-theme .nav{gap:6px}.sale-site.live-theme .nav .brand img{width:102px}.sale-site.live-theme .sale-hero .scroll-scrub__title{font-size:34px}}
+
+/* Text-led hero: the former illustration has been removed. */
+.sale-site.live-theme .fusion-salary-highlights{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:24px 0}
+.sale-site.live-theme .fusion-salary-highlights>div{padding:18px 20px;background:#c4f53b0c;border:1px solid #c4f53b4d;border-radius:12px}
+.sale-site.live-theme .fusion-salary-highlights span{font:600 10px/1.5 Inter,sans-serif;letter-spacing:.1em;color:#b9c4ae}
+.sale-site.live-theme .fusion-salary-highlights strong{display:block;margin-top:7px;font:500 clamp(20px,2.4vw,28px)/1.2 var(--head);color:var(--lime);letter-spacing:-.03em}
+.sale-site.live-theme .fusion-salary-highlights p{font-size:12px;margin:8px 0 0;color:#bac5ae}
+.sale-site.live-theme .support-column,.sale-site.live-theme .support-swatch{background:#454d42;border-color:#697361}
+.sale-site.live-theme .support-column>span{color:#aab3a1;font-weight:500}
+.sale-site.live-theme .fusion-column{background:linear-gradient(180deg,#d5ff69,#abd926);border-color:#c4f53b;box-shadow:0 0 24px #c4f53b15}
+.sale-site.live-theme .fusion-column>span{color:#d5ff69}
+.sale-site.live-theme .salary-legend>span:last-child{color:var(--lime)}
+@media(max-width:660px){.sale-site.live-theme .fusion-salary-highlights{grid-template-columns:1fr;gap:10px;margin:20px 0}.sale-site.live-theme .fusion-salary-highlights>div{padding:14px 16px}.sale-site.live-theme .fusion-salary-highlights strong{font-size:22px}}
+.sale-site.live-theme .intro{gap:clamp(28px,5vw,76px);padding-block:48px}
+.sale-site.live-theme .sale-hero .scroll-scrub__story{grid-column:1;grid-row:1;text-align:left}
+.sale-site.live-theme .intro>#course-inquiry,.sale-site.live-theme .intro>.enquiry-form-placeholder{grid-column:2;grid-row:1}
+.sale-site.live-theme .sale-hero .scroll-scrub__title{font-size:clamp(42px,4.7vw,64px);line-height:1.1}
+.sale-site.live-theme .sale-hero .scroll-scrub__body{margin-inline:0}
+.sale-site.live-theme .scroll-scrub__actions{justify-content:flex-start}
+.sale-site.live-theme :is(.fee,.savings,.hero-buttons){justify-content:flex-start}
+.sale-site.live-theme .scroll-scrub__kicker{max-width:none}
+@media(max-width:760px){
+ .sale-site.live-theme .intro{grid-template-columns:1fr;gap:28px}
+ .sale-site.live-theme .sale-hero .scroll-scrub__story{text-align:center}
+ .sale-site.live-theme .sale-hero .scroll-scrub__body{margin-inline:auto}
+ .sale-site.live-theme .intro>#course-inquiry,.sale-site.live-theme .intro>.enquiry-form-placeholder{grid-column:1;grid-row:2;max-width:480px;justify-self:center;width:100%}
+ .sale-site.live-theme .scroll-scrub__actions,.sale-site.live-theme :is(.fee,.savings,.hero-buttons){justify-content:center}
+ .sale-site.live-theme .offer{width:100%}
+ .sale-site.live-theme .sale-hero .scroll-scrub__title{font-size:clamp(34px,8.8vw,54px)}
+}

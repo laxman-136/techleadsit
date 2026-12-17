@@ -1,0 +1,15 @@
+#sale-enquiry fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: inherit;
+}
+#sale-enquiry fieldset[hidden], #countdownBar[hidden] { display: none; }
+#sale-verification p { margin: 0; }
+#sale-enquiry .sale-otp-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+#sale-enquiry .sale-otp-actions button { width: auto; min-height: 2.5rem; padding: .4rem .65rem; }
+#sale-enquiry button:disabled { opacity: .65; cursor: default; }
+#sale-enquiry #sale-details:not([hidden]) { display: contents; }
+#sale-verification, #sale-submit { grid-column: 1 / -1; }

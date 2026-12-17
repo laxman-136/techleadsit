@@ -13,6 +13,8 @@ trait TLIT_LP_API {
         register_rest_route('tlit-leads/v1','/scm-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_registration']]);
         register_rest_route('tlit-leads/v1','/scm-training-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_training_otp']]);
         register_rest_route('tlit-leads/v1','/scm-training-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_training_registration']]);
+        register_rest_route('tlit-leads/v1','/scm-sale-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_otp']]);
+        register_rest_route('tlit-leads/v1','/scm-sale-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_registration']]);
         register_rest_route('tlit-leads/v1','/scm-event-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_otp']]);
         register_rest_route('tlit-leads/v1','/scm-event-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_registration']]);
         register_rest_route('tlit-leads/v1','/scm-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_otp']]);

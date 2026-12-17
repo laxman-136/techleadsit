@@ -262,3 +262,40 @@ foreach (['inline'=>'+919123456789','popup'=>'+6581234567'] as $source=>$number)
         $row['payload']['tracking']===$tracking, 'Training answers and attribution reach the Bridge.');
 }
 echo "PASS: SCM training India-only OTP, direct international requests, receipts and tracking.\n";
+
+$saleSave = static fn($p) => SCM_OTP_Test::scm_sale_registration(new SCM_Request($p));
+$sale = [
+    'registrationId'=>'abcd1234-1111-4111-8111-111111111111',
+    'intent'=>'sale', 'source'=>'popup', 'name'=>'Synthetic QA', 'phone'=>'+919123456789',
+    'email'=>'qa@example.invalid', 'course'=>'HCM', 'consent'=>true, 'tracking'=>$tracking,
+];
+delete_transient('tlit_lp_cool_'.SCM_OTP_Test::hash('9123456789'));
+check(is_wp_error($saleSave($sale)), 'Indian sale enquiries require OTP.');
+$issued = SCM_OTP_Test::scm_sale_otp(new SCM_Request($sale));
+check(!is_wp_error($issued), 'Sale enquiries can request their own OTP.');
+$sale['challenge'] = $issued['challenge'];
+$sale['otp'] = end($GLOBALS['sms'])['code'];
+$training = array_replace($sale, ['intent'=>'demo','question'=>'Fees and upcoming batches']);
+check(is_wp_error($trainingSave($training)), 'Sale challenges cannot verify training requests.');
+check(is_wp_error($saleSave(array_replace($sale,['consent'=>false]))), 'Sale enquiries require contact permission.');
+check(is_wp_error($saleSave(array_replace($sale,['course'=>'Unknown']))), 'Sale enquiries only accept listed courses.');
+$saved = $saleSave($sale);
+check(!is_wp_error($saved) && $saved===$saleSave($sale), 'Verified sale retries return the same receipt.');
+$row = SCM_OTP_Test::$rows[$sale['registrationId']];
+check($row['context']===['source'=>'popup','otp_verified'=>true] &&
+    $row['payload']['submission_url']===home_url('/oracle-fusion-scm-sale') &&
+    $row['payload']['page_variant']==='oracle_hcm' && $row['payload']['tracking']===$tracking &&
+    $row['payload']['details']['course_of_interest']==='HCM' &&
+    $row['payload']['details']['contact_permission']==='Granted for this enquiry',
+    'The Bridge receives the selected course, permissions, verification state and original attribution.');
+$international = array_replace($sale, [
+    'registrationId'=>'abcd5678-1111-4111-8111-111111111111', 'phone'=>'+6581234567',
+    'source'=>'inline', 'course'=>'WMS',
+]);
+unset($international['challenge'],$international['otp']);
+$smsCount = count($GLOBALS['sms']);
+check(is_wp_error(SCM_OTP_Test::scm_sale_otp(new SCM_Request($international))), 'International sale enquiries do not request OTP.');
+check(!is_wp_error($saleSave($international)) && count($GLOBALS['sms'])===$smsCount, 'International enquiries save without SMS.');
+$row = SCM_OTP_Test::$rows[$international['registrationId']];
+check($row['context']===['source'=>'general','otp_verified'=>false] && $row['payload']['page_variant']==='oracle_wms', 'International leads retain their selected course and unverified status.');
+echo "PASS: Sale enquiries save the selected course and tracking with scope-bound OTP or international rules. No real messages sent.\n";

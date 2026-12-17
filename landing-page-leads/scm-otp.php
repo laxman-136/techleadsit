@@ -3,6 +3,15 @@ if (!defined('ABSPATH')) { exit; }
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
+    const SCM_SALE_SLUG = 'oracle-fusion-scm-sale';
+    const SCM_SALE_COURSES = [
+        'SCM' => 'oracle_scm', 'HCM' => 'oracle_hcm',
+        'Tech + OIC' => 'oracle_oic', 'Financials' => 'oracle_financials',
+        'Manufacturing' => 'oracle_manufacturing', 'PPM' => 'oracle_ppm',
+        'WMS' => 'oracle_wms', 'OTM' => 'oracle_otm',
+        'Help me choose' => 'oracle_course_guidance',
+    ];
+
     /** Legacy submitted values => the option text on the verified SCM event form. */
     static function scm_event_goal_labels() {
         return [
@@ -20,6 +29,49 @@ trait TLIT_LP_SCM_OTP {
 
     static function scm_training_otp($request) {
         return self::scm_issue_otp($request, 'oracle-fusion-scm-training-course-it');
+    }
+
+    static function scm_sale_otp($request) {
+        $form = self::body($request);
+        if (!self::scm_sale_selection_valid($form)) {
+            return self::error('Please select a course and confirm we may contact you.');
+        }
+        return self::scm_issue_otp($request, self::SCM_SALE_SLUG);
+    }
+
+    private static function scm_sale_selection_valid(array $form) {
+        $course = $form['course'] ?? '';
+        return is_string($course) && isset(self::SCM_SALE_COURSES[$course]) &&
+            ($form['consent'] ?? null) === true && ($form['website'] ?? '') === '';
+    }
+
+    static function scm_sale_registration($request) {
+        $form = self::body($request);
+        $name = self::clean($form['name'] ?? '', 81);
+        $phone = self::scm_event_phone($form);
+        $email = $form['email'] ?? '';
+        $course = $form['course'] ?? '';
+        $placement = $form['source'] ?? '';
+        $id = $form['registrationId'] ?? '';
+        if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($email) || strlen($email) > 254 || !is_email($email) ||
+            !self::scm_sale_selection_valid($form) || !in_array($placement, ['inline', 'popup'], true) || ($form['intent'] ?? '') !== 'sale' ||
+            !is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id)) {
+            return self::error('Please check your contact details, course selection and permission to contact you.');
+        }
+        $payload = [
+            'request_id' => $id, 'name' => $name, 'email' => $email, 'phone' => $phone,
+            'page_variant' => self::SCM_SALE_COURSES[$course], 'submission_url' => home_url('/'.self::SCM_SALE_SLUG),
+            'tracking' => TLIT_Attribution::normalize($form),
+            'consent_text' => 'Tech Leads IT may contact me about this enquiry.',
+            'details' => [
+                'event' => 'Oracle Fusion Year-End Sale', 'course_of_interest' => $course,
+                'contact_permission' => 'Granted for this enquiry', 'form_location' => $placement,
+            ],
+        ];
+        $source = $placement === 'inline' ? 'general' : 'popup';
+        $result = self::scm_save_course_enquiry($form, $payload, $source, self::SCM_SALE_SLUG);
+        if (is_wp_error($result)) { return $result; }
+        return ['success' => true, 'registrationId' => $id, 'receipt' => $result['receipt']];
     }
 
     static function scm_training_registration($request) {
@@ -46,17 +98,20 @@ trait TLIT_LP_SCM_OTP {
             'consent_text' => 'Contact requested about the free Oracle Fusion SCM demo.',
         ];
         $source = $placement === 'inline' ? 'general' : 'popup';
-        if (str_starts_with($phone, '+91')) {
-            $result = self::scm_save_verified_registration($form, $payload, $source, $scope);
-        } else {
-            if (!self::rate('scm-registration-'.($_SERVER['REMOTE_ADDR'] ?? ''), 30, 3600)) {
-                return self::error('Too many requests. Please try again later.', 429);
-            }
-            $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
-            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
-        }
+        $result = self::scm_save_course_enquiry($form, $payload, $source, $scope);
         if (is_wp_error($result)) { return $result; }
         return ['success' => true, 'registrationId' => $form['registrationId'], 'receipt' => $result['receipt']];
+    }
+
+    private static function scm_save_course_enquiry(array $form, array $payload, $source, $scope) {
+        if (str_starts_with($payload['phone'], '+91')) {
+            return self::scm_save_verified_registration($form, $payload, $source, $scope);
+        }
+        if (!self::rate('scm-registration-'.($_SERVER['REMOTE_ADDR'] ?? ''), 30, 3600)) {
+            return self::error('Too many requests. Please try again later.', 429);
+        }
+        $payload['details']['phone_verification'] = 'Not required for international number — not OTP verified';
+        return self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
     }
 
     static function scm_event_otp($request) {
@@ -91,9 +146,10 @@ trait TLIT_LP_SCM_OTP {
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
         $international_enabled = $scope === 'rm-smc-788988';
-        $training = $scope === 'oracle-fusion-scm-training-course-it';
+        $sale = $scope === self::SCM_SALE_SLUG;
+        $training = $sale || $scope === 'oracle-fusion-scm-training-course-it';
         if ($training && (!is_string($p['email'] ?? null) || strlen($p['email']) > 254 || !is_email($p['email']))) {
-            return self::error('Enter a valid email address for your demo details.');
+            return self::error('Enter a valid email address for your enquiry.');
         }
         if ($training && !str_starts_with(self::scm_event_phone($p), '+91')) {
             return self::error('Only Indian (+91) mobile numbers require a verification code. Refresh the page to continue.');
@@ -105,8 +161,8 @@ trait TLIT_LP_SCM_OTP {
         $placement = $p['source'] ?? '';
         if (!$phone || strlen($name) < 2 || strlen($name) > 80 || !is_string($id) ||
             !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id) ||
-            !in_array($intent, ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
-            (($international_enabled || $training) && $intent !== 'demo') ||
+            !in_array($intent, $sale ? ['sale'] : ['demo', 'brochure'], true) || !in_array($placement, ['inline', 'popup'], true) ||
+            (($international_enabled || ($training && !$sale)) && $intent !== 'demo') ||
             ($intent === 'brochure' && $placement !== 'popup')) {
             return self::error($international_enabled ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
         }
