@@ -1,4 +1,14 @@
 'use strict';
+// Keep the header in normal flow until a visitor scrolls back up.
+const pageHeader = document.querySelector('header');
+let lastScroll = Math.max(0, window.scrollY);
+window.addEventListener('scroll', () => {
+  const y = Math.max(0, window.scrollY);
+  if (y > 0 && Math.abs(y - lastScroll) < 6) return;
+  pageHeader.classList.toggle('scroll-up', y > 0 && y < lastScroll);
+  lastScroll = y;
+}, {passive:true});
+
 const lesson = document.querySelector('#lesson');
 const lessons = [
   [lesson.querySelector('h4').textContent, lesson.querySelector('p').textContent],
