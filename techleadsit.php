@@ -2131,7 +2131,7 @@ function techleadsit_render_multi_course_settings_page() {
                     <p id="tl-feedback" role="status"></p>
                     <div class="tl-save">
                         <span></span>
-                        <?php submit_button('Save offer settings', 'primary', 'submit', false); ?>
+                        <button type="submit" class="button button-primary">Save offer settings</button>
                     </div>
                 </form>
             </section>
