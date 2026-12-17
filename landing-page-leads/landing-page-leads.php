@@ -176,7 +176,7 @@ final class TLIT_LP_Leads {
     }
     static function variants() { return ['v1'=>'Digital Marketing — V1','v2'=>'Digital Marketing — V2','v3'=>'Digital Marketing — V3','oracle_financials'=>'Oracle Fusion Financials','oracle_scm'=>'Oracle Fusion SCM',
         'oracle_hcm'=>'Oracle Fusion HCM', 'oracle_oic'=>'Oracle Fusion Tech + OIC',
-        'oracle_manufacturing'=>'Oracle Fusion Manufacturing', 'oracle_ppm'=>'Oracle Fusion PPM',
+        'oracle_manufacturing'=>'Oracle Fusion Manufacturing', 'oracle_ppm'=>'Oracle Fusion PPM', 'full_stack'=>'Full Stack',
         'oracle_wms'=>'Oracle WMS', 'oracle_otm'=>'Oracle OTM',
         'oracle_course_guidance'=>'Oracle Fusion course guidance']; }
     static function course_name($variant) {

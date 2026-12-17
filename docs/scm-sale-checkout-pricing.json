@@ -1,0 +1,18 @@
+{
+  "currency": "INR",
+  "amounts_exclude_gst": true,
+  "courses": {
+    "oracle_ppm": {
+      "3": { "base_amount_paise": 1199900 },
+      "5": { "base_amount_paise": 1399900 }
+    },
+    "oracle_manufacturing": {
+      "3": { "base_amount_paise": 1199900 },
+      "5": { "base_amount_paise": 1399900 }
+    },
+    "full_stack": {
+      "3": { "base_amount_paise": 1199900 },
+      "5": { "base_amount_paise": 1399900 }
+    }
+  }
+}

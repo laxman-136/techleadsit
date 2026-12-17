@@ -23,9 +23,9 @@
 <link rel="stylesheet" href="course-packages.css">
 <link rel="stylesheet" href="coupon-flow.css">
   <script defer src="course-offers.js"></script>
-  <script defer src="page.js"></script>
+  <script defer src="page.js?v=9"></script>
   <script defer src="success-stories.js"></script>
-  <link rel="stylesheet" href="wordpress.css">
+  <link rel="stylesheet" href="wordpress.css?v=7">
 </head>
 <body>
 <div id="top" class="sale-site live-theme">
@@ -82,7 +82,7 @@
 <s>₹20,000</s>
 <strong>Save ₹8,001 (40%)</strong>
 </div>
-<p class="offer-scope">₹11,999 + GST each: SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM. Savings shown apply to SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
+<p class="offer-scope">₹11,999 + GST each for SCM, HCM, Tech + OIC and Financials. See checkout for Manufacturing, PPM and Full Stack pricing.</p>
 <p class="deadline"><span class="period">20–31 Dec 2026 · Ends at 11:59 PM IST</span></p>
 </div>
 <p class="expired-only">The sale has ended. Ask us about current fees.</p>
@@ -118,6 +118,7 @@
 <option value="Financials">Oracle Fusion Financials</option>
 <option value="Manufacturing">Oracle Fusion Manufacturing</option>
 <option value="PPM">Oracle Fusion PPM</option>
+<option value="Full Stack">Full Stack</option>
 <option value="Help me choose">Help me choose</option>
 <optgroup label="Fees on request">
 <option value="WMS">WMS · Videos only</option>
@@ -181,7 +182,7 @@
 <div>
 <p class="section-kicker">CHOOSE YOUR DIRECTION</p>
 <h2 id="course-title">Choose your <mark>Oracle Fusion course</mark></h2>
-<p class="valid-offer">Six self-paced courses. <b>₹11,999 + GST per course</b>, including 1 year of videos and 3 months of instance access.
+<p class="valid-offer">Explore self-paced courses and see the available pricing and access options.
 </p>
 <p class="expired-only">Select a course to ask about current pricing.</p>
 </div>
@@ -194,6 +195,7 @@
 <button type="button" data-card="3">Financials</button>
 <button type="button" data-card="4">Manufacturing</button>
 <button type="button" data-card="5">PPM</button>
+<button type="button" data-card="6">Full Stack</button>
 </div>
 <details class="finder">
 <summary>Help me choose</summary>
@@ -205,6 +207,7 @@
 <button type="button" data-match="3"><span>Accounting and finance</span><b>Financials →</b></button>
 <button type="button" data-match="4"><span>Production and plant operations</span><b>Manufacturing →</b></button>
 <button type="button" data-match="5"><span>Project portfolio management</span><b>PPM →</b></button>
+<button type="button" data-match="6"><span>Application development</span><b>Full Stack →</b></button>
 </div>
 </details>
 </div>
@@ -272,7 +275,7 @@
 <h3>Oracle Fusion <span>Manufacturing</span></h3>
 <p class="suits">Production and plant operations</p>
 <p>Understand how materials, work orders and production activities connect in Oracle Fusion.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b> <s>₹20,000</s><span class="tax-note">+ GST</span></div>
+<p class="card-fee">See access options and prices at checkout.</p>
 <button type="button" data-course="Manufacturing"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion Manufacturing</span></span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">
 <path d="M4 12h16m-7-7 7 7-7 7">
 </path>
@@ -285,9 +288,19 @@
 <div class="detail">
 <h3>Oracle Fusion <span>PPM</span></h3>
 <p class="suits">Project Portfolio Management</p>
-<p>Learn at your own pace with 1 year of videos and 3 months of Oracle Fusion instance access.</p>
-<div class="card-fee valid-offer"><b>₹11,999</b><span class="tax-note">+ GST</span></div>
+<p>Learn at your own pace with one year of videos and access to an Oracle Fusion instance.</p>
+<p class="card-fee">See access options and prices at checkout.</p>
 <button type="button" data-course="PPM"><span><span class="valid-offer">Enquire Now</span><span class="expired-only">Ask for fees</span><span class="course-context"> for Oracle Fusion PPM</span></span><span aria-hidden="true">→</span></button>
+</div>
+</article>
+<article>
+<div class="art full-stack-art" aria-hidden="true"><span>Full Stack</span></div>
+<div class="detail">
+<h3>Full Stack</h3>
+<p class="suits">Application development</p>
+<p>Explore Full Stack training and get hands-on application development practice.</p>
+<p class="card-fee">See access options and prices at checkout.</p>
+<button type="button" data-course="Full Stack">Enquire Now <span class="course-context">for Full Stack</span><span aria-hidden="true">→</span></button>
 </div>
 </article>
 </div>
@@ -330,7 +343,7 @@
 
 
 <section id="included" aria-label="What’s included" class="benefit-strip">
-<div class="wrap inclusion-heading"><p class="section-kicker">THE COMPLETE LEARNING PACKAGE</p><h2>More than videos.<br><mark>Room to learn and practise.</mark></h2><p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM each include 1 year of videos and 3 months of instance access. WMS and OTM are video-only courses, without instance access.</p></div>
+<div class="wrap inclusion-heading"><p class="section-kicker">THE COMPLETE LEARNING PACKAGE</p><h2>More than videos.<br><mark>Room to learn and practise.</mark></h2><p>SCM, HCM, Tech + OIC and Financials each include one year of videos and three months of instance access. See checkout for Manufacturing, PPM and Full Stack access details. WMS and OTM are video-only.</p></div>
 <div class="wrap benefits">
 <article>
 <span class="benefit-symbol"><svg viewBox="0 0 32 34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="m13 11 9 5-9 5z"/></svg></span>
@@ -383,7 +396,7 @@
 <li>
 <div>
 <h3>Put the steps into practice</h3>
-<p>For SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM, use three months of instance access to practise. WMS and OTM include videos only.</p>
+<p>Use your instance access to practise the workflows. WMS and OTM include videos only.</p>
 </div>
 </li>
 <li>
@@ -669,7 +682,7 @@
 </details>
 <details>
 <summary>What does the course fee cover?</summary>
-<p>SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM each cost ₹11,999 + GST and include one year of videos and three months of Fusion instance access. Lifetime study materials are included with SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
+<p>SCM, HCM, Tech + OIC and Financials each cost ₹11,999 + GST and include one year of videos and three months of Fusion instance access. For Manufacturing, PPM and Full Stack, see prices at checkout. Lifetime study materials are included with SCM, HCM, Tech + OIC, Financials and Manufacturing.</p>
 </details>
 <details class="valid-offer">
 <summary>Does ₹11,999 include GST?</summary>
@@ -711,7 +724,7 @@
 <p class="section-kicker">CHOOSE YOUR COURSE. START YOUR ENQUIRY.</p>
 <h2>Your next move starts<br>with one decision.</h2>
 <p class="valid-offer">
-<b>₹11,999 per course + GST</b><br><span class="closing-scope">For SCM, HCM, Tech + OIC, Financials, Manufacturing and PPM</span><br>1 year of videos · 3 months of instance access<br><span>20–31 Dec 2026 · Ends at 11:59 PM IST</span>
+<b>₹11,999 per course + GST</b><br><span class="closing-scope">For SCM, HCM, Tech + OIC and Financials</span><br>1 year of videos · 3 months of instance access<br><span>20–31 Dec 2026 · Ends at 11:59 PM IST</span>
 </p>
 <p class="expired-only">Ask us for the latest course fees.</p>
 <a href="#course-inquiry"><span class="valid-offer">Ask about the offer</span><span class="expired-only">Ask for fees</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">

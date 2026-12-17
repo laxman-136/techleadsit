@@ -62,3 +62,30 @@ $saleFacts = array_column($saleBlocks['FactSet']['facts'],'value','title');
 verify_attribution($saleFacts['Course']==='Oracle Fusion HCM' && $saleFacts['Campaign name']==='Sale Campaign QA' &&
     $saleFacts['Ad name']==='Sale Video QA' && $saleFacts['Ad set / ad group name']==='Sale Ad Set QA', 'Sale alerts show the selected course and captured campaign, ad and ad set.');
 echo "PASS: Sale course, mode, contact permission and attribution reach the existing CRM and Teams formatters.\n";
+
+function wp_get_environment_type() { return $GLOBALS['test_razorpay_environment'] ?? 'production'; }
+function wp_salt($scheme) { return 'isolated-test-salt'; }
+function update_option($option,$value,$autoload=null) {
+    $GLOBALS['test_options'][$option]=$value;
+    return true;
+}
+function wp_remote_retrieve_response_code($response) { return $response['status']; }
+function wp_safe_remote_request($url,$args) {
+    verify_attribution($url==='https://api.razorpay.com/v1/orders?count=1' && $args['method']==='GET', 'The admin check may only read the Razorpay order list.');
+    return [
+        'status'=>$GLOBALS['test_razorpay_status'] ?? 200,
+        'body'=>'{"entity":"collection","items":[]}',
+    ];
+}
+verify_attribution(TLIT_Sale_Payments::connect_test_account('rzp_test_SyntheticExample','SyntheticSecret')==='environment', 'Block the connection configuration on production.');
+$GLOBALS['test_razorpay_environment']='staging';
+verify_attribution(TLIT_Sale_Payments::connect_test_account('rzp_live_SyntheticExample','SyntheticSecret')==='invalid', 'Reject live credentials.');
+verify_attribution(TLIT_Sale_Payments::connect_test_account('rzp_test_SyntheticExample','SyntheticSecret')==='saved', 'Save a verified test connection.');
+$payment_option = get_option(TLIT_Sale_Payments::TEST_OPTION);
+verify_attribution(!str_contains(json_encode($payment_option),'SyntheticSecret') &&
+    TLIT_LP_Leads::secret($payment_option['sealed'])==='SyntheticSecret' &&
+    TLIT_Sale_Payments::check_test_connection(), 'Store the test secret encrypted and check the saved connection.');
+$GLOBALS['test_razorpay_status']=401;
+verify_attribution(TLIT_Sale_Payments::connect_test_account('rzp_test_Different','InvalidSecret')==='connection' &&
+    get_option(TLIT_Sale_Payments::TEST_OPTION)===$payment_option, 'Keep the valid keys when Razorpay rejects a replacement.');
+echo "PASS: Razorpay admin connection checks, encrypted storage and test-only enforcement. No network requests.\n";

@@ -14,6 +14,7 @@ require_once __DIR__.'/conversation-bridge/techleadsit-chat-bridge.php';
 require_once __DIR__.'/digital-marketing-integration/techleadsit-digital-marketing.php';
 require_once __DIR__.'/digital-marketing-integration/wp-render.php';
 require_once __DIR__.'/landing-page-leads/landing-page-leads.php';
+require_once __DIR__.'/landing-page-leads/sale-payments-admin.php';
 require_once __DIR__.'/digital-marketing-integration/v2-render.php';
 require_once __DIR__.'/oracle-fusion-technical-oic-live-demo/route.php';
 
@@ -210,14 +211,29 @@ function techleadsit_route_landing_pages() {
                     exit;
                 }
                 if ($slug === TLIT_LP_Leads::SCM_SALE_SLUG) {
+                    parse_str((string) wp_parse_url($request_uri, PHP_URL_QUERY), $sale_query);
+                    if (array_key_exists('checkout', $sale_query)) {
+                        $variant = is_string($sale_query['checkout']) ? $sale_query['checkout'] : '';
+                        $prices = TLIT_Sale_Payments::prices($variant);
+                        $title = $prices ? TLIT_LP_Leads::course_name($variant) : 'Checkout unavailable';
+                        $test_payments = $prices && TLIT_Sale_Payments::test_ready();
+                        ob_start();
+                        require __DIR__.'/oracle-fusion-scm-sale/checkout.php';
+                        $checkout_html = ob_get_clean();
+                        nocache_headers(); status_header($prices ? 200 : 404); header('Content-Type: text/html; charset=utf-8');
+                        // Checkout loads only the shared attribution collector, with no third-party analytics.
+                        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') echo $checkout_html;
+                        exit;
+                    }
                     $asset_url = esc_url(plugin_dir_url(__FILE__) . $slug . '/');
-                    $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)")~', '$1="'.$asset_url, $html_content);
+                    $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)(?:\?v=[0-9.]+)?")~', '$1="'.$asset_url, $html_content);
                     $options = techleadsit_get_course_options('scm');
                     $config = [
                         'otp' => rest_url('tlit-leads/v1/scm-sale-otp'),
                         'submit' => rest_url('tlit-leads/v1/scm-sale-registration'),
                         'countdownEnabled' => !empty($options['countdown_enabled']),
                         'checkoutEnabled' => (bool) apply_filters('techleadsit_scm_sale_checkout_enabled', false),
+                        'checkoutCourses' => TLIT_Sale_Payments::checkout_urls(),
                     ];
                     $html_content = str_replace('</head>',
                         '<link rel="canonical" href="'.esc_url(home_url('/'.$slug)).'">'.
@@ -1953,6 +1969,8 @@ function techleadsit_get_scm_demo_details() {
 }
 
 add_action('admin_menu', 'techleadsit_add_admin_menu');
+add_action('admin_menu', [TLIT_Sale_Payments_Admin::class, 'register'], 11);
+add_action('admin_post_'.TLIT_Sale_Payments_Admin::ACTION, [TLIT_Sale_Payments_Admin::class, 'handle']);
 function techleadsit_add_admin_menu() {
     add_menu_page(
         'Landing Page Settings',

@@ -299,3 +299,91 @@ check(!is_wp_error($saleSave($international)) && count($GLOBALS['sms'])===$smsCo
 $row = SCM_OTP_Test::$rows[$international['registrationId']];
 check($row['context']===['source'=>'general','otp_verified'=>false] && $row['payload']['page_variant']==='oracle_wms', 'International leads retain their selected course and unverified status.');
 echo "PASS: Sale enquiries save the selected course and tracking with scope-bound OTP or international rules. No real messages sent.\n";
+
+$checkoutSave = static fn($p) => SCM_OTP_Test::scm_sale_checkout(new SCM_Request($p));
+$checkoutLead = array_replace($international, [
+    'registrationId'=>'abcd9876-1111-4111-8111-111111111111', 'course'=>'Full Stack',
+    'phone'=>'+919123456789', 'instanceMonths'=>5, 'amountPaise'=>1, 'payment_page_url'=>'https://example.invalid/',
+]);
+check(is_wp_error($checkoutSave(array_replace($checkoutLead,['course'=>'HCM']))), 'The checkout endpoint is restricted to the three supported courses.');
+check(is_wp_error($saleSave($checkoutLead)), 'The original Indian enquiry endpoint still requires OTP.');
+$smsBeforeCheckout = count($GLOBALS['sms']);
+SCM_OTP_Test::$storageFailure = true;
+check(is_wp_error($checkoutSave($checkoutLead)), 'Do not return checkout if saving the enquiry fails.');
+SCM_OTP_Test::$storageFailure = false;
+foreach (['PPM'=>'oracle_ppm','Manufacturing'=>'oracle_manufacturing','Full Stack'=>'full_stack'] as $course=>$variant) {
+    $candidate = array_replace($checkoutLead, [
+        'course'=>$course, 'registrationId'=>sprintf('ecba1234-1111-4111-8111-%012d', count(SCM_OTP_Test::$rows)),
+    ]);
+    $beforeCapture = count(SCM_OTP_Test::$rows);
+    $saved = $checkoutSave($candidate);
+    check($saved['checkout']===['url'=>home_url('/oracle-fusion-scm-sale?checkout='.$variant)] &&
+        $saved===$checkoutSave($candidate) && count(SCM_OTP_Test::$rows)===$beforeCapture+1,
+        'Return the matching checkout after a deduplicated save.');
+    $row = SCM_OTP_Test::$rows[$candidate['registrationId']];
+    check($row['payload']['page_variant']===$variant && !isset($row['payload']['details']['instance_duration']) &&
+        $row['payload']['tracking']===$tracking && $row['context']['otp_verified']===false &&
+        count($GLOBALS['sms'])===$smsBeforeCheckout,
+        'Checkout captures the course and attribution without accepting a front-end duration or sending SMS.');
+    check(TLIT_Sale_Payments::prices($variant)===[3=>1199900,5=>1399900], 'Use both confirmed base prices for the selected course.');
+}
+check(TLIT_Sale_Payments::prices('oracle_hcm')===[], 'Do not show checkout prices for unsupported courses.');
+$billing = ['country'=>'IN','months'=>5,'address'=>'123 Synthetic Lane','city'=>'Hyderabad','state'=>'Telangana','postal_code'=>'500081'];
+$buyer = array_replace($checkoutLead,['registrationId'=>'ecba4321-1111-4111-8111-111111111111','billing'=>$billing]);
+check(is_wp_error($checkoutSave(array_replace($buyer,['billing'=>array_replace($billing,['postal_code'=>'wrong'])]))), 'Invalid billing details cannot create a checkout lead.');
+check(!is_wp_error($checkoutSave($buyer)), 'Checkout captures valid Indian billing details before payment.');
+$details = SCM_OTP_Test::$rows[$buyer['registrationId']]['payload']['details'];
+check($details['billing_postal_code']==='500081' && $details['billing_address']==='123 Synthetic Lane' &&
+    $details['billing_country']==='India' && $details['instance_duration']==='5 months',
+    'The saved lead retains the actual checkout answers.');
+
+echo "PASS: all three course checkout destinations and both base prices. No SMS or payment requests sent.\n";
+
+// Use synthetic credentials and intercept the Razorpay transport.
+class_alias(SCM_OTP_Test::class, 'TLIT_LP_Leads');
+function wp_get_environment_type() { return $GLOBALS['sale_test_environment'] ?? 'production'; }
+function get_option($name, $default = false) { return $default; }
+function wp_json_encode($data) { return json_encode($data); }
+function wp_remote_retrieve_response_code($response) { return 200; }
+function wp_remote_retrieve_body($response) { return json_encode($response); }
+function wp_safe_remote_request($url, $args) {
+    $GLOBALS['sale_payment_calls'][] = [$url,$args['method']];
+    if ($url==='https://api.razorpay.com/v1/orders' && $args['method']==='POST') {
+        $order = json_decode($args['body'], true);
+        check($order['currency']==='INR' && $order['amount']===1415882, 'Server calculates the 3-month amount with 18% GST.');
+        return ['id'=>'order_Synthetic123','amount'=>$order['amount'],'currency'=>'INR'];
+    }
+    if ($url==='https://api.razorpay.com/v1/payments/pay_Synthetic123' && $args['method']==='GET') {
+        return $GLOBALS['sale_mock_capture'];
+    }
+    throw new RuntimeException('Unmocked payment endpoint');
+}
+check(TLIT_Sale_Payments::india_quote(1399900)===['base'=>1399900,'gst'=>251982,'total'=>1651882], 'Calculate GST in integer paise.');
+putenv('TEST_RAZORPAY_KEY_ID=rzp_test_Synthetic123');
+putenv('TEST_RAZORPAY_SECRET_KEY=OfflineFixtureOnly');
+check(!TLIT_Sale_Payments::test_ready(), 'Production does not expose the test checkout.');
+$GLOBALS['sale_test_environment']='staging';
+$context = TLIT_Sale_Payments::test_context('PPM','LP-12345');
+$request = ['context'=>$context,'months'=>3,'billing_country'=>'IN','amount'=>1];
+check(is_wp_error(TLIT_Sale_Payments::test_order(array_replace($request,['billing_country'=>'US']))), 'Only Indian billing can use the configured GST checkout.');
+check(is_wp_error(TLIT_Sale_Payments::test_order(array_replace($request,['context'=>$context.'x']))), 'Reject an altered context.');
+$bound = TLIT_Sale_Payments::test_context('PPM','LP-12346',5);
+check(is_wp_error(TLIT_Sale_Payments::test_order(array_replace($request,['context'=>$bound]))),
+    'A signed five-month checkout cannot create a three-month order.');
+$order = TLIT_Sale_Payments::test_order($request);
+check($order===TLIT_Sale_Payments::test_order($request) && count($GLOBALS['sale_payment_calls'])===1 &&
+    $order['order_id']==='order_Synthetic123' && $order['amount']===1415882 && !isset($order['secret']),
+    'Reuse test orders and return only public Checkout fields.');
+$verification = ['context'=>$context,'razorpay_order_id'=>$order['order_id'],'razorpay_payment_id'=>'pay_Synthetic123','razorpay_signature'=>'wrong'];
+check(is_wp_error(TLIT_Sale_Payments::verify_test_payment($verification)) && count($GLOBALS['sale_payment_calls'])===1,
+    'Reject a bad signature before requesting payment status.');
+$verification['razorpay_signature']=hash_hmac('sha256','order_Synthetic123|pay_Synthetic123','OfflineFixtureOnly');
+$GLOBALS['sale_mock_capture']=['id'=>'pay_Synthetic123','order_id'=>'order_Synthetic123','amount'=>1415882,'currency'=>'INR','status'=>'authorized'];
+check(is_wp_error(TLIT_Sale_Payments::verify_test_payment($verification)), 'Authorized is different from captured.');
+$GLOBALS['sale_mock_capture']['status']='captured';
+check(TLIT_Sale_Payments::verify_test_payment($verification)===['success'=>true] &&
+    TLIT_Sale_Payments::verify_test_payment($verification)===['success'=>true] && count($GLOBALS['sale_payment_calls'])===3,
+    'Verify a matching captured test payment once.');
+putenv('TEST_RAZORPAY_KEY_ID');
+putenv('TEST_RAZORPAY_SECRET_KEY');
+echo "PASS: test-only order creation, GST, retries, signature and capture checks with mocked Razorpay.\n";

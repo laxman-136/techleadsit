@@ -51,6 +51,10 @@
     const response = get(".response");
     const offersStep = get('#course-offers-step');
     const stepLabels = Array.from(get('.enrollment-steps').children);
+    const checkoutCourses = config?.checkoutCourses || {};
+    const checkoutURL = value => Object.hasOwn(checkoutCourses, value) ? checkoutCourses[value] : '';
+    const isCourseCheckout = () => Boolean(checkoutURL(course.value));
+
     function setFormStep(step) {
       form.hidden = step === 2;
       offersStep.hidden = step !== 2;
@@ -299,7 +303,8 @@
       detailsStep.hidden = detailsStep.disabled = Boolean(challenge);
       verification.hidden = verification.disabled = !challenge;
       submit.disabled = busy;
-      const label = challenge ? 'Verify and continue' : 'Next';
+      const label = challenge ? 'Verify and continue' : isCourseCheckout()
+        ? 'Continue to checkout' : 'Next';
       submit.querySelectorAll('span[class]').forEach(span => span.textContent = label);
       const seconds = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
       resend.disabled = busy || seconds > 0;
@@ -318,16 +323,23 @@
       const more=["WMS","OTM"].includes(c);
       const videoOnly=["WMS","OTM"].includes(c);
       const help=c==="Help me choose";
+      const hasPlans = isCourseCheckout();
+      for (const control of [name, phone, form.elements.email, form.elements.consent]) {
+        control.disabled = hasPlans;
+        control.closest('label').hidden = hasPlans;
+      }
+      get('.form-policies').hidden = hasPlans;
+      get('.enrollment-steps').hidden = hasPlans;
       const idx=featured.indexOf(c);
       if(idx>=0&&idx!==active)showCard(idx);
       response.textContent="";
-      get("#form-heading").textContent=more?"Ask about "+c:help?"Find a course":"Enquire Now";
-      get("#form-description").textContent=videoOnly?c+" includes recorded videos only. Instance access is not included. Call +91 81253 23232 for pricing and video access details.":c==="PPM"?"Oracle Fusion PPM: ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":help?"Tell our team about your experience and the work you want to do.":idx>=0?"Oracle Fusion "+c+": ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":"Choose your course to get the fee, access details and steps to enroll.";
-      if (salePhase(Date.now()) === 'ended' && !more && !help) {
+      get("#form-heading").textContent=hasPlans?"Get course access":more?"Ask about "+c:help?"Find a course":"Enquire Now";
+      get("#form-description").textContent=videoOnly?c+" includes recorded videos only. Instance access is not included. Call +91 81253 23232 for pricing and video access details.":hasPlans?"Choose your access plan and enter your details at checkout.":help?"Tell our team about your experience and the work you want to do.":idx>=0?"Oracle Fusion "+c+": ₹11,999 + GST, including 1 year of video access and 3 months of instance access.":"Choose your course to get the fee, access details and steps to enroll.";
+      if (salePhase(Date.now()) === 'ended' && !more && !help && !hasPlans) {
         get('#form-description').textContent = 'Ask our team for current fees and access details.';
       }
-      get("#form-sale-terms").hidden=more||help;
-      get(".offer-urgency").hidden=more||help;
+      get("#form-sale-terms").hidden=more||help||hasPlans;
+      get(".offer-urgency").hidden=more||help||hasPlans;
       updateVerification();
     }
     get('.offers-back').addEventListener('click',()=>{
@@ -338,6 +350,10 @@
     formLabels();
     course.addEventListener('change', () => { resetEnquiry(); savedReceipt = null; formLabels(); });
     function openEnquiry(trigger, selectedCourse) {
+      if (checkoutURL(selectedCourse)) {
+        location.assign(checkoutURL(selectedCourse));
+        return;
+      }
       if (!busy && selectedCourse !== undefined && course.value !== selectedCourse) {
         resetEnquiry();
         savedReceipt = null;
@@ -360,7 +376,7 @@
       }
       if(challenge) otp.focus({preventScroll:true});
       else if(!offersStep.hidden)get('#form-heading').focus({preventScroll:true});
-      else if(!onPhone.matches)name.focus({preventScroll:true});
+      else if(!onPhone.matches)(isCourseCheckout() ? course : name).focus({preventScroll:true});
       else enquiryDialog.querySelector('.enquiry-dialog-close').focus({preventScroll:true});
     }
     function sizeEnquiry(){
@@ -391,6 +407,7 @@
       link.addEventListener('click',event=>{event.preventDefault();openEnquiry(link);});
     });
     root.querySelectorAll('[data-course]').forEach(button=>{
+      if (checkoutURL(button.dataset.course)) return;
       button.setAttribute('aria-haspopup','dialog');
       button.setAttribute('aria-controls','enrollment-dialog');
     });
@@ -404,8 +421,17 @@
     });
     async function postEnquiry(sendOtp, resending = false) {
       if (busy) return;
-      if (!config?.otp || !config?.submit) {
-        response.textContent = 'The enquiry form is unavailable. Please call +91 81253 23232.';
+      const endpoint = sendOtp ? config?.otp : config?.submit;
+      if (!endpoint) {
+        response.replaceChildren();
+        if (location.protocol === 'file:') {
+          const preview = document.createElement('a');
+          preview.href = 'http://127.0.0.1:9400/oracle-fusion-scm-sale#course-inquiry';
+          preview.textContent = 'Open the WordPress preview';
+          response.append('This HTML preview cannot submit the form. ', preview, '.');
+        } else {
+          response.textContent = 'The form could not connect to checkout. Reload the page and try again.';
+        }
         return;
       }
       busy = true;
@@ -418,7 +444,7 @@
              registrationId: enquiry.registrationId, source: enquiry.source, intent: enquiry.intent,
              course: enquiry.course, consent: enquiry.consent, website: enquiry.website}
           : {...enquiry, ...(challenge ? {challenge, otp: otp.value} : {})};
-        const request = await fetch(sendOtp ? config.otp : config.submit, {
+        const request = await fetch(endpoint, {
           method: 'POST', credentials: 'same-origin',
           headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload),
         });
@@ -478,6 +504,10 @@
     form.addEventListener('submit', event => {
       event.preventDefault();
       if (busy) return;
+      if (isCourseCheckout()) {
+        location.assign(checkoutURL(course.value));
+        return;
+      }
       if (challenge) {
         postEnquiry(false);
         return;

@@ -15,9 +15,18 @@ trait TLIT_LP_API {
         register_rest_route('tlit-leads/v1','/scm-training-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_training_registration']]);
         register_rest_route('tlit-leads/v1','/scm-sale-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_otp']]);
         register_rest_route('tlit-leads/v1','/scm-sale-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_registration']]);
+        register_rest_route('tlit-leads/v1','/scm-sale-checkout',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_checkout']]);
+        register_rest_route('tlit-leads/v1','/scm-sale-test-order',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_test_order']]);
+        register_rest_route('tlit-leads/v1','/scm-sale-test-verify',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_sale_test_verify']]);
         register_rest_route('tlit-leads/v1','/scm-event-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_otp']]);
         register_rest_route('tlit-leads/v1','/scm-event-registration',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_event_registration']]);
         register_rest_route('tlit-leads/v1','/scm-otp',['methods'=>'POST','permission_callback'=>[__CLASS__,'permission'],'callback'=>[__CLASS__,'scm_otp']]);
+    }
+    static function scm_sale_test_order($request) {
+        return TLIT_Sale_Payments::test_order(self::body($request));
+    }
+    static function scm_sale_test_verify($request) {
+        return TLIT_Sale_Payments::verify_test_payment(self::body($request));
     }
     static function draft($request) {
         $p=self::body($request);

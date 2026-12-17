@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/sale-payments.php';
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
@@ -7,7 +8,7 @@ trait TLIT_LP_SCM_OTP {
     const SCM_SALE_COURSES = [
         'SCM' => 'oracle_scm', 'HCM' => 'oracle_hcm',
         'Tech + OIC' => 'oracle_oic', 'Financials' => 'oracle_financials',
-        'Manufacturing' => 'oracle_manufacturing', 'PPM' => 'oracle_ppm',
+        'Manufacturing' => 'oracle_manufacturing', 'PPM' => 'oracle_ppm', 'Full Stack' => 'full_stack',
         'WMS' => 'oracle_wms', 'OTM' => 'oracle_otm',
         'Help me choose' => 'oracle_course_guidance',
     ];
@@ -46,7 +47,14 @@ trait TLIT_LP_SCM_OTP {
     }
 
     static function scm_sale_registration($request) {
-        $form = self::body($request);
+        return self::scm_sale_capture(self::body($request), false);
+    }
+
+    static function scm_sale_checkout($request) {
+        return self::scm_sale_capture(self::body($request), true);
+    }
+
+    private static function scm_sale_capture(array $form, bool $hosted_checkout) {
         $name = self::clean($form['name'] ?? '', 81);
         $phone = self::scm_event_phone($form);
         $email = $form['email'] ?? '';
@@ -58,20 +66,43 @@ trait TLIT_LP_SCM_OTP {
             !is_string($id) || !preg_match('/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/Di', $id)) {
             return self::error('Please check your contact details, course selection and permission to contact you.');
         }
+        if ($hosted_checkout && !isset(TLIT_Sale_Payments::COURSES[$course])) {
+            return self::error('Choose a course available for online checkout.');
+        }
+        $billing = [];
+        if ($hosted_checkout && array_key_exists('billing', $form)) {
+            $billing = TLIT_Sale_Payments::billing_details($form['billing']);
+            if ($billing === null) { return self::error('Enter your Indian billing address and choose an access option.'); }
+        }
         $payload = [
             'request_id' => $id, 'name' => $name, 'email' => $email, 'phone' => $phone,
             'page_variant' => self::SCM_SALE_COURSES[$course], 'submission_url' => home_url('/'.self::SCM_SALE_SLUG),
             'tracking' => TLIT_Attribution::normalize($form),
             'consent_text' => 'Tech Leads IT may contact me about this enquiry.',
-            'details' => [
+            'details' => $billing + [
                 'event' => 'Oracle Fusion Year-End Sale', 'course_of_interest' => $course,
                 'contact_permission' => 'Granted for this enquiry', 'form_location' => $placement,
             ],
         ];
         $source = $placement === 'inline' ? 'general' : 'popup';
-        $result = self::scm_save_course_enquiry($form, $payload, $source, self::SCM_SALE_SLUG);
+        if ($hosted_checkout) {
+            if (!self::rate('scm-sale-checkout-'.($_SERVER['REMOTE_ADDR'] ?? ''), 20, 3600) ||
+                !self::rate('scm-sale-checkout-phone-'.self::scm_otp_phone_key($phone), 6, 600)) {
+                return self::error('Too many requests. Please try again later.', 429);
+            }
+            $payload['details']['phone_verification'] = 'Not verified — Razorpay checkout enquiry';
+            $result = self::ingest($payload, ['source' => $source, 'otp_verified' => false]);
+        } else {
+            $result = self::scm_save_course_enquiry($form, $payload, $source, self::SCM_SALE_SLUG);
+        }
         if (is_wp_error($result)) { return $result; }
-        return ['success' => true, 'registrationId' => $id, 'receipt' => $result['receipt']];
+        $response = ['success' => true, 'registrationId' => $id, 'receipt' => $result['receipt']];
+        if ($hosted_checkout && ($url = TLIT_Sale_Payments::checkout_url($course))) {
+            $context = TLIT_Sale_Payments::test_context($course, $result['receipt'], $billing ? $form['billing']['months'] : 0);
+            $response['checkout'] = ['url' => $url];
+            if ($context !== null) { $response['checkout']['test_context'] = $context; }
+        }
+        return $response;
     }
 
     static function scm_training_registration($request) {
