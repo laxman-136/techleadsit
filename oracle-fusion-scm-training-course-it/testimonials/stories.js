@@ -9,7 +9,7 @@
     ['Manohar','manohar',15,'From EEE to SCM consulting'],
     ['Sai Kiran','sai-kiran',4,'Preparing for interviews'],
     ['Daniel','daniel',9,'Landing an SCM analyst role'],
-    ['Mani','mani',null,'12 years in procurement','mani-poster.webp'],
+    ['Mani','mani',null,'12 years in procurement','mani-poster.webp?v=50'],
     ['Bashir Ahmad','bashir-ahmad',3,'Choosing SCM training']
   ];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
