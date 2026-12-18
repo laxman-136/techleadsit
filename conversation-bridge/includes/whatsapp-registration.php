@@ -1,6 +1,7 @@
 <?php
 /** Registration receipts through Wati. No CRM qualification or historical sends. */
 if (!defined('ABSPATH')) { exit; }
+require_once __DIR__.'/self-paced.php';
 
 final class TLIT_CB_WhatsApp_Registration {
     const OPTION = 'tlit_cb_whatsapp_registration';
@@ -121,7 +122,8 @@ final class TLIT_CB_WhatsApp_Registration {
         return $next;
     }
     public static function eligible($lead) {
-        return is_object($lead) && in_array($lead->source ?? '', array('general','popup','brochure','chatbot_brochure'), true)
+        return is_object($lead) && !TLIT_CB_Self_Paced::matches($lead)
+            && in_array($lead->source ?? '', array('general','popup','brochure','chatbot_brochure'), true)
             && trim((string)$lead->name)!=='' && TLIT_LP_Leads::canonical_phone($lead->phone)!=='';
     }
     private static function phone_hash($lead) { return hash_hmac('sha256',TLIT_LP_Leads::canonical_phone($lead->phone),wp_salt('auth')); }

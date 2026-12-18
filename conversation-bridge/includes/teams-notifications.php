@@ -2,6 +2,7 @@
 /** Automatic new-lead alerts. This service never qualifies leads or calls TeleCRM. */
 if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/attribution.php';
+require_once __DIR__.'/self-paced.php';
 
 final class TLIT_Teams_Notifications {
     const OPTION='tlit_teams_notifications';
@@ -113,7 +114,7 @@ final class TLIT_Teams_Notifications {
     public static function form_saved($id) {
         try {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return; }
-            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot') { return; }
+            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return; }
             $data=json_decode($row->payload,true)?:array();
             $conversation_id=(int)($data['details']['conversation_id']??0);
             if($row->source==='chatbot_brochure'&&$conversation_id>0) { self::chat_saved($conversation_id);return; }
@@ -128,7 +129,7 @@ final class TLIT_Teams_Notifications {
         try {
             if(!self::enabled('dropoff')||!is_callable(array('TLIT_LP_Leads','get_draft'))) { return; }
             $row=TLIT_LP_Leads::get_draft((int)$id);
-            if(!$row||($row->lifecycle_status??'')==='verified'||trim((string)($row->name??''))===''||self::canonical_phone((string)($row->phone??''))==='') { return; }
+            if(!$row||TLIT_CB_Self_Paced::matches($row)||($row->lifecycle_status??'')==='verified'||trim((string)($row->name??''))===''||self::canonical_phone((string)($row->phone??''))==='') { return; }
             if(!wp_next_scheduled('tlit_teams_dropoff_check',array((int)$id))) { wp_schedule_single_event(time()+self::DROPOFF_SECONDS,'tlit_teams_dropoff_check',array((int)$id)); }
             self::$queued=true;
         } catch(Throwable $error) { update_option('tlit_teams_queue_error',1,false); }
@@ -137,7 +138,7 @@ final class TLIT_Teams_Notifications {
         try {
             if(!self::enabled('dropoff')||!is_callable(array('TLIT_LP_Leads','get_draft'))) { return; }
             $row=TLIT_LP_Leads::get_draft((int)$id);
-            if(!$row||($row->lifecycle_status??'')==='verified'||trim((string)($row->name??''))===''||self::canonical_phone((string)($row->phone??''))==='') { return; }
+            if(!$row||TLIT_CB_Self_Paced::matches($row)||($row->lifecycle_status??'')==='verified'||trim((string)($row->name??''))===''||self::canonical_phone((string)($row->phone??''))==='') { return; }
             $started=self::options()['dropoffs_started_at']??'';
             if($started===''||(string)$row->updated_at<$started) { return; }
             $last=strtotime((string)$row->updated_at.' UTC');$due=($last===false?time():$last)+self::DROPOFF_SECONDS;
@@ -173,7 +174,7 @@ final class TLIT_Teams_Notifications {
     public static function lead($type,$id) {
         if($type==='form') {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return null; }
-            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot') { return null; }
+            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return null; }
             $data=TLIT_LP_Leads::read_payload($row);$tracking=$data['tracking']??array();
             $lead=array('reference'=>'LP-'.$id,'event'=>'form','name'=>$row->name,'phone'=>$row->phone,'email'=>$row->email,'goal'=>$data['goal']??'','variant'=>$row->page_variant,'source'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'page'=>$row->submission_url,'created'=>$row->created_at,'verified'=>!empty($row->otp_verified),'language'=>$data['details']['preferred_language']??'','tracking'=>$tracking,'url'=>admin_url('admin.php?page=tlit-landing-leads&lead='.$id));
             if($row->page_variant==='oracle_financials') $lead['bant']=tlit_financials_bant_fields($data['details']??array());
@@ -186,7 +187,7 @@ final class TLIT_Teams_Notifications {
         } elseif($type==='dropoff') {
             if(!is_callable(array('TLIT_LP_Leads','get_draft'))) { return null; }
             $row=TLIT_LP_Leads::get_draft($id);
-            if(!$row||($row->lifecycle_status??'')==='verified') { return null; }
+            if(!$row||TLIT_CB_Self_Paced::matches($row)||($row->lifecycle_status??'')==='verified') { return null; }
             $started=self::options()['dropoffs_started_at']??'';
             if($started===''||(string)$row->updated_at<$started) { return null; }
             $last=strtotime((string)$row->updated_at.' UTC');
@@ -246,7 +247,7 @@ final class TLIT_Teams_Notifications {
         $patch=array('state'=>'uncertain','last_error'=>'Delivery could not be confirmed. Check the flow run history before retrying.','updated_at'=>$now);
         try {
             $url=self::endpoint();$lead=self::lead($job['entity_type'],(int)$job['entity_id']);
-            if(!$lead) { $patch['state']='cancelled';$patch['last_error']='The contact is missing or no longer has a valid mobile number.'; }
+            if(!$lead) { $patch['state']='cancelled';$patch['last_error']='The contact is no longer eligible for Teams alerts.'; }
             elseif(!self::enabled($job['entity_type'])||$url===''||!hash_equals($job['endpoint_key'],self::endpoint_key($url))) { $patch['state']='held';$patch['last_error']='Settings changed or alerts were disabled. Review before retrying.'; }
             else {
                 if(class_exists('TLIT_CB_Team_Access')) {
@@ -280,15 +281,16 @@ final class TLIT_Teams_Notifications {
     public static function repair_queue() {
         global $wpdb;$o=self::options();$table=self::table();$ok=true;
         if(empty($o['enabled'])||self::endpoint()==='') { return; }
+        $excluded=TLIT_CB_Self_Paced::condition();
         if(!empty($o['forms'])&&isset($o['forms_after_id'])&&is_callable(array('TLIT_LP_Leads','table'))) {
             $leads=TLIT_LP_Leads::table();
-            $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND (l.source IN ('general','popup','brochure') OR (l.source='chatbot_brochure' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.payload,'$.details.conversation_id')),'') NOT REGEXP '^[1-9][0-9]*$')) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['forms_after_id']));
+            $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND (l.source IN ('general','popup','brochure') OR (l.source='chatbot_brochure' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.payload,'$.details.conversation_id')),'') NOT REGEXP '^[1-9][0-9]*$')) AND NOT ($excluded) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['forms_after_id']));
             if($wpdb->last_error!=='') { $ok=false; }
             else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
         }
         if(!empty($o['forms'])&&!empty($o['dropoffs_started_at'])&&is_callable(array('TLIT_LP_Leads','draft_table'))) {
             $drafts=TLIT_LP_Leads::draft_table();
-            $ids=$wpdb->get_col($wpdb->prepare("SELECT d.id FROM $drafts d LEFT JOIN $table n ON n.identity_key=CONCAT('FD-',d.id) WHERE d.updated_at>=%s AND d.updated_at<=%s AND d.lifecycle_status<>'verified' AND d.name<>'' AND d.phone REGEXP '^[+][1-9][0-9]{6,14}$' AND n.id IS NULL ORDER BY d.id ASC LIMIT 25",$o['dropoffs_started_at'],gmdate('Y-m-d H:i:s',time()-self::DROPOFF_SECONDS)));
+            $ids=$wpdb->get_col($wpdb->prepare("SELECT d.id FROM $drafts d LEFT JOIN $table n ON n.identity_key=CONCAT('FD-',d.id) WHERE d.updated_at>=%s AND d.updated_at<=%s AND d.lifecycle_status<>'verified' AND d.name<>'' AND d.phone REGEXP '^[+][1-9][0-9]{6,14}$' AND NOT ($excluded) AND n.id IS NULL ORDER BY d.id ASC LIMIT 25",$o['dropoffs_started_at'],gmdate('Y-m-d H:i:s',time()-self::DROPOFF_SECONDS)));
             if($wpdb->last_error!=='') { $ok=false; }
             else { foreach($ids as $id) { if(!self::queue('dropoff',(int)$id)) { $ok=false; } } }
         }

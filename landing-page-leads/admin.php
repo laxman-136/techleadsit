@@ -54,10 +54,18 @@ final class TLIT_LP_Admin {
             wp_enqueue_style('tlit-lp-sync',plugin_dir_url(__FILE__).'sync-feedback.css',array(),'1.0.0');
             wp_enqueue_script('tlit-lp-sync',plugin_dir_url(__FILE__).'sync-feedback.js',array(),'1.0.3',true);
         }
-        $view = self::input('view');$dropoffs=$view==='dropoffs';
+        $dropoffs = self::input('view') === 'dropoffs';
+        $id = $dropoffs ? 0 : absint(self::input('lead'));
+        $lead = $id ? TLIT_LP_Leads::get($id) : null;
+        $self_paced = !$dropoffs && ($lead ? TLIT_CB_Self_Paced::matches($lead) : self::input('page') === TLIT_CB_Self_Paced::PAGE);
+        $section = $self_paced ? array('page'=>TLIT_CB_Self_Paced::PAGE) : array();
+        $title = $self_paced ? 'Self-paced leads' : 'Landing page leads';
+        $description = $self_paced
+            ? 'Oracle Fusion year-end sale enquiries. Teams alerts and WhatsApp confirmations are disabled for these submissions.'
+            : 'Review, call and qualify enquiries before syncing with TeleCRM.';
         $is_light_theme=isset($_COOKIE['tlit_bridge_theme'])&&$_COOKIE['tlit_bridge_theme']==='light';
-        echo '<div class="wrap lp-workspace'.($is_light_theme?' is-light':'').'" data-tlit-theme-root><script>(function(r){try{if(localStorage.getItem("tlit_bridge_theme")==="light"){r.classList.add("is-light");r.dataset.theme="light";}}catch(e){}})(document.currentScript.parentElement);</script><header class="lp-header"><div><p class="lp-eyebrow">TECH LEADS IT / COUNSELLOR WORKSPACE</p><h1>'.($dropoffs?'Form progress &amp; drop-offs':'Landing page leads').'</h1><p>'.($dropoffs?'See every saved form journey, its latest completed step and OTP outcome.':'Every enquiry in one place. Review, call and qualify before syncing with TeleCRM.').'</p></div><div class="lp-header-tools"><span class="lp-private"><span class="dashicons dashicons-lock" aria-hidden="true"></span> Private workspace</span><button type="button" class="tlit-cb-theme-toggle" data-tlit-theme-toggle aria-pressed="false" aria-label="Switch to light theme" title="Switch to light theme"><span aria-hidden="true"></span></button></div></header>';
-        echo '<nav class="lp-tabs" data-tlit-tabbar aria-label="Bridge sections"><span class="tlit-tab-indicator" data-tlit-tab-indicator aria-hidden="true"></span><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge&view=dashboard')).'">Dashboard</a><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge')).'">Conversations</a><a class="'.(!$dropoffs?'is-active':'').'" href="'.esc_url(self::url()).'"'.(!$dropoffs?' aria-current="page"':'').'>Landing page leads</a><a class="'.($dropoffs?'is-active':'').'" href="'.esc_url(self::url(array('view'=>'dropoffs'))).'"'.($dropoffs?' aria-current="page"':'').'>Form drop-offs</a><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge&view=integrations')).'">Integrations</a></nav>';
+        echo '<div class="wrap lp-workspace'.($is_light_theme?' is-light':'').'" data-tlit-theme-root><script>(function(r){try{if(localStorage.getItem("tlit_bridge_theme")==="light"){r.classList.add("is-light");r.dataset.theme="light";}}catch(e){}})(document.currentScript.parentElement);</script><header class="lp-header"><div><p class="lp-eyebrow">TECH LEADS IT / COUNSELLOR WORKSPACE</p><h1>'.($dropoffs?'Form progress &amp; drop-offs':$title).'</h1><p>'.($dropoffs?'See every saved form journey, its latest completed step and OTP outcome.':$description).'</p></div><div class="lp-header-tools"><span class="lp-private"><span class="dashicons dashicons-lock" aria-hidden="true"></span> Private workspace</span><button type="button" class="tlit-cb-theme-toggle" data-tlit-theme-toggle aria-pressed="false" aria-label="Switch to light theme" title="Switch to light theme"><span aria-hidden="true"></span></button></div></header>';
+        echo '<nav class="lp-tabs" data-tlit-tabbar aria-label="Bridge sections"><span class="tlit-tab-indicator" data-tlit-tab-indicator aria-hidden="true"></span><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge&view=dashboard')).'">Dashboard</a><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge')).'">Conversations</a><a class="'.(!$dropoffs && !$self_paced?'is-active':'').'" href="'.esc_url(self::url()).'"'.(!$dropoffs && !$self_paced?' aria-current="page"':'').'>Landing page leads</a><a class="'.($self_paced?'is-active':'').'" href="'.esc_url(self::url(array('page'=>TLIT_CB_Self_Paced::PAGE))).'"'.($self_paced?' aria-current="page"':'').'>Self-paced leads</a><a class="'.($dropoffs?'is-active':'').'" href="'.esc_url(self::url(array('view'=>'dropoffs'))).'"'.($dropoffs?' aria-current="page"':'').'>Form drop-offs</a><a href="'.esc_url(admin_url('admin.php?page=tlit-chat-bridge&view=integrations')).'">Integrations</a></nav>';
         $notice = self::input('notice');
         $notices = array('saved'=>'Your review has been saved. Check the TeleCRM sync status for the result.','configuration_checked'=>'The existing connection is available. Authentication is confirmed during an actual qualified lead sync.');
         if (isset($notices[$notice])) { echo '<div class="lp-notice" role="status">'.esc_html($notices[$notice]).'</div>'; }
@@ -75,26 +83,28 @@ final class TLIT_LP_Admin {
                 self::dropoffs();
                 echo '</div>';
             }
-        } elseif ($id = absint(self::input('lead'))) { self::detail($id); }
-        else { self::inbox(); }
+        } elseif ($id) { self::detail($id, $lead, $section); }
+        else { self::inbox($section); }
         echo '</div>';
     }
-    private static function inbox() {
-        $filters = self::filters(); $page = max(1,absint(self::input('paged')));
+    private static function inbox($section) {
+        $self_paced = !empty($section);
+        $filters = $section + self::filters(); $page = max(1,absint(self::input('paged')));
         $result = TLIT_LP_Leads::query($filters,$page,25);
         if (is_wp_error($result)) { echo '<div class="lp-panel"><h2>Leads could not be loaded</h2><p>Please refresh or check the database connection.</p></div>'; return; }
         $rows = $result['rows']; $total = (int)$result['total'];
         echo '<section class="lp-panel lp-inbox"><div class="lp-panel-header"><div><h2>Lead inbox <span class="lp-count">'.(int)$total.'</span></h2><p>Newest enquiries first. Page and form source stay attached to every lead.</p></div><a class="button" href="'.esc_url(self::export_url($filters)).'">Download filtered leads ↓</a></div>';
-        echo '<form method="get" class="lp-filters"><input type="hidden" name="page" value="tlit-landing-leads"><label class="lp-search">Search leads<input type="search" name="search" placeholder="Name, email or phone" value="'.esc_attr($filters['search']??'').'"></label>';
-        self::select('page_variant','Landing page',self::variants(),$filters['page_variant']??'','All versions');
+        echo '<form method="get" class="lp-filters"><input type="hidden" name="page" value="'.esc_attr($section['page'] ?? 'tlit-landing-leads').'"><label class="lp-search">Search leads<input type="search" name="search" placeholder="Name, email or phone" value="'.esc_attr($filters['search']??'').'"></label>';
+        $variants = $self_paced ? array_intersect_key(self::variants(), array_flip(TLIT_LP_Leads::SCM_SALE_COURSES)) : self::variants();
+        self::select('page_variant',$self_paced?'Course':'Landing page',$variants,$filters['page_variant']??'',$self_paced?'All courses':'All versions');
         self::select('source','Form type',TLIT_LP_Leads::labels(),$filters['source']??'','All forms');
         self::select('lead_status','Qualification',TLIT_LP_Leads::statuses(),$filters['lead_status']??'','All leads');
         self::select('crm_status','TeleCRM',self::crm_states(),$filters['crm_status']??'','All deliveries');
-        echo '<label>From (IST)<input type="date" name="from" value="'.esc_attr($filters['from']??'').'"></label><label>To (IST)<input type="date" name="to" value="'.esc_attr($filters['to']??'').'"></label><label>UTM source<input name="utm_source" placeholder="e.g. google" value="'.esc_attr($filters['utm_source']??'').'"></label><label>UTM campaign<input name="utm_campaign" placeholder="Campaign name" value="'.esc_attr($filters['utm_campaign']??'').'"></label><div class="lp-filter-actions"><button class="button button-primary">Apply filters</button><a href="'.esc_url(self::url()).'">Reset</a></div></form>';
-        echo '<div class="lp-table-scroll"><table class="lp-table"><thead><tr><th>Learner</th><th>Page &amp; form</th><th>Campaign</th><th>Qualification</th><th>TeleCRM</th><th>Received (IST)</th><th><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
+        echo '<label>From (IST)<input type="date" name="from" value="'.esc_attr($filters['from']??'').'"></label><label>To (IST)<input type="date" name="to" value="'.esc_attr($filters['to']??'').'"></label><label>UTM source<input name="utm_source" placeholder="e.g. google" value="'.esc_attr($filters['utm_source']??'').'"></label><label>UTM campaign<input name="utm_campaign" placeholder="Campaign name" value="'.esc_attr($filters['utm_campaign']??'').'"></label><div class="lp-filter-actions"><button class="button button-primary">Apply filters</button><a href="'.esc_url(self::url($section)).'">Reset</a></div></form>';
+        echo '<div class="lp-table-scroll"><table class="lp-table"><thead><tr><th>Learner</th><th>'.($self_paced?'Course':'Page').' &amp; form</th><th>Campaign</th><th>Qualification</th><th>TeleCRM</th><th>Received (IST)</th><th><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
         foreach ($rows as $row) {
             $row = (array)$row; $data = json_decode($row['payload'],true) ?: array(); $tracking = $data['tracking']??array();
-            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url(array('lead'=>$row['id']))).'">'.esc_html($row['name']).'</a><span>'.esc_html($row['phone']).'</span><span>'.esc_html($row['email']).'</span></td><td><strong>'.esc_html(self::variants()[$row['page_variant']??'']??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row['source']]??$row['source']).'</span><small>LP-'.(int)$row['id'].'</small></td><td><strong>'.esc_html($tracking['utm_source']??'').'</strong><span>'.esc_html(($tracking['utm_campaign']??'') ?: 'No campaign recorded').'</span><small>'.esc_html($tracking['utm_medium']??'').'</small></td><td>'.self::badge($row['lead_status']??'new',TLIT_LP_Leads::statuses()[$row['lead_status']??'new']??'New').'</td><td>'.self::badge($row['crm_status'],self::crm_states()[$row['crm_status']]??$row['crm_status']).'</td><td><time>'.esc_html(self::date($row['created_at'])).'</time></td><td><a class="button" href="'.esc_url(self::url(array('lead'=>$row['id']))).'">Review →</a></td></tr>';
+            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">'.esc_html($row['name']).'</a><span>'.esc_html($row['phone']).'</span><span>'.esc_html($row['email']).'</span></td><td><strong>'.esc_html(self::variants()[$row['page_variant']??'']??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row['source']]??$row['source']).'</span><small>LP-'.(int)$row['id'].'</small></td><td><strong>'.esc_html($tracking['utm_source']??'').'</strong><span>'.esc_html(($tracking['utm_campaign']??'') ?: 'No campaign recorded').'</span><small>'.esc_html($tracking['utm_medium']??'').'</small></td><td>'.self::badge($row['lead_status']??'new',TLIT_LP_Leads::statuses()[$row['lead_status']??'new']??'New').'</td><td>'.self::badge($row['crm_status'],self::crm_states()[$row['crm_status']]??$row['crm_status']).'</td><td><time>'.esc_html(self::date($row['created_at'])).'</time></td><td><a class="button" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">Review →</a></td></tr>';
         }
         if (!$rows) { echo '<tr><td colspan="7" class="lp-empty"><h3>No leads found</h3><p>Try another date range or clear the filters. New form submissions will appear here automatically.</p></td></tr>'; }
         echo '</tbody></table></div><footer class="lp-pagination"><span>'.esc_html(number_format_i18n($total)).' matching leads · 25 per page</span><nav aria-label="Lead pages">';
@@ -169,11 +179,12 @@ final class TLIT_LP_Admin {
         echo '<p id="lp-notes-help" class="lp-help">'.($can_sync?'Save the selected qualification and call notes together. Call notes appear first in TeleCRM Remarks.':'Save the selected qualification and call notes together. New and Junk Lead stay in WordPress.').'</p>';
         echo '<div class="lp-review-actions"><button type="submit" class="button button-primary lp-full">'.($can_sync?'Save review &amp; sync lead':'Save review').'</button></div>';
     }
-    private static function detail($id) {
-        $lead = TLIT_LP_Leads::get($id);
+    private static function detail($id, $lead = null, $section = array()) {
+        $lead = $lead ?? TLIT_LP_Leads::get($id);
+        $self_paced = !empty($section);
         if (!$lead || is_wp_error($lead)) { echo '<div class="lp-panel"><h2>Lead not found</h2></div>'; return; }
         $lead = (array)$lead; $data = TLIT_LP_Leads::read_payload($lead);
-        echo '<p><a href="'.esc_url(self::url()).'">← Back to leads</a></p><div class="lp-detail-heading"><div><p class="lp-eyebrow">LANDING PAGE LEAD / LP-'.(int)$id.'</p><h2>'.esc_html($lead['name']).'</h2><p>Received '.esc_html(self::date($lead['created_at'])).'</p></div><a class="button" href="'.esc_url(self::export_url(array('lead'=>$id))).'">Download lead CSV ↓</a></div><div class="lp-review-grid"><div><section class="lp-panel"><h3>Contact details</h3><div class="lp-contact"><a href="tel:'.esc_attr($lead['phone']).'">'.esc_html($lead['phone']).' ↗</a>';
+        echo '<p><a href="'.esc_url(self::url($section)).'">← Back to '.($self_paced?'self-paced leads':'leads').'</a></p><div class="lp-detail-heading"><div><p class="lp-eyebrow">'.($self_paced?'SELF-PACED LEAD':'LANDING PAGE LEAD').' / LP-'.(int)$id.'</p><h2>'.esc_html($lead['name']).'</h2><p>Received '.esc_html(self::date($lead['created_at'])).'</p></div><a class="button" href="'.esc_url(self::export_url($section + array('lead'=>$id))).'">Download lead CSV ↓</a></div><div class="lp-review-grid"><div><section class="lp-panel"><h3>Contact details</h3><div class="lp-contact"><a href="tel:'.esc_attr($lead['phone']).'">'.esc_html($lead['phone']).' ↗</a>';
         if ($lead['email'] !== '') { echo '<a href="mailto:'.esc_attr($lead['email']).'">'.esc_html($lead['email']).'</a>'; }
         echo '</div>';
         $conversation_id = absint($data['details']['conversation_id']??0);

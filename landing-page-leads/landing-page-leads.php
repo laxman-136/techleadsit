@@ -499,6 +499,8 @@ final class TLIT_LP_Leads {
     }
     static function filters($input=null) {
         global $wpdb;$input=is_array($input)?$input:wp_unslash($_GET);$sql=' WHERE 1=1';$values=[];
+        $self_paced = ($input['page'] ?? '') === TLIT_CB_Self_Paced::PAGE;
+        $sql .= ($self_paced ? ' AND (' : ' AND NOT (').TLIT_CB_Self_Paced::condition().')';
         foreach(['source','crm_status','lead_status','page_variant'] as $key) {
             $value=self::clean($input[$key]??'',80);if($value!=='') { $sql.=" AND $key=%s";$values[]=$value; }
         }
@@ -563,6 +565,7 @@ final class TLIT_LP_Leads {
     }
     static function menu() {
         add_submenu_page('tlit-chat-bridge','Landing Page Leads','Landing Page Leads','manage_options','tlit-landing-leads',[__CLASS__,'render']);
+        add_submenu_page('tlit-chat-bridge','Self-Paced Leads','Self-Paced Leads','manage_options',TLIT_CB_Self_Paced::PAGE,[__CLASS__,'render']);
         if(!class_exists('TLIT_CB_Admin')) { add_menu_page('Landing Page Leads','Landing Page Leads','manage_options','tlit-landing-leads',[__CLASS__,'render'],'dashicons-forms',59); }
     }
     static function admin() { if(!current_user_can('manage_options')) { wp_die('Access denied.','',['response'=>403]); } }
@@ -605,11 +608,13 @@ final class TLIT_LP_Leads {
         else { $result=self::error('Unknown action.'); }
         if(is_wp_error($result)) { wp_die(esc_html($result->get_error_message())); }
         $notice=$operation==='test_connection'?'configuration_checked':'saved';
-        wp_safe_redirect(admin_url('admin.php?page=tlit-landing-leads'.($operation==='draft_review'?'&view=dropoffs&draft='.$id:($id?'&lead='.$id:'')).($operation==='settings'||$operation==='test_connection'?'&view=integrations':'').'&notice='.$notice));exit;
+        $page=$id && $operation!=='draft_review' && TLIT_CB_Self_Paced::matches(self::get($id)) ? TLIT_CB_Self_Paced::PAGE : 'tlit-landing-leads';
+        wp_safe_redirect(admin_url('admin.php?page='.$page.($operation==='draft_review'?'&view=dropoffs&draft='.$id:($id?'&lead='.$id:'')).($operation==='settings'||$operation==='test_connection'?'&view=integrations':'').'&notice='.$notice));exit;
     }
     static function export() {
         self::admin();check_admin_referer('tlit_lp_export');global $wpdb;$id=absint($_GET['lead']??0);$where=$id?$wpdb->prepare(' WHERE id=%d',$id):self::filters();
-        nocache_headers();header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="landing-page-leads-'.gmdate('Ymd').'.csv"');
+        $filename=($_GET['page']??'')===TLIT_CB_Self_Paced::PAGE?'self-paced-leads':'landing-page-leads';
+        nocache_headers();header('Content-Type: text/csv; charset=utf-8');header('Content-Disposition: attachment; filename="'.$filename.'-'.gmdate('Ymd').'.csv"');
         $out=fopen('php://output','w');fputcsv($out,array_merge(['Reference','Received IST','Name','Phone','Email','Form','Page version','Submission URL','Goal','Profile','Timeline','Question','Brochure downloaded','Marketing consent','OTP verified','Counsellor status','TeleCRM status','Counsellor note'],self::tracking_keys(),['Details JSON']));$last=0;
         do { $rows=$wpdb->get_results('SELECT * FROM '.self::table().$where.' AND id>'.(int)$last.' ORDER BY id ASC LIMIT 500');foreach($rows as $row) { $data=self::read_payload($row);$cells=['LP-'.$row->id,self::display_date($row->created_at,'Y-m-d H:i:s'),$row->name,$row->phone,$row->email,self::labels()[$row->source]??$row->source,$row->page_variant,$row->submission_url,$data['goal']??'',$data['status']??'',$data['timeline']??'',$data['question']??'',!empty($data['brochure_downloaded'])?'Yes':'No',!empty($data['marketingConsent'])?'Yes':'No',$row->otp_verified?'Yes':'No',self::statuses()[$row->lead_status]??$row->lead_status,$row->crm_status,$row->advisor_note];foreach(self::tracking_keys() as $tracking_key) { $cells[]=$data['tracking'][$tracking_key]??''; }$cells[]=wp_json_encode($data['details']??[]);fputcsv($out,array_map(function($v){$v=(string)$v;return preg_match('/^[\s]*[=+@-]/',$v)?"'".$v:$v;},$cells));$last=$row->id; } }while(count($rows)===500);fclose($out);exit;
     }
