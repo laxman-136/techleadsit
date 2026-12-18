@@ -1,6 +1,6 @@
 # SCM sale checkout
 
-PPM, Manufacturing and Full Stack open their course checkout directly. The checkout collects contact and Indian billing details plus the selected access period. It saves those answers and the original attribution in Conversion Bridge and then opens Razorpay. WordPress SMS verification is skipped for this checkout enquiry and the contact is saved as unverified. A lead receipt does not mean a payment was made.
+On a test site with Razorpay configured, PPM, Manufacturing and Full Stack open their course checkout directly. The checkout collects contact and Indian billing details plus the selected access period. It saves those answers and the original attribution in the Conversion Bridge self-paced inbox and then opens Razorpay. WordPress SMS verification is skipped for this checkout enquiry and the contact is saved as unverified. A lead receipt does not mean a payment was made.
 
 ## Pricing
 

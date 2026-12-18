@@ -313,6 +313,50 @@ async function submitDemo(form, resend = false) {
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
+function setupTrainerCounters(metrics) {
+  if (reducedMotion.matches) return;
+  const format = new Intl.NumberFormat('en-IN');
+  const counters = [];
+  for (const term of metrics.querySelectorAll('dt')) {
+    const label = term.textContent.trim();
+    const match = label.match(/^([\d,]+)(\+.*)$/);
+    if (!match) continue;
+    counters.push({term, label, target: Number(match[1].replaceAll(',', '')), suffix: match[2]});
+  }
+
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < 0.4) return;
+    observer.disconnect();
+    if (reducedMotion.matches) return;
+
+    // Keep the final figures accessible while the visual numbers change.
+    for (const counter of counters) {
+      counter.term.setAttribute('aria-label', counter.label);
+      counter.display = document.createElement('span');
+      counter.display.setAttribute('aria-hidden', 'true');
+      counter.term.replaceChildren(counter.display);
+    }
+    const start = performance.now();
+    function draw(now) {
+      const progress = reducedMotion.matches ? 1 : Math.min(1, Math.max(0, now - start) / 1600);
+      const eased = 1 - (1 - progress) ** 2;
+      for (const {term, label, target, suffix, display} of counters) {
+        if (progress === 1) {
+          term.textContent = label;
+          term.removeAttribute('aria-label');
+        } else {
+          display.textContent = format.format(Math.floor(target * eased)) + suffix;
+        }
+      }
+      if (progress < 1) requestAnimationFrame(draw);
+    }
+    draw(start);
+  }, {threshold: 0.4});
+  observer.observe(metrics);
+}
+const trainerMetrics = document.querySelector('#trainer .metrics');
+if (trainerMetrics) setupTrainerCounters(trainerMetrics);
+
 // All ranges remain readable without JavaScript. Animate once when the chart comes into view.
 function setupCareerChart(chart) {
   const roles = chart.querySelectorAll('.pay-role');

@@ -298,13 +298,40 @@ check(is_wp_error(SCM_OTP_Test::scm_sale_otp(new SCM_Request($international))), 
 check(!is_wp_error($saleSave($international)) && count($GLOBALS['sms'])===$smsCount, 'International enquiries save without SMS.');
 $row = SCM_OTP_Test::$rows[$international['registrationId']];
 check($row['context']===['source'=>'general','otp_verified'=>false] && $row['payload']['page_variant']==='oracle_wms', 'International leads retain their selected course and unverified status.');
-echo "PASS: Sale enquiries save the selected course and tracking with scope-bound OTP or international rules. No real messages sent.\n";
-
+function techleadsit_get_course_options($course) {
+    check($course === 'offer', 'Only the offer settings control offer SMS.');
+    return ['sms_verification_enabled' => $GLOBALS['offer_sms_required'] ?? false];
+}
+$public = array_replace($international, [
+    'registrationId'=>'abcd9999-1111-4111-8111-111111111111', 'phone'=>'+919123456789',
+    'pageSlug'=>SCM_OTP_Test::SCM_SALE_PUBLIC_SLUG, 'course'=>'Manufacturing',
+]);
+$GLOBALS['offer_sms_required'] = true;
+check(is_wp_error($saleSave($public)), 'The offer-specific setting can require SMS verification.');
+$GLOBALS['offer_sms_required'] = false;
+SCM_OTP_Test::$rejectRate = true;
+check(is_wp_error($saleSave($public)), 'Direct offer enquiries retain registration rate limits.');
+SCM_OTP_Test::$rejectRate = false;
+$saved = $saleSave($public);
+check(!is_wp_error($saved) && $saved === $saleSave($public), 'Direct offer enquiries save once and retain the receipt.');
+$row = SCM_OTP_Test::$rows[$public['registrationId']];
+check($row['context']===['source'=>'general','otp_verified'=>false] &&
+    $row['payload']['submission_url']===home_url('/'.SCM_OTP_Test::SCM_SALE_PUBLIC_SLUG) &&
+    $row['payload']['page_variant']==='oracle_manufacturing' &&
+    $row['payload']['tracking']===$tracking &&
+    count($GLOBALS['sms'])===$smsCount, 'The direct offer path preserves lead attribution and does not mark an Indian number as verified.');
+echo "PASS: Sale enquiries preserve legacy OTP, offer settings, selected course and tracking. No real messages sent.\n";
+class_alias(SCM_OTP_Test::class, 'TLIT_LP_Leads');
 $checkoutSave = static fn($p) => SCM_OTP_Test::scm_sale_checkout(new SCM_Request($p));
 $checkoutLead = array_replace($international, [
     'registrationId'=>'abcd9876-1111-4111-8111-111111111111', 'course'=>'Full Stack',
     'phone'=>'+919123456789', 'instanceMonths'=>5, 'amountPaise'=>1, 'payment_page_url'=>'https://example.invalid/',
 ]);
+putenv('TEST_RAZORPAY_KEY_ID=rzp_test_Synthetic123');
+putenv('TEST_RAZORPAY_SECRET_KEY=OfflineFixtureOnly');
+check(!TLIT_Sale_Payments::test_ready() && is_wp_error($checkoutSave($checkoutLead)),
+    'Production cannot use the Test Mode enquiry endpoint.');
+$GLOBALS['sale_test_environment']='staging';
 check(is_wp_error($checkoutSave(array_replace($checkoutLead,['course'=>'HCM']))), 'The checkout endpoint is restricted to the three supported courses.');
 check(is_wp_error($saleSave($checkoutLead)), 'The original Indian enquiry endpoint still requires OTP.');
 $smsBeforeCheckout = count($GLOBALS['sms']);
@@ -317,11 +344,13 @@ foreach (['PPM'=>'oracle_ppm','Manufacturing'=>'oracle_manufacturing','Full Stac
     ]);
     $beforeCapture = count(SCM_OTP_Test::$rows);
     $saved = $checkoutSave($candidate);
-    check($saved['checkout']===['url'=>home_url('/oracle-fusion-scm-sale?checkout='.$variant)] &&
+    check($saved['checkout']['url']===home_url('/oracle-fusion-scm-sale?checkout='.$variant) &&
+        is_string($saved['checkout']['test_context']) &&
         $saved===$checkoutSave($candidate) && count(SCM_OTP_Test::$rows)===$beforeCapture+1,
         'Return the matching checkout after a deduplicated save.');
     $row = SCM_OTP_Test::$rows[$candidate['registrationId']];
     check($row['payload']['page_variant']===$variant && !isset($row['payload']['details']['instance_duration']) &&
+        $row['payload']['submission_url']===home_url('/'.SCM_OTP_Test::SCM_SALE_PUBLIC_SLUG) &&
         $row['payload']['tracking']===$tracking && $row['context']['otp_verified']===false &&
         count($GLOBALS['sms'])===$smsBeforeCheckout,
         'Checkout captures the course and attribution without accepting a front-end duration or sending SMS.');
@@ -340,7 +369,6 @@ check($details['billing_postal_code']==='500081' && $details['billing_address']=
 echo "PASS: all three course checkout destinations and both base prices. No SMS or payment requests sent.\n";
 
 // Use synthetic credentials and intercept the Razorpay transport.
-class_alias(SCM_OTP_Test::class, 'TLIT_LP_Leads');
 function wp_get_environment_type() { return $GLOBALS['sale_test_environment'] ?? 'production'; }
 function get_option($name, $default = false) { return $default; }
 function wp_json_encode($data) { return json_encode($data); }
@@ -359,10 +387,6 @@ function wp_safe_remote_request($url, $args) {
     throw new RuntimeException('Unmocked payment endpoint');
 }
 check(TLIT_Sale_Payments::india_quote(1399900)===['base'=>1399900,'gst'=>251982,'total'=>1651882], 'Calculate GST in integer paise.');
-putenv('TEST_RAZORPAY_KEY_ID=rzp_test_Synthetic123');
-putenv('TEST_RAZORPAY_SECRET_KEY=OfflineFixtureOnly');
-check(!TLIT_Sale_Payments::test_ready(), 'Production does not expose the test checkout.');
-$GLOBALS['sale_test_environment']='staging';
 $context = TLIT_Sale_Payments::test_context('PPM','LP-12345');
 $request = ['context'=>$context,'months'=>3,'billing_country'=>'IN','amount'=>1];
 check(is_wp_error(TLIT_Sale_Payments::test_order(array_replace($request,['billing_country'=>'US']))), 'Only Indian billing can use the configured GST checkout.');
