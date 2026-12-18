@@ -1,10 +1,11 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
+require_once dirname(__DIR__).'/conversation-bridge/includes/self-paced.php';
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
     const SCM_SALE_SLUG = 'oracle-fusion-scm-sale';
-    const SCM_SALE_PUBLIC_SLUG = 'oracle-fusion-courses-year-end-sale';
+    const SCM_SALE_PUBLIC_SLUG = TLIT_CB_Self_Paced::SLUG;
     const SCM_SALE_COURSES = [
         'SCM' => 'oracle_scm', 'HCM' => 'oracle_hcm',
         'Tech + OIC' => 'oracle_oic', 'Financials' => 'oracle_financials',
