@@ -59,6 +59,8 @@ trait TLIT_LP_Integration {
         elseif(in_array($row->source,['brochure','chatbot_brochure'],true)) { $note.="\nBrochure requested — ".$brochure; }
         if($row->page_variant==='oracle_scm' && !empty($details['highest_qualification'])) { $note.="\nHighest qualification: ".$details['highest_qualification']; }
         $note=TLIT_Attribution::note(['tracking'=>$tracking,'details'=>$details],$note);
+        $sale=TLIT_CB_Self_Paced::matches($row);
+        if($sale) { $note=(class_exists('TLIT_Sale_Leads')?TLIT_Sale_Leads::label():'Year End Sale')." lead — payment confirmed\n".$note; }
         if($notes_first && trim((string)$row->advisor_note)!=='') {
             // Put the counsellor's text above the long context in TeleCRM's collapsed Remarks preview.
             $marker="\nCounsellor notes: {$row->advisor_note}";
@@ -71,6 +73,7 @@ trait TLIT_LP_Integration {
         if (trim((string) wp_parse_url($row->submission_url, PHP_URL_PATH), '/') === self::SCM_SALE_SLUG) {
             $fields['Mode of Training'] = 'Self-paced training';
         }
+        if($sale) { $fields['Mode of Training']='Self-paced training'; }
         // The handoff may happen days later; report the original capture date in IST.
         try {
             $captured=new DateTimeImmutable($row->created_at,new DateTimeZone('UTC'));

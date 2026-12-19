@@ -107,6 +107,22 @@ try {
     $card = $lead ? wp_json_encode(TLIT_Teams_Notifications::card($lead, 'sp-test')) : '';
     sp_check($before===0 && $queued===1 && $lead && str_contains($card,'+919123456789') && str_contains($card,'Mobile') && str_contains($card,'Course') && str_contains($card,'New self-paced lead'), 'Self-paced lead queues one alert with name, mobile and course');
     sp_check(true === TLIT_Teams_Notifications::save_settings(['enabled'=>1, 'forms'=>1, 'self_paced'=>0]) && TLIT_Teams_Notifications::lead('form', $ids[0]) === null, 'Turning self-paced alerts off stops them');
+
+    // Year-End Sale: paid status and TeleCRM push are manual and switch-controlled.
+    update_option(TLIT_Sale_Leads::OPTION, ['telecrm'=>0, 'label'=>'Year End Sale']);
+    $uid = get_current_user_id();
+    $paid = TLIT_LP_Leads::sale_mark($ids[0], true, $uid);
+    $paid_row = TLIT_LP_Leads::get($ids[0]);
+    sp_check($paid===true && $paid_row->lead_status==='enrolled' && $paid_row->crm_status==='pending' && str_contains($paid_row->advisor_note,'marked paid'), 'Mark as paid sets Enrolled without contacting TeleCRM');
+    $blocked = TLIT_LP_Leads::sale_push($ids[0]);
+    sp_check(is_wp_error($blocked) && TLIT_LP_Leads::get($ids[0])->crm_status==='pending', 'Push is refused while the switch is off');
+    $not_paid = TLIT_LP_Leads::sale_push($ids[1]);
+    update_option(TLIT_Sale_Leads::OPTION, ['telecrm'=>1, 'label'=>'Year End Sale']);
+    $unpaid_push = TLIT_LP_Leads::sale_push($ids[1]);
+    sp_check(is_wp_error($unpaid_push) && TLIT_LP_Leads::get($ids[1])->crm_status==='pending', 'An unpaid lead cannot be pushed');
+    $payload = TLIT_LP_Leads::crm_payload(TLIT_LP_Leads::get($ids[0]));
+    sp_check(str_contains($payload['actions'][0]['text'],'Year End Sale lead — payment confirmed') && ($payload['fields']['Mode of Training']??'')==='Self-paced training', 'TeleCRM payload carries the Year End Sale label');
+    sp_check(true===TLIT_LP_Leads::sale_mark($ids[0], false, $uid) && TLIT_LP_Leads::get($ids[0])->lead_status==='new', 'Paid can be undone before a push');
 } finally {
     $wpdb->query('ROLLBACK');
     wp_cache_flush();

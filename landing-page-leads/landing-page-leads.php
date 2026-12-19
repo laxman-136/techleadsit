@@ -11,6 +11,7 @@ require_once __DIR__.'/lead-schema.php';
 require_once __DIR__.'/api.php';
 require_once __DIR__.'/scm-otp.php';
 require_once __DIR__.'/integration.php';
+require_once __DIR__.'/sale-leads.php';
 require_once __DIR__.'/financials-bant.php';
 require_once __DIR__.'/dropoff-review.php';
 final class TLIT_LP_Leads {
@@ -558,10 +559,30 @@ final class TLIT_LP_Leads {
             }
             $saved=$wpdb->update(self::table(),$patch,['id'=>$row->id]);
             if($saved===false) { return self::error('The review could not be saved. TeleCRM was not contacted.',503); }
-            if($deliver && isset(self::crm_statuses()[$status])) { self::push_locked($row->id); }
+            // Year-End Sale leads are pushed only with the explicit Push to TeleCRM button.
+            if($deliver && !TLIT_CB_Self_Paced::matches($row) && isset(self::crm_statuses()[$status])) { self::push_locked($row->id); }
             do_action('tlit_lp_review_saved',$row->id,$status,(int)$actor);
             return self::get($row->id);
         } finally { delete_option($lock); }
+    }
+    /** Year-End Sale: mark a lead paid (TeleCRM status Enrolled) or back to New. Never contacts TeleCRM. */
+    static function sale_mark($id,$paid,$actor) {
+        $row=self::get($id);
+        if(!$row||!TLIT_CB_Self_Paced::matches($row)) { return self::error('This action is only for Year-End Sale leads.',404); }
+        if(!$paid&&$row->crm_status!=='pending') { return self::error('This lead has already been sent to TeleCRM, so it cannot be marked unpaid here.',409); }
+        $lines=array_values(array_filter(preg_split('/\R/',(string)$row->advisor_note),function($l){ return strpos($l,'Year-end sale: marked paid')!==0; }));
+        if($paid) { $user=get_userdata((int)$actor);$lines[]='Year-end sale: marked paid by '.($user?$user->display_name:'team').' on '.self::display_date(current_time('mysql',true)); }
+        $result=self::save_review($row->id,$paid?'enrolled':'new',implode("\n",$lines),$actor,false);
+        return is_wp_error($result)?$result:true;
+    }
+    /** Year-End Sale: push one paid lead to TeleCRM, only when the switch is on. */
+    static function sale_push($id) {
+        $row=self::get($id);
+        if(!$row||!TLIT_CB_Self_Paced::matches($row)) { return self::error('This action is only for Year-End Sale leads.',404); }
+        if(!TLIT_Sale_Leads::telecrm_on()) { return self::error('Pushing to TeleCRM is switched off in Integrations → Year-End Sale leads.',403); }
+        if($row->lead_status!=='enrolled') { return self::error('Mark the lead as paid before pushing it to TeleCRM.',409); }
+        $ok=self::push($row->id);$fresh=self::get($row->id);
+        return $ok?true:self::error(($fresh&&$fresh->crm_message!=='')?$fresh->crm_message:'The lead could not be pushed to TeleCRM.',502);
     }
     static function menu() {
         add_submenu_page('tlit-chat-bridge','Landing Page Leads','Landing Page Leads','manage_options','tlit-landing-leads',[__CLASS__,'render']);
@@ -604,6 +625,8 @@ final class TLIT_LP_Leads {
         elseif(in_array($operation,['status','draft_review'],true)) { $result=self::review_submission($id,$p); }
         elseif($operation==='note') { $result=self::save_note($id,$p['note']??''); }
         elseif($operation==='resolve' && !empty($p['confirmed'])) { $result=self::reconcile($id,($p['resolution']??'')==='received'); }
+        elseif($operation==='sale_paid'||$operation==='sale_unpaid') { $result=self::sale_mark($id,$operation==='sale_paid',get_current_user_id()); }
+        elseif($operation==='sale_push') { $result=self::sale_push($id); }
         elseif($operation==='push') { $row=self::get($id);$result=$row?self::save_status($id,$row->lead_status,$row->advisor_note,get_current_user_id()):self::error('Lead not found.',404); }
         else { $result=self::error('Unknown action.'); }
         if(is_wp_error($result)) { wp_die(esc_html($result->get_error_message())); }

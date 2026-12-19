@@ -104,7 +104,7 @@ final class TLIT_LP_Admin {
         echo '<div class="lp-table-scroll"><table class="lp-table"><thead><tr><th>Learner</th><th>'.($self_paced?'Course':'Page').' &amp; form</th><th>Campaign</th><th>Qualification</th><th>TeleCRM</th><th>Received (IST)</th><th><span class="screen-reader-text">Actions</span></th></tr></thead><tbody>';
         foreach ($rows as $row) {
             $row = (array)$row; $data = json_decode($row['payload'],true) ?: array(); $tracking = $data['tracking']??array();
-            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">'.esc_html($row['name']).'</a><span>'.esc_html($row['phone']).'</span><span>'.esc_html($row['email']).'</span></td><td><strong>'.esc_html(self::variants()[$row['page_variant']??'']??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row['source']]??$row['source']).'</span><small>LP-'.(int)$row['id'].'</small></td><td><strong>'.esc_html($tracking['utm_source']??'').'</strong><span>'.esc_html(($tracking['utm_campaign']??'') ?: 'No campaign recorded').'</span><small>'.esc_html($tracking['utm_medium']??'').'</small></td><td>'.self::badge($row['lead_status']??'new',TLIT_LP_Leads::statuses()[$row['lead_status']??'new']??'New').'</td><td>'.self::badge($row['crm_status'],self::crm_states()[$row['crm_status']]??$row['crm_status']).'</td><td><time>'.esc_html(self::date($row['created_at'])).'</time></td><td><a class="button" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">Review →</a></td></tr>';
+            echo '<tr><td><a class="lp-name" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">'.esc_html($row['name']).'</a><span>'.esc_html($row['phone']).'</span><span>'.esc_html($row['email']).'</span></td><td><strong>'.esc_html(self::variants()[$row['page_variant']??'']??'Page not recorded').'</strong><span>'.esc_html(TLIT_LP_Leads::labels()[$row['source']]??$row['source']).'</span><small>LP-'.(int)$row['id'].'</small></td><td><strong>'.esc_html($tracking['utm_source']??'').'</strong><span>'.esc_html(($tracking['utm_campaign']??'') ?: 'No campaign recorded').'</span><small>'.esc_html($tracking['utm_medium']??'').'</small></td><td>'.self::badge($row['lead_status']??'new',($self_paced&&($row['lead_status']??'')==='enrolled')?'Paid':(TLIT_LP_Leads::statuses()[$row['lead_status']??'new']??'New')).'</td><td>'.self::badge($row['crm_status'],self::crm_states()[$row['crm_status']]??$row['crm_status']).'</td><td><time>'.esc_html(self::date($row['created_at'])).'</time></td><td><a class="button" href="'.esc_url(self::url($section + array('lead'=>$row['id']))).'">Review →</a></td></tr>';
         }
         if (!$rows) { echo '<tr><td colspan="7" class="lp-empty"><h3>No leads found</h3><p>Try another date range or clear the filters. New form submissions will appear here automatically.</p></td></tr>'; }
         echo '</tbody></table></div><footer class="lp-pagination"><span>'.esc_html(number_format_i18n($total)).' matching leads · 25 per page</span><nav aria-label="Lead pages">';
@@ -202,10 +202,27 @@ final class TLIT_LP_Admin {
         self::review_sidebar((object)$lead);
         echo '</div>';
     }
+    private static function sale_panel($row,$sync) {
+        $id=(int)$row->id;$paid=$row->lead_status==='enrolled';$synced=$sync['state']==='synced';
+        $push_on=class_exists('TLIT_Sale_Leads')&&TLIT_Sale_Leads::telecrm_on();
+        echo '<section class="lp-panel lp-review"><h3>Year-End Sale</h3><p>Status: '.self::badge($paid?'enrolled':'new',$paid?'Paid':'New — step 1 completed').'</p>';
+        if($synced) { echo '<p class="lp-help">Pushed to TeleCRM as Enrolled.</p>'; }
+        elseif(!$paid) { echo '<p class="lp-help">When the learner has paid, mark the lead as paid. Then you can push it to TeleCRM.</p>'; self::form('sale_paid',$id);echo '<button class="button button-primary lp-full" onclick="return confirm(\'Mark this lead as paid?\')">Mark as paid</button></form>'; }
+        else {
+            echo '<p class="lp-help">'.esc_html($push_on?'Ready to push to TeleCRM. Nothing is sent until you press the button.':'Pushing is switched off. Turn it on in Integrations → Year-End Sale leads.').'</p>';
+            self::form('sale_push',$id);echo '<button class="button button-primary lp-full"'.($push_on?'':' disabled').'>'.($row->crm_status==='failed'||$sync['state']==='uncertain'?'Retry push to TeleCRM':'Push to TeleCRM').'</button></form>';
+            if($row->crm_status==='pending') { self::form('sale_unpaid',$id);echo '<button class="button lp-full" onclick="return confirm(\'Mark this lead as not paid?\')">Mark as not paid</button></form>'; }
+        }
+        if(!$synced&&$row->crm_message) { echo '<p class="lp-help">'.esc_html($row->crm_message).'</p>'; }
+        echo '</section>';
+    }
     private static function review_sidebar($row,$draft_id=0) {
         $sync=TLIT_LP_Leads::review_result($row);
         $lead=(array)$row;$id=(int)$row->id;
-        echo '<aside><section class="lp-panel lp-review"><h3>Manage lead</h3><p>Call the learner, then choose their lead status.</p>';
+        $sale_lead=!$draft_id&&TLIT_CB_Self_Paced::matches($row);
+        echo '<aside>';
+        if($sale_lead) { self::sale_panel($row,$sync); }
+        echo '<section class="lp-panel lp-review"><h3>Manage lead</h3><p>Call the learner, then choose their lead status.</p>';
         self::form($draft_id?'draft_review':'status',$draft_id?:$id);
         self::qualification_field($lead['lead_status']??'new');
         self::call_notes_field($lead['advisor_note'],$lead['lead_status']??'new');
