@@ -74,7 +74,7 @@
 (function () {
   var phone = matchMedia("(max-width:700px)");
   var reduce = matchMedia("(prefers-reduced-motion:reduce)");
-  var SPEED = 0, IDLE = 2600; /* swipe only: no automatic drift */
+  var IDLE = 2600; /* drift speed (px/s) comes from data-hloop-speed on each list; no attribute means swipe only */
   var items = [];
 
   function build(el) {
@@ -88,7 +88,7 @@
     var before = kids.map(mk), after = kids.map(mk);
     before.forEach(function (c) { el.insertBefore(c, kids[0]); });
     after.forEach(function (c) { el.appendChild(c); });
-    var st = { el: el, kids: kids, before: before, after: after, pos: 0, last: 0, touch: false, stamp: 0, seen: false, W: 0 };
+    var st = { speed: parseFloat(el.getAttribute("data-hloop-speed")) || 0, el: el, kids: kids, before: before, after: after, pos: 0, last: 0, touch: false, stamp: 0, seen: false, W: 0 };
     function measure() { st.W = kids[0].offsetLeft - before[0].offsetLeft; return st.W; }
     requestAnimationFrame(function () { measure(); el.scrollLeft = st.pos = st.W; });
     el.addEventListener("scroll", function () {
@@ -118,7 +118,8 @@
       if (!st.seen || st.touch || document.hidden || !st.W) return;
       if (t - st.stamp < IDLE) return;
       if (document.querySelector("dialog[open]")) return;
-      st.pos += SPEED * dt / 1000;
+      if (!st.speed) return;
+      st.pos += st.speed * dt / 1000;
       if (st.pos >= 2 * st.W) st.pos -= st.W;
       st.el.scrollLeft = st.pos;
     });
