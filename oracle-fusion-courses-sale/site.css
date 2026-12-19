@@ -716,3 +716,46 @@ h1 em,h2 em{font-style:normal}
 .hero-price strong{font-size:clamp(38px,4vw,50px)}
 .hero{overflow:clip}
 .course .who{font-style:normal;color:var(--muted)}
+
+/* ===== v12: calm palette (navy + brand blue; green only on buttons; amber only on the countdown) ===== */
+:root{--mint:#e8f1f8}
+:focus-visible{outline-color:var(--blue)}
+.ticker-set b{color:#9fd3f3}
+.hero .eyebrow::before{background:var(--blue)}
+.hl{background:linear-gradient(transparent 70%,#dcebf6 70%)}
+.growth li::before,.ticks li::before{background-color:var(--blue)}
+.gain .ic{color:var(--blue)}
+.pain .ic{color:var(--muted)}
+.form-tag{color:var(--blue-700)}
+.role{color:var(--blue-700)}
+.t-quote{border-left-color:var(--blue)}
+.expl{color:var(--blue-700);background:#e6f1f9}
+.check input{accent-color:var(--blue)}
+.done .ok{background:var(--blue)}
+.proof-stats li::before{background:var(--blue)}
+.avatar{background:var(--blue)}
+.fit-col.bad h4::before{background:#8a97a8}
+.final{background:var(--canvas);border:1px solid var(--line)}
+.sticker{display:none!important}
+
+/* ===== v12: calm motion (no slide-ups, count-ups, hover lifts or zooms) ===== */
+.reveal,.stagger>*{opacity:1!important;transform:none!important;transition:none!important}
+.course:hover,.feature-grid li:hover,.steps li:hover,.review-card:hover,.hero-stats li:hover{transform:none!important}
+.course:hover img,.course img{transform:none!important;transition:none!important}
+
+/* ===== v12: phones ===== */
+@media(max-width:700px){
+  body{font-size:16px}
+  .hero .growth,.hero .jump,.hero-actions .btn-outline{display:none}
+  .micro,.legal,.form-tag,.note-line,.err,.pay-note,.cprice small{font-size:14px}
+  .eyebrow,.role,.fit-col h4{font-size:13px}
+  .btn,.head-cta,.text-link,.link-btn,summary{min-height:44px}
+  .site-footer a,.site-header nav a{display:inline-flex;align-items:center;min-height:44px}
+  .mobile-bar{display:grid}
+}
+/* v12: no entrance choreography, pulsing button or drifting blobs */
+.hero-copy>*,.hero-form,.hero::before,.hero::after,.ribbon,.hero-actions .btn-green{animation:none!important}
+.hero::after{display:none}
+.course .btn{margin-top:auto}
+.course .who{margin-bottom:14px}
+@media(max-width:700px){.hero .eyebrow{display:block;padding:8px 14px;border-radius:16px}.hero .eyebrow::before{display:inline-block;vertical-align:middle;margin-right:8px}}

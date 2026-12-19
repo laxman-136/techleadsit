@@ -60,6 +60,7 @@
       if (el.dataset.done) return; el.dataset.done = "1";
       const end = +el.dataset.count, suf = el.dataset.suffix || "";
       const fmt = n => n.toLocaleString("en-IN") + suf;
+      el.textContent = fmt(end); return; /* no count-up animation */
       if (instant) { el.textContent = fmt(end); return; }
       const t0 = performance.now(), dur = 1400;
       const step = t => { const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(Math.round(end * e)); if (p < 1) requestAnimationFrame(step); };
@@ -73,7 +74,7 @@
 (function () {
   var phone = matchMedia("(max-width:700px)");
   var reduce = matchMedia("(prefers-reduced-motion:reduce)");
-  var SPEED = 34, IDLE = 2600;
+  var SPEED = 0, IDLE = 2600; /* swipe only: no automatic drift */
   var items = [];
 
   function build(el) {
