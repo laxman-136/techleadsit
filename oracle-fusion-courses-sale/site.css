@@ -834,11 +834,11 @@ h1 em,h2 em{font-style:normal}
 .xhat,.xsanta-desk,.xsanta-m,.xsound{display:none}
 .xmas .xhat{display:block;position:absolute;pointer-events:none;z-index:2}
 .xmas .xhat-logo{left:-7px;top:-9px;width:27px;height:24px;transform:rotate(-17deg)}
-.xmas .xhat-btn{left:-11px;top:-14px;width:31px;height:28px;transform:rotate(-18deg);transform-origin:80% 90%;animation:xhat-wiggle 3.6s ease-in-out infinite}
+.xmas .xhat-btn{right:-3px;top:-15px;width:31px;height:28px;transform:scaleX(-1) rotate(-18deg);transform-origin:80% 90%;animation:xhat-wiggle 3.6s ease-in-out infinite}
 .xmas .head-cta,.xmas .hero .btn-green,.xmas .mobile-bar .btn{position:relative;overflow:visible}
 .xmas .head-cta{animation:xglow 3.6s ease-in-out infinite}
 .xmas .brand{position:relative}
-@keyframes xhat-wiggle{0%,58%,100%{transform:rotate(-18deg)}64%{transform:rotate(-30deg)}70%{transform:rotate(-8deg)}76%{transform:rotate(-27deg)}82%{transform:rotate(-13deg)}90%{transform:rotate(-18deg)}}
+@keyframes xhat-wiggle{0%,58%,100%{transform:scaleX(-1) rotate(-18deg)}64%{transform:scaleX(-1) rotate(-30deg)}70%{transform:scaleX(-1) rotate(-8deg)}76%{transform:scaleX(-1) rotate(-27deg)}82%{transform:scaleX(-1) rotate(-13deg)}90%{transform:scaleX(-1) rotate(-18deg)}}
 @keyframes xglow{0%,60%,100%{box-shadow:0 0 0 0 rgba(255,201,51,0)}72%{box-shadow:0 0 0 7px rgba(255,201,51,.5)}90%{box-shadow:0 0 0 12px rgba(255,201,51,0)}}
 
 /* Desktop: the sleigh flies through the gap between the logo and the menu */
