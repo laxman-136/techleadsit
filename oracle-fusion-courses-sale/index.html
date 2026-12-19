@@ -49,6 +49,15 @@
   .xmas .xsanta-desk,.xmas .xsanta-m,.xmas .xsound{display:none!important}
   .xmas .xhat-btn{animation:none}.xmas .head-cta{animation:none}
 }
+@media(min-width:1021px){
+  .xmas .xsanta-desk::before,.xmas .xsanta-desk::after{content:"";position:absolute;inset:-70px 0 0;pointer-events:none;background-repeat:repeat}
+  .xmas .xsanta-desk::before{background-image:radial-gradient(2.4px 2.4px at 20px 30px,#fff 98%,transparent),radial-gradient(1.8px 1.8px at 90px 80px,#dff1ff 98%,transparent),radial-gradient(2.8px 2.8px at 160px 10px,#fff 98%,transparent),radial-gradient(1.6px 1.6px at 230px 55px,#cfe9ff 98%,transparent),radial-gradient(2.2px 2.2px at 300px 95px,#fff 98%,transparent);background-size:170px 64px;animation:xsnow 5.5s linear infinite}
+  .xmas .xsanta-desk::after{background-image:radial-gradient(1.4px 1.4px at 50px 20px,#fff 98%,transparent),radial-gradient(1.2px 1.2px at 125px 65px,#cfe9ff 98%,transparent),radial-gradient(1.6px 1.6px at 205px 100px,#fff 98%,transparent),radial-gradient(1.2px 1.2px at 270px 40px,#fff 98%,transparent);background-size:145px 52px;opacity:.75;animation:xsnow2 8s linear infinite}
+  .xmas .xsanta-desk .sleigh{z-index:1}
+}
+@keyframes xsnow{to{background-position:-20px 64px}}
+@keyframes xsnow2{to{background-position:15px 52px}}
+@media(prefers-reduced-motion:reduce){.xmas .xsanta-desk::before,.xmas .xsanta-desk::after{animation:none}}
 </style>
 <script src="offers.js?v=20261219"></script>
 <script src="offerstate.js"></script>
