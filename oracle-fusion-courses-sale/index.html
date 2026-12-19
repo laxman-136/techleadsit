@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="site.css?v=20261219">
 <style id="xmas-css">
 /* ===== v17: Christmas theme (shown by the xmas flag until 26 Dec IST) ===== */
-.xhat,.xsanta-desk,.xsanta-m,.xsound{display:none}
+.xhat,.xsanta-desk,.xsanta-m{display:none}
 .xmas .xhat{display:block;position:absolute;pointer-events:none;z-index:2}
 .xmas .xhat-logo{left:-7px;top:-9px;width:27px;height:24px;transform:rotate(-17deg)}
 .xmas .xhat-btn{right:-3px;top:-15px;width:31px;height:28px;transform:scaleX(-1) rotate(-18deg);transform-origin:80% 90%;animation:xhat-wiggle 3.6s ease-in-out infinite}
@@ -35,18 +35,12 @@
 /* Phones and tablets: Santa crosses the screen from left to right, with bell sound */
 @media(max-width:1020px){
   .xmas .xsanta-m{display:block;position:fixed;left:0;top:80px;width:100%;height:46px;z-index:55;pointer-events:none;overflow:hidden}
-  .xmas .xsanta-tap{position:absolute;left:0;top:0;width:100px;height:38px;padding:0;border:0;background:none;pointer-events:auto;transform:translateX(-120px);animation:xcross 22s linear infinite}
+  .xmas .xsanta-tap{position:absolute;left:0;top:0;width:100px;height:38px;padding:0;border:0;background:none;transform:translateX(-120px);animation:xcross 22s linear infinite}
   .xmas .xsanta-tap .sleigh{width:100px;height:38px;display:block;animation:xbob .9s ease-in-out infinite alternate}
-  .xmas .xsound{display:grid;place-items:center;position:fixed;left:10px;bottom:86px;z-index:58;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);color:#ffe08a;box-shadow:0 6px 16px rgba(13,27,42,.3);cursor:pointer}
-  .xmas .xsound svg{width:21px;height:21px}
-  .xmas .xsound .xs-slash{display:none}
-  .xmas .xsound[aria-pressed=false] .xs-slash{display:block}
-  .xmas .xsound[aria-pressed=false]{color:#8fa3b8}
 }
 @keyframes xcross{0%{transform:translateX(-120px)}38%,100%{transform:translateX(calc(100vw + 20px))}}
 @keyframes xbob{from{transform:translateY(-3px) rotate(-1.5deg)}to{transform:translateY(3px) rotate(1.5deg)}}
 @media(prefers-reduced-motion:reduce){
-  .xmas .xsanta-desk,.xmas .xsanta-m,.xmas .xsound{display:none!important}
   .xmas .xhat-btn{animation:none}.xmas .head-cta{animation:none}
 }
 @media(min-width:1021px){
@@ -65,7 +59,6 @@
 <script defer src="app.js?v=20261219"></script>
 <script defer src="tracking.js?v=20261219"></script>
 <script defer src="motion.js?v=20261219"></script>
-<script defer src="xmas.js?v=20261219"></script>
 </head>
 <body>
 <a class="skip" href="#courses">Skip to courses</a>
@@ -499,8 +492,7 @@
   </div>
 </footer>
 
-<div class="xsanta-m" aria-hidden="true"><button type="button" class="xsanta-tap" tabindex="-1"><svg class="sleigh"><use href="#x-sleigh"/></svg></button></div>
-<button class="xsound" type="button" aria-pressed="true" aria-label="Sleigh bell sound is on. Tap to mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v3.5L5 15v1h14v-1l-2-3.5V8a5 5 0 0 0-5-5zm-2 15a2 2 0 0 0 4 0z" fill="currentColor"/><path class="xs-slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+<div class="xsanta-m" aria-hidden="true"><span class="xsanta-tap"><svg class="sleigh"><use href="#x-sleigh"/></svg></span></div>
 <div class="mobile-bar" aria-label="Quick actions">
   <button class="btn btn-green btn-block" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my ₹11,999 seat</button>
 </div>
