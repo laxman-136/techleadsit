@@ -2,8 +2,6 @@
    Layout language: light editorial (soft tinted canvas, white cards, serif headlines, numbered sections, pill buttons).
    Colours: Tech Leads IT logo blue #0070b7 and green #009038. */
 @font-face{font-family:"Schibsted Grotesk";font-weight:400 900;font-display:swap;src:url(fonts/schibsted.woff2) format("woff2")}
-@font-face{font-family:"Instrument Serif";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/serif-400.woff2) format("woff2")}
-@font-face{font-family:"Instrument Serif";font-weight:400;font-style:italic;font-display:swap;src:url(fonts/serif-400i.woff2) format("woff2")}
 
 :root{
   --blue:#0070b7;--blue-700:#005a94;--blue-900:#0a2f52;
@@ -671,3 +669,39 @@ html[data-sale="ended"] [data-ended]{display:revert}
 html[data-sale="ended"] [data-live]{display:none!important}
 .ended-line{font:400 clamp(30px,3.4vw,40px)/1.1 var(--serif);color:var(--ink);margin-bottom:8px}
 [data-countdown][hidden]{display:none!important}
+
+/* ===== v10: reference fonts, wider layout, tighter cards ===== */
+@font-face{font-family:"Newsreader";font-weight:200 800;font-style:normal;font-display:swap;src:url(fonts/newsreader.woff2) format("woff2")}
+@font-face{font-family:"Newsreader";font-weight:200 800;font-style:italic;font-display:swap;src:url(fonts/newsreader-i.woff2) format("woff2")}
+:root{--serif:"Newsreader","Iowan Old Style",Georgia,serif}
+h1,h2{font-weight:500;letter-spacing:-.022em;line-height:1.07}
+.hero h1{font-size:clamp(36px,4.2vw,56px)}
+.section-head h2{font-size:clamp(32px,4vw,50px)}
+.final h2{font-size:clamp(32px,4.2vw,52px)}
+.lead-form h2,.lead-form h3.f-title{font-weight:500;font-size:28px}
+.hero-price strong,.cprice b,.price b,.fb-price b,.proof-stats b{font-weight:500}
+.hero-price strong{font-size:clamp(40px,4.4vw,54px)}
+.wrap{max-width:1280px}
+.site-header .wrap.bar{width:min(calc(100% - 24px),1240px)}
+.site-header .brand img{height:38px;width:auto}
+
+/* course cards: shorter */
+.course{padding:16px}
+.course img{aspect-ratio:16/9;max-height:140px;margin-bottom:12px}
+.course h3{font-size:19px}
+.course .who{font-size:15px;line-height:1.5}
+
+/* fit cards: no dead space */
+.fit-note{max-width:70ch;margin:10px 0 0;color:var(--ink);font-weight:600;font-size:15px}
+.fit-list{gap:12px}
+.hero-copy .finder{margin-top:30px;max-width:600px}
+@media(min-width:1021px){
+  .fit{grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:"main good bad";align-items:stretch;padding:clamp(18px,2vw,24px);gap:clamp(16px,2.4vw,32px)}
+  .fit-main{display:flex;flex-direction:column}
+  .fit-go{margin-top:auto;padding-top:14px}
+  .fit dt{margin-top:10px}
+  .fit-col p{font-size:16px;line-height:1.55}
+}
+@media(max-width:1020px){.hero-copy .finder{display:none}}
+@media(min-width:1021px){.hero-side{position:sticky;top:96px;align-self:start}}
+.hero .eyebrow{border-radius:18px;line-height:1.45}

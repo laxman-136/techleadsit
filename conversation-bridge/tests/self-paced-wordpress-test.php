@@ -89,7 +89,7 @@ try {
         preg_match('~href="[^"]*page=tlit-self-paced-leads[^"]*action=tlit_lp_export~',$html), 'Filtered CSV includes only self-paced records');
     $_GET = ['page'=>'tlit-landing-leads', 'lead'=>(string)$ids[0]];
     ob_start(); TLIT_LP_Admin::render(); $html = ob_get_clean();
-    sp_check(str_contains($html,'Back to self-paced leads'), 'Existing direct lead links return to the correct section');
+    sp_check(str_contains($html,'Back to offer leads'), 'Existing direct lead links return to the correct section');
 
     // Simulate jobs queued before the exclusion was installed.
     $wpdb->update($leads, ['submission_url'=>home_url('/oracle-fusion-courses-year-end-sale')], ['id'=>$other]);
