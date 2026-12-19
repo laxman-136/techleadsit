@@ -792,3 +792,10 @@ h1 em,h2 em{font-style:normal}
 .foot-cols a{font-size:15px;padding:6px 0}
 .foot-card .copy{font-size:13.5px}
 .foot-big em{display:block}
+
+/* ===== v15: success stories loop left to right ===== */
+.marquee-stories{padding:6px 0 18px}
+.marquee-stories .story-list{list-style:none;margin:0;padding:0 16px 0 0;gap:16px;align-items:flex-start}
+.marquee-stories .story-list li{flex:none;width:200px}
+.marquee-stories .story-list img{display:block;width:200px;height:auto;border-radius:var(--r);box-shadow:var(--shadow);background:#fff}
+@media (max-width:700px){.marquee-stories .story-list li,.marquee-stories .story-list img{width:170px}}
