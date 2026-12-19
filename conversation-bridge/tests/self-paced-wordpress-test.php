@@ -105,7 +105,7 @@ try {
     $queued = (int)$wpdb->get_var("SELECT COUNT(*) FROM $teams WHERE identity_key='LP-{$ids[0]}'");
     $lead = TLIT_Teams_Notifications::lead('form', $ids[0]);
     $card = $lead ? wp_json_encode(TLIT_Teams_Notifications::card($lead, 'sp-test')) : '';
-    sp_check($before===0 && $queued===1 && $lead && str_contains($card,'+919123456789') && str_contains($card,'Mobile') && str_contains($card,'Course') && str_contains($card,'New self-paced lead'), 'Self-paced lead queues one alert with name, mobile and course');
+    sp_check($before===0 && $queued===1 && $lead && !str_contains($card,'+919123456789') && !str_contains($card,'Sample') && !str_contains($card,'FactSet') && str_contains($card,'New Year-End Sale lead'), 'Year-End Sale lead queues one alert with no learner details');
     sp_check(true === TLIT_Teams_Notifications::save_settings(['enabled'=>1, 'forms'=>1, 'self_paced'=>0]) && TLIT_Teams_Notifications::lead('form', $ids[0]) === null, 'Turning self-paced alerts off stops them');
 
     // Year-End Sale: paid status and TeleCRM push are manual and switch-controlled.

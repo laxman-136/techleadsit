@@ -252,12 +252,13 @@ final class TLIT_Teams_Notifications {
             $facts['Ad set / ad group name'] = $attribution['Ad set / ad group name'];
         }
         $self_paced=str_ends_with(rtrim((string) wp_parse_url($lead['page'] ?? '', PHP_URL_PATH), '/'),'/'.TLIT_CB_Self_Paced::SLUG);
-        if($self_paced) { $facts=array('Name'=>$name,'Mobile'=>$lead['phone']??'Not recorded','Course'=>$course)+$facts; }
         $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
-        $heading=$test?'TEST — Teams notifications connected':($self_paced?'New Year-End Sale lead — '.self::text($name).' — '.self::text($course):'New lead — '.self::text($name).' — '.self::text($campaign));
+        $heading=$test?'TEST — Teams notifications connected':($self_paced?'New Year-End Sale lead':'New lead — '.self::text($name).' — '.self::text($campaign));
         $body=array(array('type'=>'TextBlock','text'=>$heading,'weight'=>'Bolder','size'=>'Medium','wrap'=>true));
         if($test) { $body[]=array('type'=>'TextBlock','text'=>'Synthetic test only. No visitor was submitted and no CRM action was taken.','wrap'=>true); }
-        $body[]=array('type'=>'FactSet','facts'=>$items);
+        // Year-End Sale cards carry no learner details. The team opens the lead in Bridge to see them.
+        if($self_paced&&!$test) { $body[]=array('type'=>'TextBlock','text'=>'A learner completed step 1 on the Year-End Sale page. Open the lead in Bridge to see the details.','wrap'=>true); }
+        else { $body[]=array('type'=>'FactSet','facts'=>$items); }
         $card=array('$schema'=>'http://adaptivecards.io/schemas/adaptive-card.json','type'=>'AdaptiveCard','version'=>'1.2','body'=>$body);
         if(!$test&&!empty($lead['url'])) { $card['actions']=array(array('type'=>'Action.OpenUrl','title'=>'Open in WordPress Bridge','url'=>$lead['url'])); }
         return array('type'=>'message','attachments'=>array(array('contentType'=>'application/vnd.microsoft.card.adaptive','contentUrl'=>null,'content'=>$card)));

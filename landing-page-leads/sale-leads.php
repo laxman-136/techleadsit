@@ -65,7 +65,7 @@ final class TLIT_Sale_Leads {
         echo '<section class="tlit-cb-side-panel tlit-integration-card"><header class="tlit-integration-heading"><div><p class="tlit-cb-eyebrow">YEAR-END SALE</p><h2>Year-End Sale leads</h2></div></header>';
         echo '<p class="tlit-integration-caption">Leads from the Oracle Fusion year-end sale page. A lead is saved when the visitor completes step 1.</p>';
         if (isset($messages[$notice])) { echo '<div class="notice notice-' . esc_attr($messages[$notice][0]) . ' inline"><p>' . esc_html($messages[$notice][1]) . '</p></div>'; }
-        self::switch_row('Send new leads to Teams', $teams_ready ? 'A Teams card is posted when step 1 is completed, with name, mobile, course and campaign.' : 'Needs a saved Teams webhook and Teams notifications switched on (see the Teams panel).', $teams_on && $teams_ready, 'teams', !$teams_ready);
+        self::switch_row('Send new leads to Teams', $teams_ready ? 'A Teams card is posted when step 1 is completed, with no learner details.' : 'Needs a saved Teams webhook and Teams notifications switched on (see the Teams panel).', $teams_on && $teams_ready, 'teams', !$teams_ready);
         self::switch_row('Allow pushing paid leads to TeleCRM', 'Shows a Push to TeleCRM button on paid leads. Nothing is sent automatically.', self::telecrm_on(), 'telecrm');
         self::form('label');
         echo '<label class="tlit-integration-field" for="tlit-sale-label">Label added to the TeleCRM remarks<input id="tlit-sale-label" type="text" name="label" maxlength="60" value="' . esc_attr(self::label()) . '"></label><div class="tlit-integration-actions"><button class="button">Save label</button></div></form>';
