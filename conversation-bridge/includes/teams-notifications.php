@@ -54,7 +54,7 @@ final class TLIT_Teams_Notifications {
     }
     public static function options() {
         $o=get_option(self::OPTION,array());
-        return wp_parse_args(is_array($o)?$o:array(),array('enabled'=>0,'forms'=>1,'chatbot'=>1,'endpoint_sealed'=>'','dropoffs_started_at'=>''));
+        return wp_parse_args(is_array($o)?$o:array(),array('enabled'=>0,'forms'=>1,'chatbot'=>1,'self_paced'=>0,'endpoint_sealed'=>'','dropoffs_started_at'=>''));
     }
     private static function error($message) { return new WP_Error('tlit_teams',$message); }
     public static function valid_url($url) {
@@ -86,12 +86,15 @@ final class TLIT_Teams_Notifications {
             $o['endpoint_sealed']=$sealed;
         }
         if(!empty($p['remove_url'])) { $o['endpoint_sealed']=''; }
-        $o['enabled']=empty($p['enabled'])?0:1;$o['forms']=empty($p['forms'])?0:1;$o['chatbot']=empty($p['chatbot'])?0:1;
-        if($o['enabled']&&(self::endpoint($o)===''||(!$o['forms']&&!$o['chatbot']))) { return self::error('Save a valid webhook URL and select at least one lead source before enabling alerts.'); }
+        $o['enabled']=empty($p['enabled'])?0:1;$o['forms']=empty($p['forms'])?0:1;$o['chatbot']=empty($p['chatbot'])?0:1;$o['self_paced']=empty($p['self_paced'])?0:1;
+        if($o['enabled']&&(self::endpoint($o)===''||(!$o['forms']&&!$o['chatbot']&&!$o['self_paced']))) { return self::error('Save a valid webhook URL and select at least one lead source before enabling alerts.'); }
         if($o['enabled']) {
             global $wpdb;
             if($o['forms']&&(empty($previous['enabled'])||empty($previous['forms']))) {
                 $o['forms_after_id']=is_callable(array('TLIT_LP_Leads','table'))?(int)$wpdb->get_var('SELECT MAX(id) FROM '.TLIT_LP_Leads::table()):0;
+            }
+            if($o['self_paced']&&(empty($previous['enabled'])||empty($previous['self_paced']))) {
+                $o['self_paced_after_id']=is_callable(array('TLIT_LP_Leads','table'))?(int)$wpdb->get_var('SELECT MAX(id) FROM '.TLIT_LP_Leads::table()):0;
             }
             if($o['chatbot']&&(empty($previous['enabled'])||empty($previous['chatbot']))) { $o['chat_started_at']=gmdate('Y-m-d H:i:s'); }
             if($o['forms']&&(empty($previous['enabled'])||empty($previous['forms'])||empty($o['dropoffs_started_at']))) { $o['dropoffs_started_at']=gmdate('Y-m-d H:i:s'); }
@@ -110,11 +113,22 @@ final class TLIT_Teams_Notifications {
             $o['dropoffs_started_at']=gmdate('Y-m-d H:i:s');update_option(self::OPTION,$o,false);
         }
     }
-    private static function enabled($type) { $o=self::options();return !empty($o['enabled'])&&!empty($o[$type==='chatbot'?'chatbot':'forms']); }
+    private static function enabled($type) {
+        $o=self::options();
+        if($type==='chatbot') { return !empty($o['enabled'])&&!empty($o['chatbot']); }
+        // A form-type alert also covers self-paced leads, which have their own switch (see row_allowed).
+        if($type==='form') { return !empty($o['enabled'])&&(!empty($o['forms'])||!empty($o['self_paced'])); }
+        return !empty($o['enabled'])&&!empty($o['forms']);
+    }
+    /** Self-paced leads follow their own switch. Every other form lead follows the Forms switch. */
+    private static function row_allowed($row) {
+        $o=self::options();
+        return TLIT_CB_Self_Paced::matches($row)?!empty($o['self_paced']):!empty($o['forms']);
+    }
     public static function form_saved($id) {
         try {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return; }
-            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return; }
+            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot'||!self::row_allowed($row)) { return; }
             $data=json_decode($row->payload,true)?:array();
             $conversation_id=(int)($data['details']['conversation_id']??0);
             if($row->source==='chatbot_brochure'&&$conversation_id>0) { self::chat_saved($conversation_id);return; }
@@ -174,7 +188,7 @@ final class TLIT_Teams_Notifications {
     public static function lead($type,$id) {
         if($type==='form') {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return null; }
-            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return null; }
+            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot'||!self::row_allowed($row)) { return null; }
             $data=TLIT_LP_Leads::read_payload($row);$tracking=$data['tracking']??array();
             $lead=array('reference'=>'LP-'.$id,'event'=>'form','name'=>$row->name,'phone'=>$row->phone,'email'=>$row->email,'goal'=>$data['goal']??'','variant'=>$row->page_variant,'source'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'page'=>$row->submission_url,'created'=>$row->created_at,'verified'=>!empty($row->otp_verified),'language'=>$data['details']['preferred_language']??'','tracking'=>$tracking,'url'=>admin_url('admin.php?page=tlit-landing-leads&lead='.$id));
             if($row->page_variant==='oracle_financials') $lead['bant']=tlit_financials_bant_fields($data['details']??array());
@@ -227,8 +241,10 @@ final class TLIT_Teams_Notifications {
             $facts['Ad name'] = $attribution['Ad name'];
             $facts['Ad set / ad group name'] = $attribution['Ad set / ad group name'];
         }
+        $self_paced=str_ends_with(rtrim((string) wp_parse_url($lead['page'] ?? '', PHP_URL_PATH), '/'),'/'.TLIT_CB_Self_Paced::SLUG);
+        if($self_paced) { $facts=array('Name'=>$name,'Mobile'=>$lead['phone']??'Not recorded','Course'=>$course)+$facts; }
         $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
-        $heading=$test?'TEST — Teams notifications connected':'New lead — '.self::text($name).' — '.self::text($campaign);
+        $heading=$test?'TEST — Teams notifications connected':($self_paced?'New self-paced lead — '.self::text($name).' — '.self::text($course):'New lead — '.self::text($name).' — '.self::text($campaign));
         $body=array(array('type'=>'TextBlock','text'=>$heading,'weight'=>'Bolder','size'=>'Medium','wrap'=>true));
         if($test) { $body[]=array('type'=>'TextBlock','text'=>'Synthetic test only. No visitor was submitted and no CRM action was taken.','wrap'=>true); }
         $body[]=array('type'=>'FactSet','facts'=>$items);
@@ -285,6 +301,12 @@ final class TLIT_Teams_Notifications {
         if(!empty($o['forms'])&&isset($o['forms_after_id'])&&is_callable(array('TLIT_LP_Leads','table'))) {
             $leads=TLIT_LP_Leads::table();
             $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND (l.source IN ('general','popup','brochure') OR (l.source='chatbot_brochure' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.payload,'$.details.conversation_id')),'') NOT REGEXP '^[1-9][0-9]*$')) AND NOT ($excluded) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['forms_after_id']));
+            if($wpdb->last_error!=='') { $ok=false; }
+            else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
+        }
+        if(!empty($o['self_paced'])&&isset($o['self_paced_after_id'])&&is_callable(array('TLIT_LP_Leads','table'))) {
+            $leads=TLIT_LP_Leads::table();$included=str_replace('submission_url','l.submission_url',TLIT_CB_Self_Paced::condition());
+            $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND l.source IN ('general','popup') AND ($included) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['self_paced_after_id']));
             if($wpdb->last_error!=='') { $ok=false; }
             else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
         }
@@ -353,7 +375,7 @@ final class TLIT_Teams_Notifications {
         self::form('save');
         echo '<label class="tlit-integration-field" for="tlit-teams-url">Webhook URL<input id="tlit-teams-url" type="password" name="webhook_url" value="" autocomplete="new-password" placeholder="'.esc_attr($configured?'Saved — leave blank to keep':'Paste your Power Automate URL').'"></label>';
         if($configured) { echo '<label class="tlit-integration-check"><input type="checkbox" name="remove_url" value="1"><span>Remove saved connection</span></label>'; }
-        echo '<fieldset class="tlit-integration-sources"><legend>Notify for</legend><label class="tlit-integration-check"><input type="checkbox" name="forms" value="1" '.checked(!empty($o['forms']),true,false).'><span>Forms and drop-offs<small>Drop-offs after 3 minutes, with a name and valid mobile.</small></span></label><label class="tlit-integration-check"><input type="checkbox" name="chatbot" value="1" '.checked(!empty($o['chatbot']),true,false).'><span>Chatbot leads<small>After a valid mobile is captured.</small></span></label></fieldset><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" '.checked(!empty($o['enabled']),true,false).'><span>Enable Teams notifications</span></label><div class="tlit-integration-actions"><button class="button button-primary tlit-cb-button">Save notification settings</button></div></form><div class="tlit-integration-test">';
+        echo '<fieldset class="tlit-integration-sources"><legend>Notify for</legend><label class="tlit-integration-check"><input type="checkbox" name="forms" value="1" '.checked(!empty($o['forms']),true,false).'><span>Forms and drop-offs<small>Drop-offs after 3 minutes, with a name and valid mobile.</small></span></label><label class="tlit-integration-check"><input type="checkbox" name="chatbot" value="1" '.checked(!empty($o['chatbot']),true,false).'><span>Chatbot leads<small>After a valid mobile is captured.</small></span></label><label class="tlit-integration-check"><input type="checkbox" name="self_paced" value="1" '.checked(!empty($o['self_paced']),true,false).'><span>Self-paced leads<small>As soon as a visitor completes step 1 with name, mobile and course.</small></span></label></fieldset><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" '.checked(!empty($o['enabled']),true,false).'><span>Enable Teams notifications</span></label><div class="tlit-integration-actions"><button class="button button-primary tlit-cb-button">Save notification settings</button></div></form><div class="tlit-integration-test">';
         self::form('test');echo '<button class="button"'.(!$configured?' disabled aria-describedby="tlit-teams-test-help"':'').'>Send test notification</button></form><span id="tlit-teams-test-help" class="tlit-integration-caption">'.($configured?'Uses sample details.':'Save a webhook URL first.').'</span></div>';
         echo '<details class="tlit-integration-help"><summary>Teams setup guide</summary><ol><li>In Power Automate, choose <strong>When a Teams webhook request is received</strong>.</li><li>Allow <strong>Anyone</strong> to trigger it. Keep the URL private.</li><li>Add <strong>Apply to each</strong> with <code>triggerBody()?[\'attachments\']</code>, then <strong>Post card in a chat or channel</strong>.</li><li>Use <code>string(item()?[\'content\'])</code> for the card. Save and copy the webhook URL.</li></ol><p>Send a test and confirm it appears in Teams.</p><a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/connectors/teams/#when-a-teams-webhook-request-is-received">Microsoft setup documentation ↗</a></details></section>';
         $page=max(1,absint($_GET['teams_paged']??1));$limit=20;$table=self::table();$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM $table ORDER BY id DESC LIMIT %d OFFSET %d",$limit,($page-1)*$limit),ARRAY_A);$read_error=$wpdb->last_error!=='';
