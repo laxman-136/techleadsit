@@ -54,9 +54,19 @@ final class TLIT_Teams_Notifications {
     }
     public static function options() {
         $o=get_option(self::OPTION,array());
-        return wp_parse_args(is_array($o)?$o:array(),array('enabled'=>0,'forms'=>1,'chatbot'=>1,'endpoint_sealed'=>'','dropoffs_started_at'=>''));
+        return wp_parse_args(is_array($o)?$o:array(),array('enabled'=>0,'forms'=>1,'chatbot'=>1,'self_paced'=>0,'endpoint_sealed'=>'','dropoffs_started_at'=>''));
     }
     private static function error($message) { return new WP_Error('tlit_teams',$message); }
+    /** Year-End Sale alerts are switched from the Year-End Sale panel. They need Teams alerts and a webhook to be set up first. */
+    public static function sale_alerts_ready() { $o=self::options();return !empty($o['enabled'])&&self::endpoint($o)!==''; }
+    public static function sale_alerts_on() { $o=self::options();return !empty($o['self_paced']); }
+    public static function set_sale_alerts($on) {
+        $o=self::options();
+        if($on&&!self::sale_alerts_ready()) { return self::error('Save a webhook URL and enable Teams notifications first.'); }
+        $p=array('enabled'=>empty($o['enabled'])?0:1,'forms'=>empty($o['forms'])?0:1,'chatbot'=>empty($o['chatbot'])?0:1,'self_paced'=>$on?1:0);
+        if(!$on&&$p['enabled']&&!$p['forms']&&!$p['chatbot']) { $p['enabled']=0; }
+        return self::save_settings($p);
+    }
     public static function valid_url($url) {
         if(!is_string($url)||strlen($url)>8192||preg_match('/[\r\n]/',$url)) { return false; }
         $p=wp_parse_url($url);
@@ -86,12 +96,15 @@ final class TLIT_Teams_Notifications {
             $o['endpoint_sealed']=$sealed;
         }
         if(!empty($p['remove_url'])) { $o['endpoint_sealed']=''; }
-        $o['enabled']=empty($p['enabled'])?0:1;$o['forms']=empty($p['forms'])?0:1;$o['chatbot']=empty($p['chatbot'])?0:1;
-        if($o['enabled']&&(self::endpoint($o)===''||(!$o['forms']&&!$o['chatbot']))) { return self::error('Save a valid webhook URL and select at least one lead source before enabling alerts.'); }
+        $o['enabled']=empty($p['enabled'])?0:1;$o['forms']=empty($p['forms'])?0:1;$o['chatbot']=empty($p['chatbot'])?0:1;$o['self_paced']=array_key_exists('self_paced',$p)?(empty($p['self_paced'])?0:1):(empty($previous['self_paced'])?0:1);
+        if($o['enabled']&&(self::endpoint($o)===''||(!$o['forms']&&!$o['chatbot']&&!$o['self_paced']))) { return self::error('Save a valid webhook URL and select at least one lead source before enabling alerts.'); }
         if($o['enabled']) {
             global $wpdb;
             if($o['forms']&&(empty($previous['enabled'])||empty($previous['forms']))) {
                 $o['forms_after_id']=is_callable(array('TLIT_LP_Leads','table'))?(int)$wpdb->get_var('SELECT MAX(id) FROM '.TLIT_LP_Leads::table()):0;
+            }
+            if($o['self_paced']&&(empty($previous['enabled'])||empty($previous['self_paced']))) {
+                $o['self_paced_after_id']=is_callable(array('TLIT_LP_Leads','table'))?(int)$wpdb->get_var('SELECT MAX(id) FROM '.TLIT_LP_Leads::table()):0;
             }
             if($o['chatbot']&&(empty($previous['enabled'])||empty($previous['chatbot']))) { $o['chat_started_at']=gmdate('Y-m-d H:i:s'); }
             if($o['forms']&&(empty($previous['enabled'])||empty($previous['forms'])||empty($o['dropoffs_started_at']))) { $o['dropoffs_started_at']=gmdate('Y-m-d H:i:s'); }
@@ -110,11 +123,22 @@ final class TLIT_Teams_Notifications {
             $o['dropoffs_started_at']=gmdate('Y-m-d H:i:s');update_option(self::OPTION,$o,false);
         }
     }
-    private static function enabled($type) { $o=self::options();return !empty($o['enabled'])&&!empty($o[$type==='chatbot'?'chatbot':'forms']); }
+    private static function enabled($type) {
+        $o=self::options();
+        if($type==='chatbot') { return !empty($o['enabled'])&&!empty($o['chatbot']); }
+        // A form-type alert also covers self-paced leads, which have their own switch (see row_allowed).
+        if($type==='form') { return !empty($o['enabled'])&&(!empty($o['forms'])||!empty($o['self_paced'])); }
+        return !empty($o['enabled'])&&!empty($o['forms']);
+    }
+    /** Self-paced leads follow their own switch. Every other form lead follows the Forms switch. */
+    private static function row_allowed($row) {
+        $o=self::options();
+        return TLIT_CB_Self_Paced::matches($row)?!empty($o['self_paced']):!empty($o['forms']);
+    }
     public static function form_saved($id) {
         try {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return; }
-            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return; }
+            $row=TLIT_LP_Leads::get((int)$id);if(!$row||$row->source==='chatbot'||!self::row_allowed($row)) { return; }
             $data=json_decode($row->payload,true)?:array();
             $conversation_id=(int)($data['details']['conversation_id']??0);
             if($row->source==='chatbot_brochure'&&$conversation_id>0) { self::chat_saved($conversation_id);return; }
@@ -174,7 +198,7 @@ final class TLIT_Teams_Notifications {
     public static function lead($type,$id) {
         if($type==='form') {
             if(!is_callable(array('TLIT_LP_Leads','get'))) { return null; }
-            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot'||TLIT_CB_Self_Paced::matches($row)) { return null; }
+            $row=TLIT_LP_Leads::get($id);if(!$row||$row->source==='chatbot'||!self::row_allowed($row)) { return null; }
             $data=TLIT_LP_Leads::read_payload($row);$tracking=$data['tracking']??array();
             $lead=array('reference'=>'LP-'.$id,'event'=>'form','name'=>$row->name,'phone'=>$row->phone,'email'=>$row->email,'goal'=>$data['goal']??'','variant'=>$row->page_variant,'source'=>TLIT_LP_Leads::labels()[$row->source]??$row->source,'page'=>$row->submission_url,'created'=>$row->created_at,'verified'=>!empty($row->otp_verified),'language'=>$data['details']['preferred_language']??'','tracking'=>$tracking,'url'=>admin_url('admin.php?page=tlit-landing-leads&lead='.$id));
             if($row->page_variant==='oracle_financials') $lead['bant']=tlit_financials_bant_fields($data['details']??array());
@@ -227,11 +251,14 @@ final class TLIT_Teams_Notifications {
             $facts['Ad name'] = $attribution['Ad name'];
             $facts['Ad set / ad group name'] = $attribution['Ad set / ad group name'];
         }
+        $self_paced=str_ends_with(rtrim((string) wp_parse_url($lead['page'] ?? '', PHP_URL_PATH), '/'),'/'.TLIT_CB_Self_Paced::SLUG);
         $items=array();foreach($facts as $title=>$value) { $items[]=array('title'=>$title,'value'=>self::text($value)); }
-        $heading=$test?'TEST — Teams notifications connected':'New lead — '.self::text($name).' — '.self::text($campaign);
+        $heading=$test?'TEST — Teams notifications connected':($self_paced?'New Year-End Sale lead':'New lead — '.self::text($name).' — '.self::text($campaign));
         $body=array(array('type'=>'TextBlock','text'=>$heading,'weight'=>'Bolder','size'=>'Medium','wrap'=>true));
         if($test) { $body[]=array('type'=>'TextBlock','text'=>'Synthetic test only. No visitor was submitted and no CRM action was taken.','wrap'=>true); }
-        $body[]=array('type'=>'FactSet','facts'=>$items);
+        // Year-End Sale cards carry no learner details. The team opens the lead in Bridge to see them.
+        if($self_paced&&!$test) { $body[]=array('type'=>'TextBlock','text'=>'A learner completed step 1 on the Year-End Sale page. Open the lead in Bridge to see the details.','wrap'=>true); }
+        else { $body[]=array('type'=>'FactSet','facts'=>$items); }
         $card=array('$schema'=>'http://adaptivecards.io/schemas/adaptive-card.json','type'=>'AdaptiveCard','version'=>'1.2','body'=>$body);
         if(!$test&&!empty($lead['url'])) { $card['actions']=array(array('type'=>'Action.OpenUrl','title'=>'Open in WordPress Bridge','url'=>$lead['url'])); }
         return array('type'=>'message','attachments'=>array(array('contentType'=>'application/vnd.microsoft.card.adaptive','contentUrl'=>null,'content'=>$card)));
@@ -285,6 +312,12 @@ final class TLIT_Teams_Notifications {
         if(!empty($o['forms'])&&isset($o['forms_after_id'])&&is_callable(array('TLIT_LP_Leads','table'))) {
             $leads=TLIT_LP_Leads::table();
             $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND (l.source IN ('general','popup','brochure') OR (l.source='chatbot_brochure' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(l.payload,'$.details.conversation_id')),'') NOT REGEXP '^[1-9][0-9]*$')) AND NOT ($excluded) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['forms_after_id']));
+            if($wpdb->last_error!=='') { $ok=false; }
+            else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
+        }
+        if(!empty($o['self_paced'])&&isset($o['self_paced_after_id'])&&is_callable(array('TLIT_LP_Leads','table'))) {
+            $leads=TLIT_LP_Leads::table();$included=str_replace('submission_url','l.submission_url',TLIT_CB_Self_Paced::condition());
+            $ids=$wpdb->get_col($wpdb->prepare("SELECT l.id FROM $leads l LEFT JOIN $table n ON n.identity_key=CONCAT('LP-',l.id) WHERE l.id>%d AND l.source IN ('general','popup') AND ($included) AND n.id IS NULL ORDER BY l.id ASC LIMIT 25",(int)$o['self_paced_after_id']));
             if($wpdb->last_error!=='') { $ok=false; }
             else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
         }

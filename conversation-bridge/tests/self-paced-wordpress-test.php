@@ -89,7 +89,7 @@ try {
         preg_match('~href="[^"]*page=tlit-self-paced-leads[^"]*action=tlit_lp_export~',$html), 'Filtered CSV includes only self-paced records');
     $_GET = ['page'=>'tlit-landing-leads', 'lead'=>(string)$ids[0]];
     ob_start(); TLIT_LP_Admin::render(); $html = ob_get_clean();
-    sp_check(str_contains($html,'Back to offer leads'), 'Existing direct lead links return to the correct section');
+    sp_check(str_contains($html,'Back to self-paced leads'), 'Existing direct lead links return to the correct section');
 
     // Simulate jobs queued before the exclusion was installed.
     $wpdb->update($leads, ['submission_url'=>home_url('/oracle-fusion-courses-year-end-sale')], ['id'=>$other]);
@@ -97,6 +97,32 @@ try {
     TLIT_CB_WhatsApp_Registration::send($other);
     sp_check($wpdb->get_var("SELECT state FROM $teams WHERE id=$job")==='cancelled' &&
         $wpdb->get_var("SELECT state FROM $whatsapp WHERE lead_id=$other")==='cancelled' && $calls===0, 'Pending jobs cancelled before any HTTP request');
+
+    // Self-paced Teams alerts are opt-in and fire when step 1 is saved.
+    sp_check(true === TLIT_Teams_Notifications::save_settings(['enabled'=>1, 'forms'=>0, 'self_paced'=>1]), 'Self-paced Teams alerts enabled on their own');
+    $before = (int)$wpdb->get_var("SELECT COUNT(*) FROM $teams WHERE identity_key='LP-{$ids[0]}'");
+    do_action('tlit_lp_lead_created', $ids[0]);
+    $queued = (int)$wpdb->get_var("SELECT COUNT(*) FROM $teams WHERE identity_key='LP-{$ids[0]}'");
+    $lead = TLIT_Teams_Notifications::lead('form', $ids[0]);
+    $card = $lead ? wp_json_encode(TLIT_Teams_Notifications::card($lead, 'sp-test')) : '';
+    sp_check($before===0 && $queued===1 && $lead && !str_contains($card,'+919123456789') && !str_contains($card,'Sample') && !str_contains($card,'FactSet') && str_contains($card,'New Year-End Sale lead'), 'Year-End Sale lead queues one alert with no learner details');
+    sp_check(true === TLIT_Teams_Notifications::save_settings(['enabled'=>1, 'forms'=>1, 'self_paced'=>0]) && TLIT_Teams_Notifications::lead('form', $ids[0]) === null, 'Turning self-paced alerts off stops them');
+
+    // Year-End Sale: paid status and TeleCRM push are manual and switch-controlled.
+    update_option(TLIT_Sale_Leads::OPTION, ['telecrm'=>0, 'label'=>'Year End Sale']);
+    $uid = get_current_user_id();
+    $paid = TLIT_LP_Leads::sale_mark($ids[0], true, $uid);
+    $paid_row = TLIT_LP_Leads::get($ids[0]);
+    sp_check($paid===true && $paid_row->lead_status==='enrolled' && $paid_row->crm_status==='pending' && str_contains($paid_row->advisor_note,'marked paid'), 'Mark as paid sets Enrolled without contacting TeleCRM');
+    $blocked = TLIT_LP_Leads::sale_push($ids[0]);
+    sp_check(is_wp_error($blocked) && TLIT_LP_Leads::get($ids[0])->crm_status==='pending', 'Push is refused while the switch is off');
+    $not_paid = TLIT_LP_Leads::sale_push($ids[1]);
+    update_option(TLIT_Sale_Leads::OPTION, ['telecrm'=>1, 'label'=>'Year End Sale']);
+    $unpaid_push = TLIT_LP_Leads::sale_push($ids[1]);
+    sp_check(is_wp_error($unpaid_push) && TLIT_LP_Leads::get($ids[1])->crm_status==='pending', 'An unpaid lead cannot be pushed');
+    $payload = TLIT_LP_Leads::crm_payload(TLIT_LP_Leads::get($ids[0]));
+    sp_check(str_contains($payload['actions'][0]['text'],'Year End Sale lead — payment confirmed') && ($payload['fields']['Mode of Training']??'')==='Self-paced training', 'TeleCRM payload carries the Year End Sale label');
+    sp_check(true===TLIT_LP_Leads::sale_mark($ids[0], false, $uid) && TLIT_LP_Leads::get($ids[0])->lead_status==='new', 'Paid can be undone before a push');
 } finally {
     $wpdb->query('ROLLBACK');
     wp_cache_flush();

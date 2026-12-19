@@ -84,4 +84,27 @@ foreach (array_keys($expected) as $current) {
 }
 ob_start(); TLIT_LP_Admin::qualification_field('invalid_status'); $unknown = ob_get_clean();
 status_check(str_contains($unknown, '<option value="" disabled selected>Choose qualification</option>'), 'An unknown legacy status must require an explicit choice.');
+// Year-End Sale: label in the TeleCRM remarks, Enrolled status, and the lead panel buttons.
+function wp_nonce_field() {}
+$GLOBALS['test_options']['tlit_sale_leads']=array('telecrm'=>1,'label'=>'Year End Sale');
+$sale_row=(object) array('id'=>321,'name'=>'Sale QA','phone'=>'+919123456789','email'=>'sale@example.invalid','source'=>'general',
+    'page_variant'=>'oracle_scm','submission_url'=>'https://example.invalid/oracle-fusion-courses-year-end-sale/','lead_status'=>'enrolled',
+    'advisor_note'=>'Year-end sale: marked paid by QA','otp_verified'=>false,'created_at'=>'2026-12-19 04:30:00','payload'=>json_encode(array('goal'=>'')),
+    'crm_status'=>'pending','crm_message'=>'','crm_updated'=>'','crm_synced_revision'=>'','crm_payload'=>'');
+$sale_payload=TLIT_LP_Leads::crm_payload($sale_row);
+status_check(str_contains($sale_payload['actions'][0]['text'],'Year End Sale lead — payment confirmed') && $sale_payload['fields']['status']==='Enrolled' && $sale_payload['fields']['Mode of Training']==='Self-paced training', 'Paid Year-End Sale lead is pushed as Enrolled with the sale label and self-paced training.');
+$plain_row=clone $sale_row; $plain_row->submission_url='https://example.invalid/course/';
+status_check(!str_contains(TLIT_LP_Leads::crm_payload($plain_row)['actions'][0]['text'],'payment confirmed'), 'Other pages never get the Year-End Sale label.');
+$panel=new ReflectionMethod('TLIT_LP_Admin','sale_panel'); $panel->setAccessible(true);
+$render=function($row) use ($panel) { ob_start(); $panel->invoke(null,$row,TLIT_LP_Leads::review_result($row)); return ob_get_clean(); };
+$html=$render($sale_row);
+status_check(str_contains($html,'value="sale_push"') && !str_contains($html,'value="sale_paid"') && str_contains($html,'>Push to TeleCRM<') && !str_contains($html,'disabled'), 'A paid lead shows an enabled Push to TeleCRM button.');
+$GLOBALS['test_options']['tlit_sale_leads']['telecrm']=0;
+status_check(str_contains($render($sale_row),'disabled'), 'Push is disabled while the switch is off.');
+$new_row=clone $sale_row; $new_row->lead_status='new';
+$html=$render($new_row);
+status_check(str_contains($html,'value="sale_paid"') && !str_contains($html,'value="sale_push"'), 'A new lead shows Mark as paid and no push button.');
+$sent_row=clone $sale_row; $sent_row->crm_status='sent'; $sent_row->crm_payload=wp_json_encode(TLIT_LP_Leads::crm_payload($sent_row)); $sent_row->crm_synced_revision=hash('sha256',$sent_row->crm_payload);
+$html=$render($sent_row);
+status_check(str_contains($html,'Pushed to TeleCRM') && !str_contains($html,'value="sale_push"') && !str_contains($html,'value="sale_unpaid"'), 'A pushed lead shows its state and cannot be pushed twice or marked unpaid.');
 echo "PASS: all 18 choices and note actions; notes first in Remarks; current/legacy confirmations and stale/uncertain results distinguished; New/Junk local. No network requests.\n";
