@@ -100,7 +100,7 @@
         <p class="err save-err" role="alert" style="display:block;margin:0 0 10px"></p>
         <button class="btn btn-green btn-lg btn-block" type="submit">${!saleOpen() ? "Send my enquiry" : S.mode === "buy" ? "Next: choose your plan" : "Next: see plans and fees"} <svg class="ic"><use href="#i-arrow"/></svg></button>
         <p class="form-tag">${saleOpen() ? "Offer closes " + SALE.saleEndLabel : "The year-end offer has ended"}</p>
-        <p class="legal">Prices exclude GST. Sale courses are non-refundable. <a href="/terms-and-conditions/" target="_blank" rel="noopener">Terms</a> · <a href="/refund-cancellation-policy/" target="_blank" rel="noopener">Refund Policy</a></p>
+        <p class="legal">Prices exclude GST. <a href="/terms-and-conditions/" target="_blank" rel="noopener">Terms</a> · <a href="/refund-cancellation-policy/" target="_blank" rel="noopener">Refund Policy</a></p>
       </form>`;
       const f = $("form", mount);
       let started = false;
