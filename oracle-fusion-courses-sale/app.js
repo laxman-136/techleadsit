@@ -50,7 +50,9 @@
       const slug = c.razorpay[planKey][isIndia(dial) ? "gst" : "nogst"];
       return { url: SALE.razorpayBase + slug, coupon: "", region: isIndia(dial) ? "India (amount + GST)" : "International (amount only)" };
     }
-    return { url: c.payUrl, coupon: c.coupons[planKey], region: isIndia(dial) ? "India" : "International" };
+    const coupon = c.coupons[planKey];
+    // The payment page reads the coupon from the end of the link (base64), so it is applied automatically.
+    return { url: c.payUrl + "/" + btoa(coupon), coupon, region: isIndia(dial) ? "India" : "International" };
   }
   window.TLIT_ROUTE = routeFor; // exposed for testing
 
@@ -201,7 +203,7 @@
         const box = $("[data-pay]", f);
         const where = isIndia(S.dial) ? "Paying from India" : "Paying from outside India";
         box.innerHTML = (r.coupon ? `<div class="coupon"><div><small>Your coupon</small><code>${r.coupon}</code></div><button type="button" data-copy>Copy</button></div>
-          <p class="pay-note">Your coupon is copied automatically when you continue. Paste it on the payment page to apply your year-end price. ${where}. Prices exclude GST.</p>`
+          <p class="pay-note">Your coupon is applied automatically on the payment page. If you do not see it there, paste the code above (it is also copied for you). ${where}. Prices exclude GST.</p>`
           : `<p class="pay-note">Your year-end price of ${inr(SALE.plans[S.plan].price)} is built into the secure payment link. ${isIndia(S.dial) ? "GST is included on the payment page for payments from India." : "You will use our international payment link, with the amount only."}</p>`);
         const cp = $("[data-copy]", box);
         if (cp) cp.addEventListener("click", () => copyText(r.coupon).then(ok => { cp.textContent = ok ? "Copied" : "Select and copy"; ev("coupon_copied", { course: S.course, plan: S.plan, coupon: r.coupon, ok: !!ok, method: "button" }); }));
