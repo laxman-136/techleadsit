@@ -42,10 +42,10 @@ window.TLIT_SALE = Object.freeze({
         essential: { gst: "PPM-IN-40", nogst: "PPM-N-IN-40" },
         premium: { gst: "PPM-IN-30", nogst: "PPM-N-IN-30" }
       } },
-    wms: { name: "Oracle WMS", short: "WMS",
+    wms: { name: "Oracle WMS", short: "WMS", videoOnly: true,
       payUrl: "https://www.techleadsit.com/direct_payment/158",
       coupons: { essential: "WMSESS26", premium: "WMSPREMIUM26" } },
     // Enquiry only: no payment route yet.
-    otm: { name: "Oracle OTM", short: "OTM", enquiryOnly: true }
+    otm: { name: "Oracle OTM", short: "OTM", enquiryOnly: true, videoOnly: true }
   })
 });

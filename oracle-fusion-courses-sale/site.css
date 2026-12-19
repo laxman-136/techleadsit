@@ -762,3 +762,14 @@ h1 em,h2 em{font-style:normal}
 .course .who{margin-bottom:auto;padding-bottom:12px}
 .course .cprice{margin:0 0 12px;padding-top:0}
 .course .btn{margin-top:0}
+
+/* v13: what is included, just below the hero */
+.included{background:#fff;padding:28px 0 4px}
+.inc-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.inc-grid li{background:var(--canvas);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;display:flex;flex-direction:column;gap:4px}
+.inc-grid span{font:600 12.5px/1.2 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.inc-grid b{font:800 20px/1.25 var(--sans);letter-spacing:-.02em;color:var(--ink)}
+.inc-grid .inc-price{background:var(--blue);border-color:var(--blue)}
+.inc-grid .inc-price span{color:#cfe6f5}.inc-grid .inc-price b{color:#fff}
+.inc-note{margin:14px 0 0;text-align:center;color:var(--muted);font-size:15px}
+@media(max-width:700px){.inc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.inc-grid li{padding:14px}.inc-grid b{font-size:17px}}

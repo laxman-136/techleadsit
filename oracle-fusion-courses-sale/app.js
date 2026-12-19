@@ -175,18 +175,19 @@
 
     function planCard(key) {
       const p = SALE.plans[key], c = SALE.courses[S.course];
-      const detail = `1 year of class videos, lifetime study material, ${p.instance} of Fusion instance`;
+      const detail = c.videoOnly ? "1 year of class videos" : `1 year of class videos, lifetime study material, ${p.instance} of Fusion instance`;
       return `<label class="plan-opt"><input type="radio" name="plan" value="${key}" ${S.plan === key ? "checked" : ""}><b>${p.label}</b><span class="pp">${inr(p.price)} <small>+ GST</small></span><span class="d">${detail}</span></label>`;
     }
 
     function renderStep2() {
-      const c = SALE.courses[S.course];
+      const c = SALE.courses[S.course], vo = !!c.videoOnly;
+      if (vo) S.plan = "essential";
       mount.innerHTML = `<form class="lead-form" novalidate>
         ${stepsDots()}
         <h2 class="f-title" tabindex="-1">Your year-end price</h2>
-        <p class="f-sub">${c.name}. 70 hours of recorded live classes, 1 year of access to the class videos, lifetime Google Drive study material, the LMS and the mobile app.</p>
-        <div class="plan-pick"><div class="plan-opt" style="padding-left:16px;border-color:var(--blue);background:var(--sky)"><b>${SALE.plans.essential.label === "Essential" ? "Self-paced course" : SALE.plans.essential.label}</b><span class="pp">${inr(SALE.plans.essential.price)} <small>+ GST</small></span><span class="d">1 year of videos, ${SALE.plans.essential.instance} of Fusion instance</span></div></div>
-        <label class="upgrade"><input type="checkbox" name="upgrade" ${S.plan === "premium" ? "checked" : ""}><span><b>Need 5 months of Fusion instance?</b> Extend your practice time for ${inr(SALE.plans.premium.price)} + GST.</span></label>
+        <p class="f-sub">${c.name}. ${vo ? "70 hours of recorded live classes with 1 year of access to the class videos, the LMS and the mobile app. This course includes the class videos only, with no study material or Fusion instance." : "70 hours of recorded live classes, 1 year of access to the class videos, lifetime Google Drive study material, the LMS and the mobile app."}</p>
+        <div class="plan-pick"><div class="plan-opt" style="padding-left:16px;border-color:var(--blue);background:var(--sky)"><b>${SALE.plans.essential.label === "Essential" ? "Self-paced course" : SALE.plans.essential.label}</b><span class="pp">${inr(SALE.plans.essential.price)} <small>+ GST</small></span><span class="d">${vo ? "1 year of class videos" : `1 year of videos, ${SALE.plans.essential.instance} of Fusion instance`}</span></div></div>
+        ${vo ? "" : `<label class="upgrade"><input type="checkbox" name="upgrade" ${S.plan === "premium" ? "checked" : ""}><span><b>Need 5 months of Fusion instance?</b> Extend your practice time for ${inr(SALE.plans.premium.price)} + GST.</span></label>`}
         <div data-pay></div>
         <button class="btn btn-green btn-lg btn-block" type="submit" data-pay-btn>Select plan &amp; continue to payment <svg class="ic"><use href="#i-arrow"/></svg></button>
         <button class="link-btn" type="button" data-decide>Not ready to pay? Send me the details instead</button>
@@ -207,7 +208,7 @@
       };
       paint();
       S.plan = S.plan === "premium" ? "premium" : "essential";
-      $("input[name=upgrade]", f).addEventListener("change", e => { S.plan = e.target.checked ? "premium" : "essential"; paint(); const rr = routeFor(S.course, S.plan, S.dial); ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: rr.coupon || "", source: "upgrade_toggle" }); });
+      const upg = $("input[name=upgrade]", f); if (upg) upg.addEventListener("change", e => { S.plan = e.target.checked ? "premium" : "essential"; paint(); const rr = routeFor(S.course, S.plan, S.dial); ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: rr.coupon || "", source: "upgrade_toggle" }); });
       f.addEventListener("submit", e => {
         e.preventDefault();
         const r = routeFor(S.course, S.plan, S.dial);
