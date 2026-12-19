@@ -26,6 +26,7 @@
 </clipPath>
 </defs>
 </g>
+<g transform="translate(15 2.5) rotate(-12 12 12) scale(.64)"><path d="M5 28C5 13 14 3 29 3c5 0 7 4 4 8-2 4 0 11 3 17z" fill="#d62828"/><rect x="2" y="25" width="36" height="9" rx="4.5" fill="#fff"/><circle cx="34" cy="8" r="4.8" fill="#fff"/></g>
 <path d="M0 40h64v12a12 12 0 0 1-12 12H12A12 12 0 0 1 0 52z" fill="#ffc933"/>
 <text x="32" y="58" text-anchor="middle" font-family="Arial Black,Arial,Helvetica,sans-serif" font-weight="900" font-size="19" letter-spacing=".5" fill="#3d2d00">SALE</text>
 </svg>

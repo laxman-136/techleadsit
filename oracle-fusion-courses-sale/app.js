@@ -100,7 +100,7 @@
         <div class="field" data-f="consent"><label class="check" for="${id}-consent"><input id="${id}-consent" type="checkbox" name="consent"><span>Tech Leads IT may contact me about this enquiry. I have read the <a href="/privacy-policy/" target="_blank" rel="noopener">Privacy Policy</a>.</span></label><p class="err" role="alert"></p></div>
         <input type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <p class="err save-err" role="alert" style="display:block;margin:0 0 10px"></p>
-        <button class="btn btn-green btn-lg btn-block" type="submit">${!saleOpen() ? "Send my enquiry" : S.mode === "buy" ? "Next: choose your plan" : "Next: see plans and fees"} <svg class="ic"><use href="#i-arrow"/></svg></button>
+        <button class="btn btn-green btn-lg btn-block" type="submit">${!saleOpen() ? "Send my enquiry" : S.mode === "buy" ? "Steal This Deal" : "Next: see plans and fees"} <svg class="ic"><use href="#i-arrow"/></svg></button>
         <p class="form-tag">${saleOpen() ? "Offer closes " + SALE.saleEndLabel : "The year-end offer has ended"}</p>
         <p class="legal">Prices exclude GST. <a href="/terms-and-conditions/" target="_blank" rel="noopener">Terms</a> · <a href="/refund-cancellation-policy/" target="_blank" rel="noopener">Refund Policy</a></p>
       </form>`;

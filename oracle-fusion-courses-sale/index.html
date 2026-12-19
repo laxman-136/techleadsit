@@ -14,9 +14,11 @@
 <link rel="stylesheet" href="site.css">
 <script src="offers.js"></script>
 <script src="offerstate.js"></script>
+<script>if(Date.now()<Date.parse("2026-12-27T00:00:00+05:30"))document.documentElement.classList.add("xmas")</script>
 <script defer src="app.js"></script>
 <script defer src="tracking.js"></script>
 <script defer src="motion.js"></script>
+<script defer src="xmas.js"></script>
 </head>
 <body>
 <a class="skip" href="#courses">Skip to courses</a>
@@ -25,6 +27,8 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="x-hat" viewBox="0 0 40 36"><path d="M5 28C5 13 14 3 29 3c5 0 7 4 4 8-2 4 0 11 3 17z" fill="#d62828"/><path d="M5 28C6 20 9 13 15 8" fill="none" stroke="#ef5350" stroke-width="2" stroke-linecap="round"/><rect x="2" y="25" width="36" height="9" rx="4.5" fill="#fff"/><circle cx="34" cy="8" r="4.6" fill="#fff"/></symbol>
+  <symbol id="x-sleigh" viewBox="0 0 156 58"><path d="M4 51h64c6 0 9-4 7-9" fill="none" stroke="#8a6d3b" stroke-width="3" stroke-linecap="round"/><path d="M20 51v-8M54 51v-8" stroke="#8a6d3b" stroke-width="3"/><path d="M6 22h56c0 15-9 23-25 23H18C10 45 6 35 6 22z" fill="#c1121f"/><path d="M8 29h52" stroke="#ffc933" stroke-width="2.5"/><circle cx="17" cy="16" r="9" fill="#7a4b22"/><path d="M13 9l8 2" stroke="#5e3a19" stroke-width="2"/><rect x="29" y="13" width="17" height="15" rx="6" fill="#d62828"/><circle cx="38" cy="9" r="6" fill="#f6c9a0"/><path d="M33 10c1 8 9 8 10 0-3 3-7 3-10 0z" fill="#fff"/><path d="M32 6c1-6 11-7 13 1z" fill="#d62828"/><circle cx="46" cy="2.5" r="2.6" fill="#fff"/><path d="M64 24L98 28" stroke="#6b4f2a" stroke-width="1.6"/><ellipse cx="116" cy="31" rx="17" ry="8.5" fill="#8b5a2b"/><path d="M128 27l8-9" stroke="#8b5a2b" stroke-width="7" stroke-linecap="round"/><circle cx="139" cy="16" r="6.5" fill="#8b5a2b"/><circle cx="145" cy="18" r="2.4" fill="#e63946"/><circle cx="141" cy="14" r="1.1" fill="#1b1b1b"/><path d="M136 10l-3-8m3 8l4-7m-4 7l-9-3" stroke="#5e3a19" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M103 37l-5 14m11-12l-3 14m18-14l3 14m10-12l5 12" stroke="#5e3a19" stroke-width="2.6" stroke-linecap="round"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 9.5v5l4.2-2.5z" fill="currentColor"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.2l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -40,6 +44,7 @@
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="#top" aria-label="Tech Leads IT home"><img src="assets/logo-header.png" width="261" height="51" alt="Tech Leads IT"></a>
+    <div class="xsanta-desk" aria-hidden="true"><svg class="sleigh"><use href="#x-sleigh"/></svg></div>
     <nav class="main-nav" id="main-nav" aria-label="Main">
       <a href="#courses">Courses</a>
       <a href="#inside">What you get</a>
@@ -47,7 +52,7 @@
       <a href="#stories">Success stories</a>
       <a href="#faqs">FAQs</a>
     </nav>
-    <button class="btn btn-green btn-sm head-cta" type="button" data-open="buy">Claim my seat</button>
+    <button class="btn btn-green btn-sm head-cta" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my seat</button>
     <button class="menu-btn" type="button" aria-label="Open menu" aria-controls="main-nav" aria-expanded="false"><span></span><span></span><span></span></button>
   </div>
 </header>
@@ -88,7 +93,7 @@
       </div>
       <div class="hero-price" data-ended><p class="ended-line">The year-end offer has ended.</p><p class="save">Share your course and details. We will send you the current fee and access details.</p></div>
       <div class="hero-actions">
-        <button class="btn btn-green btn-lg" type="button" data-open="buy">Claim my ₹11,999 seat <svg class="ic"><use href="#i-arrow"/></svg></button>
+        <button class="btn btn-green btn-lg" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my ₹11,999 seat <svg class="ic"><use href="#i-arrow"/></svg></button>
         <a class="btn btn-outline btn-lg" href="#courses">See all 8 courses</a>
       </div>
       <p class="micro" data-live>Offer ends 31 Dec, 11:59 PM IST. Questions first? <button class="text-link" type="button" data-open="enquire">Ask us before you pay</button></p>
@@ -125,7 +130,7 @@
       <li><span>Fusion instance</span><b>3 months</b></li>
       <li class="inc-price"><span data-live>Year-end price, all included</span><span data-ended>Course fee</span><b data-live>₹11,999 + GST</b><b data-ended>On enquiry</b></li>
     </ul>
-    <p class="inc-note">Oracle WMS and Oracle OTM include the recorded class videos only, with no study material or Fusion instance.</p>
+    <p class="inc-note">Oracle WMS and OTM only have video recording access, without a Fusion instance or Google Drive study material.</p>
   </div>
 </section>
 
@@ -209,13 +214,12 @@
         <p class="cprice" data-ended><b>Fee on enquiry</b></p>
         <button class="btn btn-green" type="button" data-open="buy" data-course="ppm">Start this course <svg class="ic"><use href="#i-arrow"/></svg></button>
       </li>
-      <li class="course" data-c="wms">
+      <li class="course course-otm" data-c="wms">
         <img src="assets/courses/wms.svg" width="240" height="180" alt="" loading="lazy">
         <h3>Oracle WMS</h3>
         <p class="who">For warehouse and logistics professionals.</p>
-        <p class="cprice" data-live><b>₹11,999</b> + GST</p>
-        <p class="cprice" data-ended><b>Fee on enquiry</b></p>
-        <button class="btn btn-green" type="button" data-open="buy" data-course="wms">Start this course <svg class="ic"><use href="#i-arrow"/></svg></button>
+        <p class="cprice"><b>Fee on enquiry</b></p>
+        <button class="btn btn-outline" type="button" data-open="enquire" data-course="wms">Get WMS details</button>
       </li>
       <li class="course course-otm" data-c="otm">
         <img src="assets/courses/otm.svg" width="240" height="180" alt="" loading="lazy">
@@ -307,7 +311,7 @@
         <button class="btn btn-green btn-block btn-lg" type="button" data-open="buy" data-plan="essential">Enrol at ₹11,999 + GST <svg class="ic"><use href="#i-arrow"/></svg></button>
       </article>
     </div>
-    <p class="note-line">Need more hands-on time? You can extend your Fusion instance access when you pick your course in the form. Oracle WMS and Oracle OTM include the recorded class videos only.</p>
+    <p class="note-line">Need more hands-on time? You can extend your Fusion instance access when you pick your course in the form. Oracle WMS and OTM only have video recording access, without a Fusion instance or Google Drive study material.</p>
     <p class="note-line">Offer ends 31 Dec 2026, 11:59 PM IST. Sale courses are non-refundable. Read the <a href="/refund-cancellation-policy/">refund policy</a> before you pay.</p>
   </div>
 </section>
@@ -388,7 +392,7 @@
     </header>
     <div class="faq reveal">
       <details><summary>Are these live classes or pre-made videos?</summary><p>They are recordings of real live classes taught by our trainers. You get 70 hours of classroom-style teaching, not scripted demos.</p></details>
-      <details><summary>How long do I get access?</summary><p>You get 1 year of access to the recorded live class videos and lifetime access to the Google Drive study material. Your Fusion instance is available for 3 months. If you need longer hands-on practice, you can extend it to 5 months when you choose your plan in the form. Oracle WMS and Oracle OTM include the recorded class videos only, with no study material or Fusion instance.</p></details>
+      <details><summary>How long do I get access?</summary><p>You get 1 year of access to the recorded live class videos and lifetime access to the Google Drive study material. Your Fusion instance is available for 3 months. If you need longer hands-on practice, you can extend it to 5 months when you choose your plan in the form. Oracle WMS and OTM only have video recording access, without a Fusion instance or Google Drive study material.</p></details>
       <details><summary>Can I get more than 3 months of Fusion instance access?</summary><p>Yes. If you need 5 months of practice, choose the extended instance option in the form before payment. Most learners who follow the classes at a steady pace are comfortable with 3 months.</p></details>
       <details data-live><summary>How do the coupon codes work?</summary><p>After you pick your course and plan in the form, your coupon code is shown and is applied automatically on the payment page. If you do not see it there, paste the code, which is also copied for you. For Manufacturing and PPM, your price is already built into the payment link.</p></details>
       <details><summary>Can I learn on my phone?</summary><p>Yes. The LMS and mobile app let you watch and continue from anywhere, any time.</p></details>
@@ -448,8 +452,10 @@
   </div>
 </footer>
 
+<div class="xsanta-m" aria-hidden="true"><button type="button" class="xsanta-tap" tabindex="-1"><svg class="sleigh"><use href="#x-sleigh"/></svg></button></div>
+<button class="xsound" type="button" aria-pressed="true" aria-label="Sleigh bell sound is on. Tap to mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a5 5 0 0 0-5 5v3.5L5 15v1h14v-1l-2-3.5V8a5 5 0 0 0-5-5zm-2 15a2 2 0 0 0 4 0z" fill="currentColor"/><path class="xs-slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
 <div class="mobile-bar" aria-label="Quick actions">
-  <button class="btn btn-green btn-block" type="button" data-open="buy">Claim my ₹11,999 seat</button>
+  <button class="btn btn-green btn-block" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my ₹11,999 seat</button>
 </div>
 
 <dialog id="lead-dialog" aria-labelledby="dlg-title-hidden">
