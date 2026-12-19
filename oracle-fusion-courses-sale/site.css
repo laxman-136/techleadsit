@@ -759,3 +759,6 @@ h1 em,h2 em{font-style:normal}
 .course .btn{margin-top:auto}
 .course .who{margin-bottom:14px}
 @media(max-width:700px){.hero .eyebrow{display:block;padding:8px 14px;border-radius:16px}.hero .eyebrow::before{display:inline-block;vertical-align:middle;margin-right:8px}}
+.course .who{margin-bottom:auto;padding-bottom:12px}
+.course .cprice{margin:0 0 12px;padding-top:0}
+.course .btn{margin-top:0}
