@@ -135,7 +135,7 @@ function techleadsit_route_landing_pages() {
         'oracle-fusion-scm-course-it' => 'oracle-fusion-scm-course-it/index.html',
         'oracle-fusion-scm-training-course-it' => 'oracle-fusion-scm-training-course-it/index.html',
         'oracle-fusion-scm-sale' => 'oracle-fusion-scm-sale/index.html',
-        TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-scm-sale/index.html',
+        TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-courses-sale/index.html',
         'rm-smc-788988' => 'oracle-fusion-scm-live-demo/verified.html',
         'scm-demo' => 'scm-demo/index.html',
         'scm-demo-v2' => 'scm-demo-v2/index.html',
@@ -229,7 +229,8 @@ function techleadsit_route_landing_pages() {
                     if (!$test_ready) {
                         $html_content = preg_replace('~<!-- razorpay-test-only -->.*?<!-- /razorpay-test-only -->~s', '', $html_content);
                     }
-                    $asset_url = esc_url(plugin_dir_url(__FILE__) . 'oracle-fusion-scm-sale/');
+                    $sale_dir = $slug === TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG ? 'oracle-fusion-courses-sale/' : 'oracle-fusion-scm-sale/';
+                    $asset_url = esc_url(plugin_dir_url(__FILE__) . $sale_dir);
                     $html_content = preg_replace('~(?<![\w-])(src|href|poster|data-src)="(?=assets/|[a-z-]+\.(?:css|js)(?:\?v=[0-9.]+)?")~', '$1="'.$asset_url, $html_content);
                     $options = techleadsit_get_course_options('offer');
                     $config = [
@@ -1906,8 +1907,8 @@ function techleadsit_get_courses_registry() {
             'name' => 'Offer Landing Page',
             'icon' => 'dashicons-tag',
             'badge_color' => '#45712e',
-            'default_template' => 'oracle-fusion-scm-sale/index.html',
-            'slugs' => array(TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-scm-sale/index.html'),
+            'default_template' => 'oracle-fusion-courses-sale/index.html',
+            'slugs' => array(TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG => 'oracle-fusion-courses-sale/index.html'),
             'defaults' => array('countdown_enabled' => 1, 'checkout_enabled' => 0, 'sms_verification_enabled' => 0),
         )
     );

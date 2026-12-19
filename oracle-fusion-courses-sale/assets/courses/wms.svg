@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180" width="240" height="180" role="img" aria-label="Warehouse: shelves, boxes and scanner"><rect width="240" height="180" rx="14" fill="#e3eff9"/><circle cx="120" cy="92" r="68" fill="#cfe6f6"/><g stroke="#0a2f52" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="38" y="36" width="124" height="108" rx="4" fill="#fff"/><path d="M38 72h124M38 108h124"/>
+<rect x="48" y="46" width="26" height="22" rx="3" fill="#0070b7"/><rect x="80" y="52" width="22" height="16" rx="3" fill="#c4ecd3"/><rect x="110" y="44" width="40" height="24" rx="3" fill="#009038"/>
+<rect x="48" y="84" width="40" height="20" rx="3" fill="#9ec9e6"/><rect x="100" y="80" width="26" height="24" rx="3" fill="#ffc933"/>
+<rect x="56" y="118" width="24" height="22" rx="3" fill="#c4ecd3"/><rect x="92" y="122" width="40" height="18" rx="3" fill="#0070b7"/>
+<rect x="172" y="70" width="34" height="70" rx="8" fill="#0070b7"/><rect x="178" y="78" width="22" height="22" rx="3" fill="#c4ecd3"/>
+<path d="M180 112v14M185 112v14M190 112v14M195 112v14" stroke="#fff" stroke-width="2.5"/></g></svg>
