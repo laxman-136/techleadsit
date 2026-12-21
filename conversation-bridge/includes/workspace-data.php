@@ -1,0 +1,146 @@
+<?php
+/** Read-only projections for the team workspace and its CSVs. */
+if (!defined('ABSPATH')) { exit; }
+
+final class TLIT_CB_Workspace_Data {
+    public static function sections() {
+        $sections = class_exists('TLIT_LP_Leads') ? [
+            'leads'=>'Landing page leads', 'self-paced'=>'Self-Paced Leads', 'dropoffs'=>'Form drop-offs',
+        ] : [];
+        return $sections + ['conversations'=>'Conversations'];
+    }
+
+    private static function lead_filters($section, $search) {
+        $filters = ['search'=>$search];
+        if ($section === 'self-paced') { $filters['page'] = TLIT_CB_Self_Paced::PAGE; }
+        return $filters;
+    }
+
+    public static function inbox($section, $search, $page) {
+        $filters = self::lead_filters($section, $search);
+        if ($section === 'conversations') { return TLIT_CB_Store::query($filters, $page, 25); }
+        if ($section === 'dropoffs') { return TLIT_LP_Leads::query_drafts($filters, $page, 25); }
+        return TLIT_LP_Leads::query($filters, $page, 25);
+    }
+
+    public static function record($section, $id) {
+        if ($section === 'conversations') { return TLIT_CB_Store::get($id); }
+        if ($section === 'dropoffs') { return TLIT_LP_Leads::get_draft($id); }
+        $row = TLIT_LP_Leads::get($id);
+        return $row && TLIT_CB_Self_Paced::matches($row) === ($section === 'self-paced') ? $row : null;
+    }
+
+    public static function date($value) {
+        $timestamp = $value ? strtotime($value.' UTC') : false;
+        return $timestamp ? wp_date('j M Y, g:i a', $timestamp, new DateTimeZone('Asia/Kolkata')).' IST' : '';
+    }
+
+    public static function project($section, $row, $detail = false) {
+        $row = (array)$row;
+        $id = (int)$row['id'];
+        $data = [];
+        $steps = [];
+        $answers = [];
+        $note = '';
+        $linked = 0;
+        if ($section === 'conversations') {
+            $reference = 'CB-'.$id;
+            $tracking = json_decode($row['tracking_json'] ?? '{}', true);
+            $course = ucwords(str_replace('_', ' ', $row['course'] ?? ''));
+            $status = ucfirst($row['status'] ?? 'new');
+            $url = $row['source_url'] ?? '';
+            $answers = ['Learning goal'=>$row['goal'] ?? '', 'Language'=>$row['language'] ?? ''];
+            $linked = (int)($row['lead_id'] ?? 0);
+            if ($detail) {
+                foreach (TLIT_CB_Store::messages($id) as $message) {
+                    $speaker = match ($message['role']) {
+                        'visitor'=>'Visitor', 'assistant'=>'Chat assistant', default=>'Conversation event',
+                    };
+                    $steps[] = ['label'=>$speaker, 'detail'=>self::date($message['created_at']), 'text'=>$message['content']];
+                }
+            }
+        } elseif ($section === 'dropoffs') {
+            $reference = 'FD-'.$id;
+            $data = json_decode($row['payload'] ?? '{}', true) ?: [];
+            $tracking = $data['tracking'] ?? [];
+            $course = TLIT_LP_Leads::variants()[$row['page_variant']] ?? '';
+            $status = TLIT_LP_Leads::draft_statuses()[TLIT_LP_Leads::draft_status((object)$row)] ?? '';
+            $url = $row['submission_url'] ?? '';
+            $answers = TLIT_Attribution::answers($data['values'] ?? []);
+            unset($answers['Name'], $answers['Email'], $answers['Phone']);
+            $progress = 'Step '.(int)$row['current_step'].' of '.max(1, (int)$row['total_steps']);
+            $linked = (int)($row['lead_id'] ?? 0);
+            $last_field = trim((string)($row['last_field'] ?? ''));
+            if ($detail) {
+                $steps[] = ['label'=>'Form started', 'detail'=>self::date($row['created_at'])];
+                $steps[] = ['label'=>$status.' · '.$progress, 'detail'=>self::date($row['updated_at']),
+                    'text'=>$last_field !== '' ? 'Last updated field: '.ucwords(str_replace('_',' ',$last_field)) : ''];
+            }
+        } else {
+            $reference = 'LP-'.$id;
+            $data = TLIT_LP_Leads::read_payload($row);
+            $tracking = $data['tracking'] ?? [];
+            $course = TLIT_LP_Leads::variants()[$row['page_variant']] ?? '';
+            $status = TLIT_LP_Leads::statuses()[$row['lead_status']] ?? '';
+            if ($section === 'self-paced' && $row['lead_status'] === 'enrolled') { $status = 'Paid'; }
+            $url = $row['submission_url'] ?? '';
+            $answers = ['Learning goal'=>$data['goal'] ?? '', 'Current profile'=>$data['status'] ?? '',
+                'Joining timeline'=>$data['timeline'] ?? '', 'Question or interest'=>$data['question'] ?? '',
+                'Mobile verification'=>!empty($row['otp_verified']) ? 'Verified' : 'Not verified'];
+            $answers += TLIT_Attribution::answers($data['details'] ?? []);
+            $note = $row['advisor_note'] ?? '';
+            if ($detail) {
+                $steps = $section === 'self-paced' && class_exists('TLIT_LP_Admin')
+                    ? TLIT_LP_Admin::sale_journey_steps($row)
+                    : [['label'=>'Form submitted', 'detail'=>self::date($row['created_at'])]];
+            }
+        }
+        $tracking = TLIT_Attribution::normalize($tracking);
+        // Reuse the attribution URL normalizer for the submitted page as well.
+        $safe_url = TLIT_Attribution::normalize(['landing_page'=>$url])['landing_page'];
+        return [
+            'id'=>$id, 'reference'=>$reference, 'name'=>$row['name'] ?? '', 'email'=>$row['email'] ?? '',
+            'phone'=>$row['phone'] ?? '', 'course'=>$course, 'status'=>$status, 'page'=>$safe_url,
+            'source'=>class_exists('TLIT_LP_Admin') ? TLIT_LP_Admin::sale_source($tracking) : ($tracking['utm_source'] ?: 'Direct or untracked'),
+            'created'=>self::date($row['created_at'] ?? ''), 'updated'=>self::date($row['updated_at'] ?? ''),
+            'tracking'=>$tracking, 'answers'=>$answers, 'steps'=>$steps, 'note'=>$note, 'linked'=>$linked,
+        ];
+    }
+
+    public static function export_rows($section, $search) {
+        global $wpdb;
+        $filters = self::lead_filters($section, $search);
+        $size = 100;
+        $after = 0;
+        if ($section === 'conversations') {
+            $max = TLIT_CB_Store::snapshot_max_id($filters);
+        } else {
+            $table = $section === 'dropoffs' ? TLIT_LP_Leads::draft_table() : TLIT_LP_Leads::table();
+            $where = $section === 'dropoffs' ? TLIT_LP_Leads::draft_filters($filters) : TLIT_LP_Leads::filters($filters);
+            $max = $wpdb->get_var("SELECT MAX(id) FROM $table".$where);
+            if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
+        }
+        if (is_wp_error($max)) { throw new RuntimeException('Workspace export query failed.'); }
+        while ($after < (int)$max) {
+            if (!TLIT_CB_Workspace_Access::authorized($_COOKIE[TLIT_CB_Workspace_Access::COOKIE] ?? null)) { return; }
+            if ($section === 'conversations') {
+                $result = TLIT_CB_Store::query($filters+['after_id'=>$after,'max_id'=>(int)$max,'export_order'=>'id_asc'], 1, $size);
+                if (!empty($result['error'])) { throw new RuntimeException('Workspace export query failed.'); }
+                $rows = $result['rows'];
+            } else {
+                $rows = $wpdb->get_results("SELECT * FROM $table".$where." AND id>$after AND id<=".(int)$max." ORDER BY id ASC LIMIT $size");
+                if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
+            }
+            if (!$rows) { return; }
+            foreach ($rows as $row) {
+                $after = (int)((array)$row)['id'];
+                yield $row;
+            }
+        }
+    }
+
+    public static function csv_value($value) {
+        $text = (string)$value;
+        return preg_match('/^(?:[\t\r\n]|[\p{Z}\p{C}]*[=+@＝＋－＠\-])/u', $text) ? "'".$text : $text;
+    }
+}

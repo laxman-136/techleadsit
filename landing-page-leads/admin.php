@@ -205,7 +205,7 @@ final class TLIT_LP_Admin {
         self::review_sidebar((object)$lead);
         echo '</div>';
     }
-    private static function sale_source($tracking) {
+    public static function sale_source($tracking) {
         $tracking = TLIT_Attribution::normalize($tracking);
         if ($tracking['gclid'] || $tracking['gbraid'] || $tracking['wbraid']) { return 'Google Ads'; }
         $source = trim($tracking['utm_source']);
@@ -220,10 +220,9 @@ final class TLIT_LP_Admin {
         }
         return 'Direct or untracked';
     }
-    private static function sale_journey(array $lead) {
+    public static function sale_journey_steps(array $lead) {
         $events = json_decode($lead['sale_journey'] ?? '[]', true) ?: [];
-        $recorded = !empty($events);
-        if (!$recorded) { $events = [['event'=>'details_saved','value'=>'','at'=>0]]; }
+        if (!$events) { $events = [['event'=>'details_saved','value'=>'','at'=>0]]; }
         $fields = ['name'=>'Name','phone'=>'Mobile number','dial'=>'Country code','email'=>'Email','course'=>'Course','consent'=>'Contact permission'];
         $labels = [
             'form_started'=>'Opened the form', 'details_saved'=>'Step 1 submitted and lead saved',
@@ -231,12 +230,8 @@ final class TLIT_LP_Admin {
             'details_reopened'=>'Returned to the contact form', 'enquiry_confirmed'=>'Saw the enquiry confirmation',
             'dialog_closed'=>'Closed the form popup',
         ];
-        echo '<section class="lp-panel"><h3>Visitor journey</h3>';
-        echo '<p class="lp-help">'.($recorded
-            ? 'The last entry is the latest action recorded on the sale page.'
-            : 'Only the saved submission is available for this lead.').'</p>';
-        echo '<ol class="lp-sale-journey">';
-        foreach ($events as $index=>$entry) {
+        $steps = [];
+        foreach ($events as $entry) {
             $event = $entry['event'] ?? '';
             $value = $entry['value'] ?? '';
             $at = $entry['at'] ?? 0;
@@ -255,12 +250,23 @@ final class TLIT_LP_Admin {
                 default=>'',
             };
             $date = $event === 'details_saved' ? $lead['created_at'] : ($at ? gmdate('Y-m-d H:i:s', $at) : '');
-            $latest = $index === array_key_last($events);
-            echo '<li'.($latest?' aria-current="step"':'').'><strong>'.esc_html($label).'</strong>';
+            $steps[] = ['label'=>$label, 'detail'=>implode(' · ',array_filter([$place,$date !== '' ? self::date($date).' IST' : '']))];
+        }
+        return $steps;
+    }
+    private static function sale_journey(array $lead) {
+        $steps = self::sale_journey_steps($lead);
+        $recorded = !empty(json_decode($lead['sale_journey'] ?? '[]', true));
+        echo '<section class="lp-panel"><h3>Visitor journey</h3>';
+        echo '<p class="lp-help">'.($recorded
+            ? 'The last entry is the latest action recorded on the sale page.'
+            : 'Only the saved submission is available for this lead.').'</p>';
+        echo '<ol class="lp-sale-journey">';
+        foreach ($steps as $index=>$step) {
+            $latest = $index === array_key_last($steps);
+            echo '<li'.($latest?' aria-current="step"':'').'><strong>'.esc_html($step['label']).'</strong>';
             if ($latest && $recorded) { echo ' <span class="lp-journey-current">Last recorded</span>'; }
-            if ($place !== '' || $date !== '') {
-                echo '<small>'.esc_html(implode(' · ',array_filter([$place,$date !== '' ? self::date($date).' IST' : '']))).'</small>';
-            }
+            if ($step['detail'] !== '') { echo '<small>'.esc_html($step['detail']).'</small>'; }
             echo '</li>';
         }
         echo '</ol></section>';
