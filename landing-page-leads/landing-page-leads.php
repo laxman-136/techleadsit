@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Tech Leads IT — Landing Page Leads
  * Description: Bridge-first landing-page lead inbox with counsellor-controlled TeleCRM handoff.
- * Version: 0.5.4
+ * Version: 0.5.5
  * Requires PHP: 8.0
  */
 if (!defined('ABSPATH')) { exit; }
@@ -12,11 +12,12 @@ require_once __DIR__.'/api.php';
 require_once __DIR__.'/scm-otp.php';
 require_once __DIR__.'/integration.php';
 require_once __DIR__.'/sale-leads.php';
+require_once __DIR__.'/sale-journey.php';
 require_once __DIR__.'/financials-bant.php';
 require_once __DIR__.'/dropoff-review.php';
 final class TLIT_LP_Leads {
-    use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP, TLIT_LP_Dropoff_Review;
-    const VERSION = '0.5.4';
+    use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP, TLIT_LP_Dropoff_Review, TLIT_LP_Sale_Journey;
+    const VERSION = '0.5.5';
     const OPTION = 'tlit_lp_integration';
     static function table() { global $wpdb; return $wpdb->prefix.'tlit_landing_leads'; }
     static function draft_table() { global $wpdb; return $wpdb->prefix.'tlit_form_drafts'; }
@@ -37,6 +38,7 @@ final class TLIT_LP_Leads {
             page_variant varchar(80) NOT NULL DEFAULT '',
             submission_url varchar(2000) NOT NULL DEFAULT '',
             payload longtext NOT NULL,
+            sale_journey longtext NULL,
             otp_verified tinyint NOT NULL DEFAULT 0,
             lead_status varchar(24) NOT NULL DEFAULT 'new',
             reviewed_by bigint unsigned NOT NULL DEFAULT 0,
@@ -93,7 +95,7 @@ final class TLIT_LP_Leads {
         ) ENGINE=InnoDB ".$wpdb->get_charset_collate().';');
         $columns=$wpdb->get_col("SHOW COLUMNS FROM $table");
         $draft_columns=$wpdb->get_col("SHOW COLUMNS FROM $drafts");
-        if (is_array($columns) && !array_diff(['lead_status','page_variant','crm_payload','crm_revision','crm_synced_revision','crm_remote_id','review_history'],$columns) && is_array($draft_columns) && !array_diff(['request_id','token_hash','lifecycle_status','current_step','payload','lead_id'],$draft_columns)) {
+        if (is_array($columns) && !array_diff(['lead_status','page_variant','crm_payload','crm_revision','crm_synced_revision','crm_remote_id','review_history','sale_journey'],$columns) && is_array($draft_columns) && !array_diff(['request_id','token_hash','lifecycle_status','current_step','payload','lead_id'],$draft_columns)) {
             update_option('tlit_lp_version',self::VERSION,false);
         }
     }
@@ -584,6 +586,60 @@ final class TLIT_LP_Leads {
         $ok=self::push($row->id);$fresh=self::get($row->id);
         return $ok?true:self::error(($fresh&&$fresh->crm_message!=='')?$fresh->crm_message:'The lead could not be pushed to TeleCRM.',502);
     }
+    static function sale_delete($id) {
+        global $wpdb;
+        $lock = self::lock('lead-review-'.(int)$id);
+        if (!$lock) { return self::error('This lead is being reviewed. Try again shortly.', 409); }
+        $failure = self::error('The lead could not be deleted. Please try again.', 503);
+        $committed = false;
+        $teams_jobs = [];
+        try {
+            if ($wpdb->query('START TRANSACTION') === false) { return $failure; }
+            $leads = self::table();
+            $row = $wpdb->get_row($wpdb->prepare("SELECT * FROM $leads WHERE id=%d FOR UPDATE", $id));
+            if ($wpdb->last_error !== '') { return $failure; }
+            if (!TLIT_CB_Self_Paced::matches($row)) {
+                return self::error('Only Self-Paced Leads can be deleted here.', 404);
+            }
+            if ($row->crm_status === 'sending') {
+                return self::error('A TeleCRM sync is in progress. Try again after it finishes.', 409);
+            }
+            $reference = 'LP-'.(int)$id;
+            $records = [self::draft_table()=>['lead_id'=>(int)$id]];
+            if (class_exists('TLIT_CB_Lead_Ops') && get_option('tlit_cb_ops_schema') === TLIT_CB_Lead_Ops::SCHEMA) {
+                $records[TLIT_CB_Lead_Ops::table()] = ['reference'=>$reference];
+                $records[TLIT_CB_Lead_Ops::table(true)] = ['reference'=>$reference];
+            }
+            if (class_exists('TLIT_CB_Team_Access') && get_option('tlit_cb_team_schema') === '1') {
+                $records[TLIT_CB_Team_Access::table()] = ['identity_key'=>$reference];
+            }
+            if (class_exists('TLIT_Teams_Notifications') && get_option('tlit_teams_schema') === TLIT_Teams_Notifications::SCHEMA) {
+                $teams = TLIT_Teams_Notifications::table();
+                $teams_jobs = $wpdb->get_results($wpdb->prepare("SELECT id,state FROM $teams WHERE identity_key=%s FOR UPDATE", $reference));
+                if ($wpdb->last_error !== '') { return $failure; }
+                foreach ($teams_jobs as $job) {
+                    if ($job->state === 'sending') { return self::error('A Teams alert is being sent. Try again shortly.', 409); }
+                }
+                $records[$teams] = ['identity_key'=>$reference];
+            }
+            if (class_exists('TLIT_CB_WhatsApp_Registration') && get_option('tlit_cb_whatsapp_schema') === TLIT_CB_WhatsApp_Registration::SCHEMA) {
+                $records[TLIT_CB_WhatsApp_Registration::table()] = ['lead_id'=>(int)$id];
+            }
+            foreach ($records as $table=>$where) {
+                if ($wpdb->delete($table, $where) === false) { return $failure; }
+            }
+            if ($wpdb->delete($leads, ['id'=>(int)$id]) !== 1 || $wpdb->query('COMMIT') === false) { return $failure; }
+            $committed = true;
+        } finally {
+            if (!$committed) { $wpdb->query('ROLLBACK'); }
+            delete_option($lock);
+        }
+        foreach ($teams_jobs as $job) {
+            wp_clear_scheduled_hook('tlit_teams_deliver', [(int)$job->id]);
+        }
+        wp_clear_scheduled_hook('tlit_cb_whatsapp_send', [(int)$id]);
+        return true;
+    }
     static function menu() {
         add_submenu_page('tlit-chat-bridge','Landing Page Leads','Landing Page Leads','manage_options','tlit-landing-leads',[__CLASS__,'render']);
         add_submenu_page('tlit-chat-bridge','Self-Paced Leads','Self-Paced Leads','manage_options',TLIT_CB_Self_Paced::PAGE,[__CLASS__,'render']);
@@ -627,6 +683,15 @@ final class TLIT_LP_Leads {
         elseif($operation==='resolve' && !empty($p['confirmed'])) { $result=self::reconcile($id,($p['resolution']??'')==='received'); }
         elseif($operation==='sale_paid'||$operation==='sale_unpaid') { $result=self::sale_mark($id,$operation==='sale_paid',get_current_user_id()); }
         elseif($operation==='sale_push') { $result=self::sale_push($id); }
+        elseif($operation==='sale_delete') {
+            $result = ($p['confirm_delete'] ?? '') === '1'
+                ? self::sale_delete($id)
+                : self::error('Confirm that you want to permanently delete this lead.');
+            if (!is_wp_error($result)) {
+                wp_safe_redirect(admin_url('admin.php?page='.TLIT_CB_Self_Paced::PAGE.'&notice=sale_deleted'));
+                exit;
+            }
+        }
         elseif($operation==='push') { $row=self::get($id);$result=$row?self::save_status($id,$row->lead_status,$row->advisor_note,get_current_user_id()):self::error('Lead not found.',404); }
         else { $result=self::error('Unknown action.'); }
         if(is_wp_error($result)) { wp_die(esc_html($result->get_error_message())); }

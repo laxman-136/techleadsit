@@ -106,6 +106,9 @@ trait TLIT_LP_SCM_OTP {
         }
         if (is_wp_error($result)) { return $result; }
         $response = ['success' => true, 'registrationId' => $id, 'receipt' => $result['receipt']];
+        if ($public_page && ($form['recordJourney'] ?? false) === true && !empty($result['lead_id'])) {
+            $response['journeyToken'] = self::sale_journey_token($result['lead_id'], $id);
+        }
         if ($hosted_checkout && ($url = TLIT_Sale_Payments::checkout_url($course))) {
             $context = TLIT_Sale_Payments::test_context($course, $result['receipt'], $billing ? $form['billing']['months'] : 0);
             $response['checkout'] = ['url' => $url];

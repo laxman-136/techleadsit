@@ -53,3 +53,39 @@
 /* Compact, keyboard-accessible help disclosures. */
 .lp-workspace .lp-guide{margin-top:18px;padding-top:14px}.lp-workspace .lp-guide summary{cursor:pointer;font-size:13px;line-height:1.6}.lp-workspace .lp-guide .lp-read-less,.lp-workspace .lp-guide[open] .lp-read-more{display:none}.lp-workspace .lp-guide[open] .lp-read-less{display:inline}.lp-workspace .lp-guide-content{padding-top:14px}.lp-workspace .lp-guide-content p:last-child{margin-bottom:0}.lp-workspace .lp-sync-panel{padding:24px}.lp-workspace .lp-sync-panel h3{margin-bottom:12px}
 .lp-review-actions{display:grid;gap:8px}
+.lp-sale-journey {
+    list-style: none;
+    margin: 18px 0 0 5px;
+    padding: 0 0 0 18px;
+    border-left: 2px solid var(--lp-line);
+}
+.lp-sale-journey li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 16px;
+    overflow-wrap: anywhere;
+}
+.lp-sale-journey li:last-child { padding-bottom: 0; }
+.lp-sale-journey li::before {
+    content: "";
+    position: absolute;
+    left: -24px;
+    top: 5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--lp-line);
+}
+.lp-sale-journey li[aria-current="step"]::before { background: var(--lp-link); }
+.lp-sale-journey small { display: block; color: var(--lp-readable-muted); }
+.lp-journey-current {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 8px;
+    color: var(--lp-link);
+    background: var(--lp-soft);
+    font-size: 11px;
+}
+.lp-workspace .button.lp-sale-delete { color: #ffadad; }
+.lp-workspace.is-light .button.lp-sale-delete { color: #a32323; }

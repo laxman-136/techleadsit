@@ -242,6 +242,9 @@ function techleadsit_route_landing_pages() {
                         'checkoutEnabled' => (bool) apply_filters('techleadsit_scm_sale_checkout_enabled', !empty($options['checkout_enabled'])),
                         'checkoutCourses' => $test_ready ? TLIT_Sale_Payments::checkout_urls() : new stdClass(),
                     ];
+                    if ($slug === TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG) {
+                        $config['journey'] = rest_url('tlit-leads/v1/scm-sale-journey');
+                    }
                     $html_content = str_replace('</head>',
                         '<link rel="canonical" href="'.esc_url(home_url('/'.TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG.'/')).'">'.
                         '<script>window.tlitScmSale='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);

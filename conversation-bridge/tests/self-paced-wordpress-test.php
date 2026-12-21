@@ -43,19 +43,21 @@ try {
     ]), 'Local WhatsApp queue enabled');
 
     $ids = [];
+    $journey_tokens = [];
     foreach (['inline'=>'SCM','popup'=>'HCM'] as $source=>$course) {
         $request = new WP_REST_Request('POST', '/tlit-leads/v1/scm-sale-registration');
         $request->set_header('Content-Type','application/json');
         $request->set_body(wp_json_encode([
             'pageSlug'=>'oracle-fusion-courses-year-end-sale', 'intent'=>'sale', 'source'=>$source,
             'name'=>'Sample '.$source, 'phone'=>'+919123456789', 'country'=>'IN', 'email'=>$run.'@example.invalid',
-            'consent'=>true, 'course'=>$course, 'registrationId'=>wp_generate_uuid4(),
-            'tracking'=>['utm_campaign'=>$run,'landing_page'=>home_url('/other/') ],
+            'consent'=>true, 'course'=>$course, 'registrationId'=>wp_generate_uuid4(), 'recordJourney'=>true,
+            'tracking'=>['utm_campaign'=>$run,'gclid'=>'mock-google-click','landing_page'=>home_url('/other/') ],
         ]));
         $result = TLIT_LP_Leads::scm_sale_registration($request);
         sp_check(!is_wp_error($result) && $result === TLIT_LP_Leads::scm_sale_registration($request), "$source retry retains the same receipt");
         $id = (int)substr($result['receipt'],3);
         $ids[] = $id;
+        $journey_tokens[$id] = $result['journeyToken'] ?? '';
         $row = TLIT_LP_Leads::get($id);
         sp_check(!$row->otp_verified && TLIT_CB_Self_Paced::matches($row) &&
             TLIT_LP_Leads::read_payload($row)['details']['course_of_interest'] === $course, "$source saves the course without OTP");
@@ -90,6 +92,30 @@ try {
     $_GET = ['page'=>'tlit-landing-leads', 'lead'=>(string)$ids[0]];
     ob_start(); TLIT_LP_Admin::render(); $html = ob_get_clean();
     sp_check(str_contains($html,'Back to self-paced leads'), 'Existing direct lead links return to the correct section');
+    sp_check(str_contains($html,'Only the saved submission is available') && str_contains($html,'Google Ads'), 'Historical lead and source are visible without invented journey steps');
+
+    $journey = new WP_REST_Request('POST', '/tlit-leads/v1/scm-sale-journey');
+    $journey->set_header('Content-Type','application/json');
+    $set_journey = static function ($receipt, $token, array $events) use ($journey) {
+        $journey->set_body(wp_json_encode(['receipt'=>$receipt,'token'=>$token,'events'=>$events]));
+        return TLIT_LP_Leads::scm_sale_journey($journey);
+    };
+    $events = [];
+    foreach ([['form_started','hero'],['field','email'],['details_saved',''],['plans_viewed',''],['checkout_clicked','premium']] as [$type,$value]) {
+        $events[] = ['event'=>$type,'value'=>$value,'at'=>time()];
+    }
+    $id = $ids[0];
+    $token = $journey_tokens[$id];
+    sp_check(is_wp_error($set_journey('LP-'.$id, $journey_tokens[$ids[1]], $events)), 'Journey token is limited to its own lead');
+    sp_check(is_wp_error($set_journey('LP-'.$id, $token, [['event'=>'field','value'=>'someone@example.invalid','at'=>time()]])), 'Journey rejects form values');
+    sp_check(is_wp_error($set_journey('LP-'.$other, $token, $events)), 'Journey endpoint excludes standard leads');
+    sp_check($set_journey('LP-'.$id, $token, $events) === ['success'=>true] &&
+        $set_journey('LP-'.$id, $token, array_slice($events,0,3)) === ['success'=>true], 'A later-arriving short snapshot cannot replace a newer journey');
+    $history = json_decode(TLIT_LP_Leads::get($id)->sale_journey,true);
+    sp_check(count($history)===5 && $history[4]['event']==='checkout_clicked', 'Journey stores typed milestones in order');
+    ob_start(); TLIT_LP_Admin::render(); $html = ob_get_clean();
+    sp_check(str_contains($html,'Continued to payment with the Premium plan') && str_contains($html,'Last recorded') &&
+        str_contains($html,'value="sale_delete"') && !str_contains($html,$token), 'Journey and delete button render together without exposing the write token');
 
     // Simulate jobs queued before the exclusion was installed.
     $wpdb->update($leads, ['submission_url'=>home_url('/oracle-fusion-courses-year-end-sale')], ['id'=>$other]);
@@ -126,4 +152,33 @@ try {
 } finally {
     $wpdb->query('ROLLBACK');
     wp_cache_flush();
+}
+
+// Deletion owns a transaction, so exercise it outside the preceding rollback fixture.
+$make_deletion_row = static function ($slug) use ($wpdb, $leads) {
+    $request_id = wp_generate_uuid4();
+    $now = gmdate('Y-m-d H:i:s');
+    $ok = $wpdb->insert($leads, [
+        'request_id'=>$request_id,'fingerprint'=>str_repeat('a',64),'created_at'=>$now,'updated_at'=>$now,
+        'name'=>'Deletion fixture','phone'=>'+447700900123','email'=>'delete-test@example.invalid',
+        'source'=>'general','submission_url'=>home_url('/'.$slug),'payload'=>'{}','advisor_note'=>'',
+    ]);
+    sp_check($ok === 1, 'Created isolated deletion fixture');
+    return (int)$wpdb->insert_id;
+};
+$test_lead = $make_deletion_row('oracle-fusion-courses-year-end-sale');
+$other_lead = $make_deletion_row('oracle-fusion-scm-course-it');
+try {
+    $wpdb->update($leads, ['crm_status'=>'sending'], ['id'=>$test_lead]);
+    sp_check(is_wp_error(TLIT_LP_Leads::sale_delete($test_lead)) && TLIT_LP_Leads::get($test_lead), 'Lead cannot be deleted during sync');
+    $wpdb->update($leads, ['crm_status'=>'pending'], ['id'=>$test_lead]);
+    sp_check(is_wp_error(TLIT_LP_Leads::sale_delete($other_lead)) && TLIT_LP_Leads::get($other_lead), 'Deletion excludes standard landing page leads');
+    $wpdb->insert(TLIT_CB_Lead_Ops::table(), ['reference'=>'LP-'.$test_lead]);
+    sp_check(TLIT_LP_Leads::sale_delete($test_lead) === true && !TLIT_LP_Leads::get($test_lead) &&
+        !$wpdb->get_var($wpdb->prepare('SELECT reference FROM '.TLIT_CB_Lead_Ops::table().' WHERE reference=%s', 'LP-'.$test_lead)) &&
+        $calls===0, 'Delete removes the local lead and related Bridge record with zero outbound requests');
+} finally {
+    $wpdb->delete(TLIT_CB_Lead_Ops::table(), ['reference'=>'LP-'.$test_lead]);
+    $wpdb->delete($leads, ['id'=>$test_lead]);
+    $wpdb->delete($leads, ['id'=>$other_lead]);
 }

@@ -75,6 +75,20 @@
   function createForm(mount) {
     const id = "f" + (++uid);
     const S = { step: 1, mode: saleOpen() ? "buy" : "enquire", course: "", plan: "essential", name: "", dial: "+91", phone: "", email: "", consent: false };
+    const journey = [];
+    const fieldsEntered = new Set();
+    function record(event, value = "") {
+      // Keep room for the steps after submission, even if the visitor tries several CTAs.
+      if (journey.length >= (S.journeyToken ? 40 : 16)) return;
+      journey.push({ event, value, at: Math.floor(Date.now() / 1000) });
+      const url = window.tlitScmSale?.journey;
+      if (!url || !S.journeyToken) return;
+      fetch(url, {
+        method: "POST", credentials: "same-origin", keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ receipt: S.receipt, token: S.journeyToken, events: journey })
+      }).catch(() => {});
+    }
     const courseOptions = Object.entries(SALE.courses).map(([k, c]) => `<option value="${k}">${c.name}${c.enquiryOnly ? " (fee on enquiry)" : ""}</option>`).join("");
     const dialOptions = DIALS.map(([d, n]) => `<option value="${d}">${n} ${d}</option>`).join("");
 
@@ -106,12 +120,25 @@
       </form>`;
       const f = $("form", mount);
       let started = false;
-      f.addEventListener("focusin", () => { if (started) return; started = true; ev("form_start", { location: mount.dataset.formMount || "form", mode: S.mode, course: S.course || "" }); });
+      f.addEventListener("focusin", () => {
+        if (started) return;
+        started = true;
+        record("form_started", mount.dataset.formMount);
+        ev("form_start", { location: mount.dataset.formMount || "form", mode: S.mode, course: S.course || "" });
+      });
       f.elements.name.value = S.name; f.elements.dial.value = S.dial; f.elements.phone.value = S.phone;
       f.elements.course.value = S.course; f.elements.email.value = S.email; f.elements.consent.checked = S.consent;
       f.addEventListener("submit", e => { e.preventDefault(); submitStep1(f); });
       f.elements.phone.addEventListener("input", () => splitTypedDial(f));
-      f.addEventListener("input", e => { const fld = e.target.closest(".field"); if (fld) setErr(fld, ""); });
+      f.addEventListener("input", e => {
+        const fld = e.target.closest(".field");
+        if (fld) setErr(fld, "");
+        const field = e.target;
+        if (fld && !fieldsEntered.has(field.name) && (field.type === "checkbox" ? field.checked : field.value.trim())) {
+          fieldsEntered.add(field.name);
+          record("field", field.name);
+        }
+      });
     }
 
     // If someone types "+91 98765..." in the number box, move the code to the selector.
@@ -165,12 +192,16 @@
         body: JSON.stringify({
           registrationId: S.rid, intent: "sale", source: mount.closest("dialog") ? "popup" : "inline", pageSlug: cfg.pageSlug,
           name: S.name, phone: S.dial + S.phone, email: S.email, course: SALE.courses[S.course].short,
-          consent: S.consent === true, website: f.elements.website.value, tracking: collect()
+          consent: S.consent === true, website: f.elements.website.value, recordJourney: !!cfg.journey,
+          tracking: typeof window.TLITAttribution?.collect === "function" ? window.TLITAttribution.collect() : collect()
         })
       }).then(r => r.json().then(j => ({ ok: r.ok && j && j.success === true && /^LP-[1-9]\d*$/.test(j.receipt || ""), j })))
         .then(res => {
           if (!res.ok) { btn.disabled = false; btn.innerHTML = label; errEl.textContent = (res.j && res.j.message) || "We could not save your details. Please try again."; return; }
-          S.receipt = res.j.receipt; proceed();
+          S.receipt = res.j.receipt;
+          S.journeyToken = res.j.journeyToken;
+          record("details_saved");
+          proceed();
         })
         .catch(() => { btn.disabled = false; btn.innerHTML = label; errEl.textContent = "We could not save your details. Check your connection and try again."; });
     }
@@ -198,6 +229,7 @@
       </form>`;
       const f = $("form", mount);
       ev("plan_view", { location: mount.dataset.formMount || "form", course: S.course, plan: S.plan });
+      record("plans_viewed");
       const paint = () => {
         const r = routeFor(S.course, S.plan, S.dial);
         const box = $("[data-pay]", f);
@@ -210,20 +242,22 @@
       };
       paint();
       S.plan = S.plan === "premium" ? "premium" : "essential";
-      const upg = $("input[name=upgrade]", f); if (upg) upg.addEventListener("change", e => { S.plan = e.target.checked ? "premium" : "essential"; paint(); const rr = routeFor(S.course, S.plan, S.dial); ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: rr.coupon || "", source: "upgrade_toggle" }); });
+      const upg = $("input[name=upgrade]", f); if (upg) upg.addEventListener("change", e => { S.plan = e.target.checked ? "premium" : "essential"; record("plan_selected", S.plan); paint(); const rr = routeFor(S.course, S.plan, S.dial); ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: rr.coupon || "", source: "upgrade_toggle" }); });
       f.addEventListener("submit", e => {
         e.preventDefault();
         const r = routeFor(S.course, S.plan, S.dial);
         const btn = $("[data-pay-btn]", f); btn.disabled = true; btn.textContent = "Opening secure payment…";
+        record("checkout_clicked", S.plan);
         ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: r.coupon || "", source: "continue" });
         emit("checkout", { mode: S.mode, name: S.name, phone: S.dial + S.phone, email: S.email, course: S.course, courseName: SALE.courses[S.course].name, plan: S.plan, coupon: r.coupon, region: r.region, paymentUrl: r.url });
         (r.coupon ? copyText(r.coupon).then(ok => { ev("coupon_copied", { course: S.course, plan: S.plan, coupon: r.coupon, ok: !!ok, method: "auto" }); }) : Promise.resolve()).finally(() => setTimeout(() => location.assign(r.url), 350));
       });
-      $("[data-decide]", f).addEventListener("click", () => { emit("enquiry", { mode: "enquire", course: S.course, plan: S.plan }); S.step = 3; render(); });
-      $("[data-back]", f).addEventListener("click", () => { S.step = 1; render(); });
+      $("[data-decide]", f).addEventListener("click", () => { record("decide_later"); emit("enquiry", { mode: "enquire", course: S.course, plan: S.plan }); S.step = 3; render(); });
+      $("[data-back]", f).addEventListener("click", () => { record("details_reopened"); S.step = 1; render(); });
     }
 
     function renderDone() {
+      record("enquiry_confirmed");
       const c = SALE.courses[S.course];
       const closed = !saleOpen();
       mount.innerHTML = `<div class="lead-form done"><div class="ok"><svg class="ic"><use href="#i-check"/></svg></div>
@@ -244,7 +278,9 @@
 
     const api = {
       userDriven: false,
-      set(mode, course, plan) {
+      closed() { if (S.journeyToken) record("dialog_closed"); },
+      set(mode, course, plan, location) {
+        if (/^[a-z0-9_-]{1,52}$/.test(location)) record("cta", location);
         S.mode = mode || S.mode;
         if (course) S.course = course;
         if (plan) S.plan = plan;
@@ -270,6 +306,7 @@
   const hero = createForm($('[data-form-mount="hero"]'));
   const dlg = $("#lead-dialog");
   const dialogForm = createForm($('[data-form-mount="dialog"]'));
+  dlg.addEventListener("close", () => dialogForm.closed());
 
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-open]");
@@ -280,12 +317,12 @@
       const inHero = !!t.closest(".hero");
       if (inHero) {
         hero.userDriven = true;
-        hero.set(mode, t.dataset.course, t.dataset.plan);
+        hero.set(mode, t.dataset.course, t.dataset.plan, host);
         $("#hero-form").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
         setTimeout(() => hero.focusFirst(), 450);
       } else {
         dialogForm.userDriven = true;
-        dialogForm.set(mode, t.dataset.course, t.dataset.plan);
+        dialogForm.set(mode, t.dataset.course, t.dataset.plan, host);
         if (typeof dlg.showModal === "function") dlg.showModal(); else dlg.setAttribute("open", "");
         dialogForm.focusFirst();
       }
