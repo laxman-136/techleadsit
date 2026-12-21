@@ -40,6 +40,7 @@ nav a[aria-current] { background: var(--active); color: var(--text); font-weight
 .button { background: var(--active); color: var(--accent); text-decoration: none; cursor: pointer; font-weight: 650; }
 input { background: var(--canvas); max-width: 100%; }
 .search { margin: 0 0 20px; }
+.update-status { font-size: 13px; margin: -6px 0 14px; }
 .search label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
 .search div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .table-wrap { overflow: auto; }

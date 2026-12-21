@@ -60,6 +60,12 @@ try {
         str_contains($html,'Download lead CSV') && !str_contains($html,$token), 'Sale lead details show source and journey without emitting the invite');
     workspace_check(!str_contains($html,'Integrations') && !str_contains($html,'Delete lead') &&
         !str_contains($html,'Push to TeleCRM') && !str_contains($html,'admin-post.php'), 'Team workspace exposes no admin links or mutation forms');
+    workspace_check(str_contains($html,'data-workspace-live') && str_contains($html,'assets/workspace-live.js'),
+        'The visitor journey subscribes to refresh in the read-only workspace');
+    $_GET = ['view'=>'self-paced','search'=>'workspace-test@example.invalid'];
+    ob_start(); TLIT_CB_Workspace_View::show(); $inbox = ob_get_clean();
+    workspace_check(strpos($inbox,'id="bridge-search"') < strpos($inbox,'data-workspace-live') &&
+        str_contains($inbox,'Continued to payment with the Premium plan'), 'The inbox shows the latest journey milestone and leaves search outside refreshable content');
     $_GET = ['view'=>'integrations'];
     ob_start(); TLIT_CB_Workspace_View::show(); $unavailable = ob_get_clean();
     workspace_check(str_contains($unavailable,'unavailable') && !str_contains($unavailable,'Webhook'), 'Integration URLs are unavailable in the workspace');
