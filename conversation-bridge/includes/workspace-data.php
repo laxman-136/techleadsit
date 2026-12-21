@@ -10,17 +10,57 @@ final class TLIT_CB_Workspace_Data {
         return $sections + ['conversations'=>'Conversations'];
     }
 
-    private static function lead_filters($section, $search) {
-        $filters = ['search'=>$search];
-        if ($section === 'self-paced') { $filters['page'] = TLIT_CB_Self_Paced::PAGE; }
-        return $filters;
+    public static function valid_filters(array $filters) {
+        foreach (['from', 'to'] as $key) {
+            $date = $filters[$key] ?? '';
+            if ($date !== '' && (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $date, $parts)
+                || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]))) {
+                return new WP_Error('workspace_date', 'Choose valid start and end dates.');
+            }
+        }
+        if (!empty($filters['from']) && !empty($filters['to']) && $filters['from'] > $filters['to']) {
+            return new WP_Error('workspace_date_order', 'The start date must be on or before the end date.');
+        }
+        if (($filters['traffic'] ?? '') !== '' && !isset(TLIT_CB_Dashboard::traffic()[$filters['traffic']])) {
+            return new WP_Error('workspace_source', 'Choose an acquisition source from the list.');
+        }
+        return true;
     }
 
-    public static function inbox($section, $search, $page) {
-        $filters = self::lead_filters($section, $search);
-        if ($section === 'conversations') { return TLIT_CB_Store::query($filters, $page, 25); }
-        if ($section === 'dropoffs') { return TLIT_LP_Leads::query_drafts($filters, $page, 25); }
-        return TLIT_LP_Leads::query($filters, $page, 25);
+    private static function selection($section, array $filters) {
+        global $wpdb;
+        $tracking = "JSON_EXTRACT(IF(JSON_VALID(payload),payload,'{}'),'$.tracking')";
+        if ($section === 'conversations') {
+            $table = $wpdb->prefix.'tlit_cb_conversations';
+            $where = ' WHERE '.TLIT_CB_Store::where([
+                'search'=>$filters['search'] ?? '', 'date_from'=>$filters['from'] ?? '', 'date_to'=>$filters['to'] ?? '',
+            ]);
+            $tracking = 'tracking_json';
+        } elseif ($section === 'dropoffs') {
+            $table = TLIT_LP_Leads::draft_table();
+            $where = TLIT_LP_Leads::draft_filters($filters);
+        } else {
+            $table = TLIT_LP_Leads::table();
+            if ($section === 'self-paced') { $filters['page'] = TLIT_CB_Self_Paced::PAGE; }
+            $where = TLIT_LP_Leads::filters($filters);
+        }
+        if (($filters['traffic'] ?? '') !== '') {
+            $where .= ' AND ('.TLIT_CB_Dashboard_Data::traffic_sql($tracking).')'.$wpdb->prepare(' = %s', $filters['traffic']);
+        }
+        return ' FROM '.$table.$where;
+    }
+
+    public static function inbox($section, array $filters, $page) {
+        global $wpdb;
+        $base = self::selection($section, $filters);
+        $total = $wpdb->get_var('SELECT COUNT(*)'.$base);
+        if ($wpdb->last_error !== '') { return new WP_Error('workspace_inbox', 'The lead count could not be loaded.'); }
+        $page = min(max(1, (int)$page), max(1, (int)ceil((int)$total / 25)));
+        $order = in_array($section, ['dropoffs', 'conversations'], true) ? 'updated_at DESC,id DESC' : 'id DESC';
+        $rows = $wpdb->get_results('SELECT *'.$base." ORDER BY $order LIMIT 25 OFFSET ".(($page - 1) * 25));
+        return $wpdb->last_error !== ''
+            ? new WP_Error('workspace_inbox', 'Leads could not be loaded.')
+            : ['rows'=>$rows, 'total'=>(int)$total, 'page'=>$page];
     }
 
     public static function record($section, $id) {
@@ -107,30 +147,16 @@ final class TLIT_CB_Workspace_Data {
         ];
     }
 
-    public static function export_rows($section, $search) {
+    public static function export_rows($section, array $filters) {
         global $wpdb;
-        $filters = self::lead_filters($section, $search);
-        $size = 100;
+        $base = self::selection($section, $filters);
         $after = 0;
-        if ($section === 'conversations') {
-            $max = TLIT_CB_Store::snapshot_max_id($filters);
-        } else {
-            $table = $section === 'dropoffs' ? TLIT_LP_Leads::draft_table() : TLIT_LP_Leads::table();
-            $where = $section === 'dropoffs' ? TLIT_LP_Leads::draft_filters($filters) : TLIT_LP_Leads::filters($filters);
-            $max = $wpdb->get_var("SELECT MAX(id) FROM $table".$where);
-            if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
-        }
-        if (is_wp_error($max)) { throw new RuntimeException('Workspace export query failed.'); }
-        while ($after < (int)$max) {
+        $max = (int)$wpdb->get_var('SELECT MAX(id)'.$base);
+        if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
+        while ($after < $max) {
             if (!TLIT_CB_Workspace_Access::authorized($_COOKIE[TLIT_CB_Workspace_Access::COOKIE] ?? null)) { return; }
-            if ($section === 'conversations') {
-                $result = TLIT_CB_Store::query($filters+['after_id'=>$after,'max_id'=>(int)$max,'export_order'=>'id_asc'], 1, $size);
-                if (!empty($result['error'])) { throw new RuntimeException('Workspace export query failed.'); }
-                $rows = $result['rows'];
-            } else {
-                $rows = $wpdb->get_results("SELECT * FROM $table".$where." AND id>$after AND id<=".(int)$max." ORDER BY id ASC LIMIT $size");
-                if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
-            }
+            $rows = $wpdb->get_results('SELECT *'.$base." AND id>$after AND id<=$max ORDER BY id ASC LIMIT 100");
+            if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
             if (!$rows) { return; }
             foreach ($rows as $row) {
                 $after = (int)((array)$row)['id'];

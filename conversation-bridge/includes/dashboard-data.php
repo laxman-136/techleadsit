@@ -4,14 +4,20 @@ if (!defined('ABSPATH')) { exit; }
 final class TLIT_CB_Dashboard_Data {
     public static function ready() { return class_exists('TLIT_LP_Leads') && get_option('tlit_cb_ops_schema') === TLIT_CB_Lead_Ops::SCHEMA; }
     private static function json($column,$path) { return "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID($column),$column,'{}'),'$path')),'')"; }
+    /** The dashboard and team workspace use the same acquisition channels. */
+    public static function traffic_sql($tracking) {
+        $utm = self::json($tracking, '$.utm_source');
+        $medium = self::json($tracking, '$.utm_medium');
+        $referrer = self::json($tracking, '$.referrer');
+        return "CASE WHEN ".self::json($tracking,'$.gclid')."<>'' OR ".self::json($tracking,'$.gbraid')."<>'' OR ".self::json($tracking,'$.wbraid')."<>'' OR (LOCATE('google',LOWER($utm))>0 AND LOWER($medium) IN ('cpc','ppc','paid','paid_search')) THEN 'google_ads' WHEN ".self::json($tracking,'$.fbclid')."<>'' OR LOWER($utm) IN ('facebook','fb','instagram','ig','meta') THEN 'meta' WHEN LOWER($medium)='organic' THEN 'organic' WHEN $utm<>'' THEN 'campaign' WHEN $referrer<>'' AND $referrer<>'direct' THEN 'referral' ELSE 'direct_unknown' END";
+    }
     public static function sql() {
         global $wpdb; $c=$wpdb->prefix.'tlit_cb_conversations';$l=TLIT_LP_Leads::table();$o=TLIT_CB_Lead_Ops::table();$n=TLIT_Teams_Notifications::table();
         $lp_tracking="COALESCE(JSON_EXTRACT(IF(JSON_VALID(l.payload),l.payload,'{}'),'$.tracking'),'{}')";
         // A chat remains the canonical reference after its local LP handoff is created.
         $union="SELECT CONCAT('LP-',l.id) reference,l.name,l.phone,l.email,l.created_at,l.source,l.page_variant,l.submission_url,$lp_tracking tracking_json,l.lead_status qualification,l.crm_status,l.reviewed_at,".self::json('l.payload','$.goal')." goal,'' language FROM $l l WHERE NOT EXISTS (SELECT 1 FROM $c cx WHERE cx.course='digital_marketing' AND (cx.lead_id=l.id OR l.request_id=CONCAT('cb-conversation-',cx.id)))
             UNION ALL SELECT CONCAT('CB-',c.id),c.name,c.phone,c.email,c.created_at,COALESCE(l.source,'chatbot'),CASE WHEN c.source_url LIKE '%/ai-powered-digital-marketing-course/%' THEN 'v2' WHEN c.source_url LIKE '%/ai-powered-digital-marketing-training/%' THEN 'v3' WHEN c.source_url LIKE '%/ai-powered-digital-marketing/%' THEN 'v1' ELSE 'unknown' END,c.source_url,c.tracking_json,COALESCE(l.lead_status,c.qualification_status),COALESCE(l.crm_status,'pending'),l.reviewed_at,c.goal,c.language FROM $c c LEFT JOIN $l l ON l.id=COALESCE(NULLIF(c.lead_id,0),(SELECT lx.id FROM $l lx WHERE lx.request_id=CONCAT('cb-conversation-',c.id) LIMIT 1)) WHERE c.course='digital_marketing' AND c.phone<>'' AND c.name<>''";
-        $utm=self::json('b.tracking_json','$.utm_source');$medium=self::json('b.tracking_json','$.utm_medium');$referrer=self::json('b.tracking_json','$.referrer');
-        $traffic="CASE WHEN ".self::json('b.tracking_json','$.gclid')."<>'' OR ".self::json('b.tracking_json','$.gbraid')."<>'' OR ".self::json('b.tracking_json','$.wbraid')."<>'' OR (LOWER($utm) LIKE '%google%' AND LOWER($medium) IN ('cpc','ppc','paid','paid_search')) THEN 'google_ads' WHEN ".self::json('b.tracking_json','$.fbclid')."<>'' OR LOWER($utm) IN ('facebook','fb','instagram','ig','meta') THEN 'meta' WHEN LOWER($medium)='organic' THEN 'organic' WHEN $utm<>'' THEN 'campaign' WHEN $referrer<>'' AND $referrer<>'direct' THEN 'referral' ELSE 'direct_unknown' END";
+        $traffic=self::traffic_sql('b.tracking_json');
         return "SELECT b.*, $traffic traffic,".self::json('b.tracking_json','$.utm_source')." utm_source,"."COALESCE(NULLIF(".self::json('b.tracking_json','$.campaign_name').",''),NULLIF(".self::json('b.tracking_json','$.fb_campaign').",''),".self::json('b.tracking_json','$.utm_campaign').") campaign,COALESCE(o.owner_key,'') owner_key,COALESCE(o.owner_name,'') owner_name,COALESCE(o.assigned_by,'') assigned_by,o.assigned_at,o.first_view_at,o.last_view_at,COALESCE(o.view_count,0) view_count,COALESCE(o.version,0) version,CASE WHEN o.first_view_at IS NOT NULL THEN 'opened' WHEN b.created_at<'".esc_sql((string)get_option('tlit_cb_ops_started_at',gmdate('Y-m-d H:i:s')))."' THEN 'unknown' ELSE 'unopened' END viewed,COALESCE(n.state,'not_queued') notification_state FROM ($union) b LEFT JOIN $o o ON o.reference=b.reference LEFT JOIN $n n ON n.identity_key=b.reference";
     }
     public static function filters($input) {

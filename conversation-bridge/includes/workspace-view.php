@@ -6,18 +6,22 @@ final class TLIT_CB_Workspace_View {
     private static function page_start() {
         header('Content-Type: text/html; charset=UTF-8');
         echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
-        echo '<title>Conversation Bridge · Tech Leads IT</title><link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=1').'">';
-        echo '<body><main class="workspace"><header><p class="brand">Tech Leads IT</p><h1>Conversation Bridge</h1><p class="muted">Read-only team workspace</p></header>';
+        echo '<title>Conversation Bridge · Tech Leads IT</title>';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/admin.css?v='.TLIT_CB_VERSION.'-workspace6').'">';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=2').'">';
+        $light = ($_COOKIE['tlit_bridge_theme'] ?? '') === 'light';
+        echo '<body class="bridge-team-body"><main class="workspace tlit-cb'.($light ? ' is-light' : '').'" data-tlit-theme-root>';
+        echo '<header class="tlit-cb-header"><div><p class="tlit-cb-eyebrow">Tech Leads IT</p><h1>Conversation Bridge</h1><p class="tlit-cb-intro">Read-only team workspace</p></div></header>';
     }
 
     private static function page_end() {
-        echo '</main></body></html>';
+        echo '</main><script defer src="'.esc_url(TLIT_CB_URL.'assets/admin.js?v='.TLIT_CB_VERSION.'-workspace5').'"></script></body></html>';
     }
 
     public static function notice($message, $status) {
         status_header($status);
         self::page_start();
-        echo '<p class="card" role="status">'.esc_html($message).'</p>';
+        echo '<p class="card tlit-cb-side-panel" role="status">'.esc_html($message).'</p>';
         self::page_end();
     }
 
@@ -25,7 +29,7 @@ final class TLIT_CB_Workspace_View {
         status_header(200);
         self::page_start();
         echo '<div data-workspace-join data-url="'.esc_url(TLIT_CB_Workspace_Access::url(['join'=>'1'])).'"></div>';
-        echo '<p class="card" data-workspace-status role="status">Open the complete private link provided by your Bridge administrator.</p>';
+        echo '<p class="card tlit-cb-side-panel" data-workspace-status role="status">Open the complete private link provided by your Bridge administrator.</p>';
         echo '<script defer src="'.esc_url(TLIT_CB_URL.'assets/workspace-join.js?v=1').'"></script>';
         self::page_end();
     }
@@ -38,7 +42,11 @@ final class TLIT_CB_Workspace_View {
         $sections = TLIT_CB_Workspace_Data::sections();
         $section = self::input('view') ?: array_key_first($sections);
         if (!isset($sections[$section])) { self::notice('This section is unavailable in the team workspace.', 404); return; }
-        $search = substr(self::input('search'), 0, 200);
+        $filters = array_filter([
+            'search'=>substr(self::input('search'), 0, 200),
+            'from'=>self::input('from'), 'to'=>self::input('to'), 'traffic'=>self::input('traffic'),
+        ], static fn($value) => $value !== '');
+        $validation = TLIT_CB_Workspace_Data::valid_filters($filters);
         $ref = self::input('lead');
         $record = null;
         if ($ref !== '') {
@@ -47,55 +55,66 @@ final class TLIT_CB_Workspace_View {
             if (!$record) { self::notice('Lead not found.', 404); return; }
         }
         if (self::input('download') === 'csv') {
-            self::download($section, $search, $record);
+            if (is_wp_error($validation)) { self::notice($validation->get_error_message(), 400); return; }
+            self::download($section, $filters, $record);
             return;
         }
         status_header(200);
         self::page_start();
-        echo '<nav aria-label="Bridge sections">';
+        echo '<nav class="tlit-cb-tabs" aria-label="Bridge sections">';
         foreach ($sections as $key=>$label) {
-            echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$key])).'"'.($key === $section ? ' aria-current="page"' : '').'>'.esc_html($label).'</a>';
+            echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$key]+$filters)).'"'.($key === $section ? ' class="is-active" aria-current="page"' : '').'>'.esc_html($label).'</a>';
         }
         echo '</nav>';
         echo '<p class="muted update-status" data-workspace-update-status role="status">Updates every 10 seconds while this tab is visible.</p>';
-        if (!$record) { self::search_form($section, $search); }
+        if (!$record) { self::search_form($section, $filters); }
         echo '<div data-workspace-live>';
-        if ($record) {
-            self::detail($section, $search, $record);
+        if (is_wp_error($validation)) {
+            echo '<p class="card tlit-cb-side-panel" role="alert">'.esc_html($validation->get_error_message()).'</p>';
+        } elseif ($record) {
+            self::detail($section, $filters, $record);
         } else {
             $page = min(1000000, max(1, (int)self::input('paged')));
-            self::inbox($sections[$section], $section, $search, $page);
+            self::inbox($sections[$section], $section, $filters, $page);
         }
         echo '</div><script defer src="'.esc_url(TLIT_CB_URL.'assets/workspace-live.js?v=1').'"></script>';
         self::page_end();
     }
 
-    private static function search_form($section, $search) {
-        echo '<form method="get" action="'.esc_url(home_url('/')).'" class="search card"><input type="hidden" name="'.esc_attr(TLIT_CB_Workspace_Access::ROUTE).'" value="1">';
-        echo '<input type="hidden" name="view" value="'.esc_attr($section).'"><label for="bridge-search">Name, email or mobile</label><div>';
-        echo '<input type="search" id="bridge-search" name="search" value="'.esc_attr($search).'"><button class="button" type="submit">Search</button>';
-        if ($search !== '') { echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$section])).'">Clear search</a>'; }
+    private static function search_form($section, array $filters) {
+        echo '<form method="get" action="'.esc_url(home_url('/')).'" class="tlit-cb-filters"><input type="hidden" name="'.esc_attr(TLIT_CB_Workspace_Access::ROUTE).'" value="1">';
+        echo '<input type="hidden" name="view" value="'.esc_attr($section).'"><div class="tlit-cb-filter-grid workspace-filter-grid">';
+        echo '<label>Name, email or mobile<input type="search" id="bridge-search" name="search" value="'.esc_attr($filters['search'] ?? '').'"></label>';
+        echo '<label>From date (IST)<input type="date" name="from" value="'.esc_attr($filters['from'] ?? '').'"></label>';
+        echo '<label>To date (IST)<input type="date" name="to" value="'.esc_attr($filters['to'] ?? '').'"></label>';
+        echo '<label>Acquisition source<select name="traffic"><option value="">All sources</option>';
+        foreach (TLIT_CB_Dashboard::traffic() as $key=>$label) {
+            echo '<option value="'.esc_attr($key).'"'.selected($filters['traffic'] ?? '', $key, false).'>'.esc_html($label).'</option>';
+        }
+        echo '</select></label></div><div class="workspace-filter-actions"><button class="button tlit-cb-button tlit-cb-button-primary" type="submit">Apply filters</button>';
+        if ($filters) { echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$section])).'">Clear filters</a>'; }
         echo '</div></form>';
     }
 
-    private static function inbox($heading, $section, $search, $page) {
-        $result = TLIT_CB_Workspace_Data::inbox($section, $search, $page);
+    private static function inbox($heading, $section, array $filters, $page) {
+        $result = TLIT_CB_Workspace_Data::inbox($section, $filters, $page);
         if (is_wp_error($result) || !empty($result['error'])) {
-            echo '<p class="card" data-workspace-error>Leads could not be loaded. Please refresh and try again.</p>';
+            echo '<p class="card tlit-cb-side-panel" data-workspace-error>Leads could not be loaded. Please refresh and try again.</p>';
             return;
         }
-        $args = ['view'=>$section, 'search'=>$search];
-        echo '<section class="card"><div class="toolbar"><div><h2>'.esc_html($heading).'</h2><span class="muted">'.esc_html(number_format_i18n($result['total'])).' results</span></div>';
+        $args = ['view'=>$section]+$filters;
+        $page = $result['page'];
+        echo '<section class="tlit-cb-inbox"><div class="tlit-cb-section-heading"><div><h2>'.esc_html($heading).'</h2><span class="muted">'.esc_html(number_format_i18n($result['total'])).' results</span></div>';
         if ($result['total']) {
-            echo '<a class="button" href="'.esc_url(TLIT_CB_Workspace_Access::url($args+['download'=>'csv'])).'">Download CSV</a>';
+            echo '<a class="button tlit-cb-button tlit-cb-button-secondary" href="'.esc_url(TLIT_CB_Workspace_Access::url($args+['download'=>'csv'])).'">'.($filters ? 'Download filtered CSV' : 'Download CSV').'</a>';
         }
         echo '</div>';
         if (!$result['rows']) {
-            echo '<p class="muted">No records on this page.</p></section>';
+            echo '<div class="tlit-cb-empty"><p>No records match the current filters.</p></div></section>';
             return;
         }
         $show_journey = $section === 'self-paced' && class_exists('TLIT_LP_Admin');
-        echo '<div class="table-wrap"><table><thead><tr><th scope="col">Lead</th><th scope="col">Course</th><th scope="col">Acquisition source</th><th scope="col">Status</th>';
+        echo '<div class="table-wrap tlit-cb-table-scroll"><table class="tlit-cb-table"><thead><tr><th scope="col">Lead</th><th scope="col">Course</th><th scope="col">Acquisition source</th><th scope="col">Status</th>';
         if ($show_journey) { echo '<th scope="col">Last journey step</th>'; }
         echo '<th scope="col">Received</th></tr></thead><tbody>';
         foreach ($result['rows'] as $item) {
@@ -122,12 +141,12 @@ final class TLIT_CB_Workspace_View {
         echo '</div></section>';
     }
 
-    private static function detail($section, $search, $record) {
+    private static function detail($section, array $filters, $record) {
         $lead = TLIT_CB_Workspace_Data::project($section, $record, true);
-        $args = ['view'=>$section, 'search'=>$search];
+        $args = ['view'=>$section]+$filters;
         echo '<div class="toolbar"><a href="'.esc_url(TLIT_CB_Workspace_Access::url($args)).'">← Back to list</a>';
-        echo '<a class="button" href="'.esc_url(TLIT_CB_Workspace_Access::url($args+['lead'=>$lead['id'],'download'=>'csv'])).'">Download lead CSV</a></div>';
-        echo '<section class="card"><p class="muted">'.esc_html($lead['reference']).'</p><h2>'.esc_html($lead['name'] ?: 'Unnamed visitor').'</h2>';
+        echo '<a class="button tlit-cb-button tlit-cb-button-secondary" href="'.esc_url(TLIT_CB_Workspace_Access::url($args+['lead'=>$lead['id'],'download'=>'csv'])).'">Download lead CSV</a></div>';
+        echo '<section class="card tlit-cb-side-panel"><p class="muted">'.esc_html($lead['reference']).'</p><h2>'.esc_html($lead['name'] ?: 'Unnamed visitor').'</h2>';
         self::fields(['Email'=>$lead['email'],'Mobile'=>$lead['phone'],'Course'=>$lead['course'],
             'Status'=>$lead['status'],'Received'=>$lead['created'],'Last updated'=>$lead['updated']] + $lead['answers']);
         if ($lead['linked'] && class_exists('TLIT_LP_Leads')) {
@@ -138,7 +157,7 @@ final class TLIT_CB_Workspace_View {
             }
         }
         if ($lead['note'] !== '') { echo '<h3>Counsellor notes</h3><p class="plain">'.esc_html($lead['note']).'</p>'; }
-        echo '</section><section class="card"><h3>Visitor journey</h3>';
+        echo '</section><section class="card tlit-cb-side-panel"><h3>Visitor journey</h3>';
         if (!$lead['steps']) { echo '<p class="muted">No journey events were recorded.</p>'; }
         echo '<ol class="journey">';
         foreach ($lead['steps'] as $index=>$step) {
@@ -149,7 +168,7 @@ final class TLIT_CB_Workspace_View {
             if (!empty($step['text'])) { echo '<p class="plain">'.esc_html($step['text']).'</p>'; }
             echo '</li>';
         }
-        echo '</ol></section><section class="card"><h3>Lead source and campaign</h3>';
+        echo '</ol></section><section class="card tlit-cb-side-panel"><h3>Lead source and campaign</h3>';
         self::fields(['Acquisition source'=>$lead['source'], 'Submitted from'=>$lead['page']] + TLIT_Attribution::display($lead['tracking']));
         echo '</section>';
     }
@@ -162,14 +181,14 @@ final class TLIT_CB_Workspace_View {
         echo '</dl>';
     }
 
-    private static function download($section, $search, $record) {
+    private static function download($section, array $filters, $record) {
         $csv = fopen('php://temp', 'w+b');
         if (!$csv) { self::notice('The CSV could not be generated.', 503); return; }
         try {
             $headings = ['Reference','Name','Email','Phone','Course','Status','Acquisition source','Submission page',
                 'Received IST','Updated IST','Counsellor notes','Captured answers','Visitor journey'];
             fputcsv($csv, array_merge($headings, TLIT_Attribution::keys()), ',', '"', '');
-            $rows = $record ? [$record] : TLIT_CB_Workspace_Data::export_rows($section, $search);
+            $rows = $record ? [$record] : TLIT_CB_Workspace_Data::export_rows($section, $filters);
             foreach ($rows as $row) {
                 $lead = TLIT_CB_Workspace_Data::project($section, $row, true);
                 $cells = [$lead['reference'],$lead['name'],$lead['email'],$lead['phone'],$lead['course'],$lead['status'],
