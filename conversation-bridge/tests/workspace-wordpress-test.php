@@ -55,7 +55,11 @@ try {
         TLIT_CB_Workspace_Data::record('self-paced', $sale) && !TLIT_CB_Workspace_Data::record('self-paced', $regular), 'Lead links respect the Self-Paced Leads section');
 
     $_GET = ['view'=>'self-paced','lead'=>(string)$sale];
+    $_COOKIE['tlit_bridge_theme'] = 'dark';
     ob_start(); TLIT_CB_Workspace_View::show(); $html = ob_get_clean();
+    unset($_COOKIE['tlit_bridge_theme']);
+    workspace_check(str_contains($html,'workspace tlit-cb is-light') && str_contains($html,'workspace.css?v=4') &&
+        !str_contains($html,'assets/admin.js'), 'Shared workspace stays light independent of the admin theme preference');
     workspace_check(str_contains($html,'Google Ads') && str_contains($html,'Continued to payment with the Premium plan') &&
         str_contains($html,'Download lead CSV') && !str_contains($html,$token), 'Sale lead details show source and journey without emitting the invite');
     workspace_check(!str_contains($html,'Integrations') && !str_contains($html,'Delete lead') &&
