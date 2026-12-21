@@ -8,7 +8,7 @@ final class TLIT_CB_Workspace_View {
         echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
         echo '<title>Conversation Bridge · Tech Leads IT</title>';
         echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/admin.css?v='.TLIT_CB_VERSION.'-workspace6').'">';
-        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=2').'">';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=3').'">';
         $light = ($_COOKIE['tlit_bridge_theme'] ?? '') === 'light';
         echo '<body class="bridge-team-body"><main class="workspace tlit-cb'.($light ? ' is-light' : '').'" data-tlit-theme-root>';
         echo '<header class="tlit-cb-header"><div><p class="tlit-cb-eyebrow">Tech Leads IT</p><h1>Conversation Bridge</h1><p class="tlit-cb-intro">Read-only team workspace</p></div></header>';
@@ -42,9 +42,11 @@ final class TLIT_CB_Workspace_View {
         $sections = TLIT_CB_Workspace_Data::sections();
         $section = self::input('view') ?: array_key_first($sections);
         if (!isset($sections[$section])) { self::notice('This section is unavailable in the team workspace.', 404); return; }
+        $source = self::input('acquisition_source');
         $filters = array_filter([
             'search'=>substr(self::input('search'), 0, 200),
-            'from'=>self::input('from'), 'to'=>self::input('to'), 'traffic'=>self::input('traffic'),
+            'from'=>self::input('from'), 'to'=>self::input('to'), 'acquisition_source'=>$source,
+            'traffic'=>$source === '' ? self::input('traffic') : '',
         ], static fn($value) => $value !== '');
         $validation = TLIT_CB_Workspace_Data::valid_filters($filters);
         $ref = self::input('lead');
@@ -67,7 +69,10 @@ final class TLIT_CB_Workspace_View {
         }
         echo '</nav>';
         echo '<p class="muted update-status" data-workspace-update-status role="status">Updates every 10 seconds while this tab is visible.</p>';
-        if (!$record) { self::search_form($section, $filters); }
+        if (!$record) {
+            $sources = is_wp_error($validation) ? [] : TLIT_CB_Workspace_Data::source_options($section, $filters);
+            self::search_form($section, $filters, $sources);
+        }
         echo '<div data-workspace-live>';
         if (is_wp_error($validation)) {
             echo '<p class="card tlit-cb-side-panel" role="alert">'.esc_html($validation->get_error_message()).'</p>';
@@ -77,21 +82,31 @@ final class TLIT_CB_Workspace_View {
             $page = min(1000000, max(1, (int)self::input('paged')));
             self::inbox($sections[$section], $section, $filters, $page);
         }
-        echo '</div><script defer src="'.esc_url(TLIT_CB_URL.'assets/workspace-live.js?v=1').'"></script>';
+        echo '</div><script defer src="'.esc_url(TLIT_CB_URL.'assets/workspace-live.js?v=2').'"></script>';
         self::page_end();
     }
 
-    private static function search_form($section, array $filters) {
+    private static function search_form($section, array $filters, $sources) {
+        $selected = $filters['acquisition_source'] ?? '';
+        $source_error = is_wp_error($sources);
+        $options = $source_error ? [] : $sources;
+        if ($selected !== '' && !in_array($selected, $options, true)) { array_unshift($options, $selected); }
         echo '<form method="get" action="'.esc_url(home_url('/')).'" class="tlit-cb-filters"><input type="hidden" name="'.esc_attr(TLIT_CB_Workspace_Access::ROUTE).'" value="1">';
         echo '<input type="hidden" name="view" value="'.esc_attr($section).'"><div class="tlit-cb-filter-grid workspace-filter-grid">';
-        echo '<label>Name, email or mobile<input type="search" id="bridge-search" name="search" value="'.esc_attr($filters['search'] ?? '').'"></label>';
+        echo '<label class="workspace-wide-filter">Name, email or mobile<input type="search" id="bridge-search" name="search" value="'.esc_attr($filters['search'] ?? '').'"></label>';
         echo '<label>From date (IST)<input type="date" name="from" value="'.esc_attr($filters['from'] ?? '').'"></label>';
         echo '<label>To date (IST)<input type="date" name="to" value="'.esc_attr($filters['to'] ?? '').'"></label>';
-        echo '<label>Acquisition source<select name="traffic"><option value="">All sources</option>';
-        foreach (TLIT_CB_Dashboard::traffic() as $key=>$label) {
-            echo '<option value="'.esc_attr($key).'"'.selected($filters['traffic'] ?? '', $key, false).'>'.esc_html($label).'</option>';
+        echo '<label class="workspace-wide-filter">Acquisition source<select name="acquisition_source" data-workspace-sources'.($source_error ? ' data-workspace-source-error' : '').'><option value="">All sources</option>';
+        foreach ($options as $label) {
+            echo '<option value="'.esc_attr($label).'"'.selected($selected, $label, false).'>'.esc_html($label).'</option>';
         }
-        echo '</select></label></div><div class="workspace-filter-actions"><button class="button tlit-cb-button tlit-cb-button-primary" type="submit">Apply filters</button>';
+        echo '</select></label></div>';
+        if ($source_error) {
+            echo '<p class="muted workspace-filter-note" role="status">'.esc_html($sources->get_error_message()).'</p>';
+        } elseif (!empty($filters['traffic'])) {
+            echo '<p class="muted workspace-filter-note">Saved channel filter: '.esc_html(TLIT_CB_Dashboard::traffic()[$filters['traffic']] ?? '').'. Use Apply filters to replace it.</p>';
+        }
+        echo '<div class="workspace-filter-actions"><button class="button tlit-cb-button tlit-cb-button-primary" type="submit">Apply filters</button>';
         if ($filters) { echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$section])).'">Clear filters</a>'; }
         echo '</div></form>';
     }
@@ -114,22 +129,22 @@ final class TLIT_CB_Workspace_View {
             return;
         }
         $show_journey = $section === 'self-paced' && class_exists('TLIT_LP_Admin');
-        echo '<div class="table-wrap tlit-cb-table-scroll"><table class="tlit-cb-table"><thead><tr><th scope="col">Lead</th><th scope="col">Course</th><th scope="col">Acquisition source</th><th scope="col">Status</th>';
-        if ($show_journey) { echo '<th scope="col">Last journey step</th>'; }
-        echo '<th scope="col">Received</th></tr></thead><tbody>';
+        echo '<div class="table-wrap tlit-cb-table-scroll"><table class="tlit-cb-table" role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Lead</th><th role="columnheader" scope="col">Course</th><th role="columnheader" scope="col">Acquisition source</th><th role="columnheader" scope="col">Status</th>';
+        if ($show_journey) { echo '<th role="columnheader" scope="col">Last journey step</th>'; }
+        echo '<th role="columnheader" scope="col">Received</th></tr></thead><tbody role="rowgroup">';
         foreach ($result['rows'] as $item) {
             $lead = TLIT_CB_Workspace_Data::project($section, $item);
             $link = TLIT_CB_Workspace_Access::url($args+['lead'=>$lead['id']]);
             $campaign = TLIT_Attribution::summary($lead['tracking'])['Campaign name'];
-            echo '<tr><td><a href="'.esc_url($link).'">'.esc_html($lead['name'] ?: 'Unnamed visitor').'</a><small>'.esc_html($lead['reference']).'</small></td>';
-            echo '<td>'.esc_html($lead['course'] ?: 'Not recorded').'</td><td>'.esc_html($lead['source']).'<small>'.esc_html($campaign).'</small></td>';
-            echo '<td>'.esc_html($lead['status']).'</td>';
+            echo '<tr role="row"><td role="cell" class="workspace-lead-name"><a href="'.esc_url($link).'">'.esc_html($lead['name'] ?: 'Unnamed visitor').'</a><small>'.esc_html($lead['reference']).'</small></td>';
+            echo '<td role="cell" data-column="Course">'.esc_html($lead['course'] ?: 'Not recorded').'</td><td role="cell" data-column="Acquisition source">'.esc_html($lead['source']).'<small>'.esc_html($campaign).'</small></td>';
+            echo '<td role="cell" data-column="Status">'.esc_html($lead['status']).'</td>';
             if ($show_journey) {
                 $steps = TLIT_LP_Admin::sale_journey_steps((array)$item);
                 $last = $steps ? end($steps) : null;
-                echo '<td>'.esc_html($last['label'] ?? 'Not recorded').'</td>';
+                echo '<td role="cell" data-column="Last journey step">'.esc_html($last['label'] ?? 'Not recorded').'</td>';
             }
-            echo '<td>'.esc_html($lead['created']).'</td></tr>';
+            echo '<td role="cell" data-column="Received">'.esc_html($lead['created']).'</td></tr>';
         }
         echo '</tbody></table></div><div class="pager">';
         if ($page > 1) {
