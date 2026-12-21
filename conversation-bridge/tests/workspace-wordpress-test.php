@@ -77,6 +77,43 @@ try {
         !str_contains($csv,'LP-'.$regular.',') && str_contains($csv,"'=Workspace CSV test") &&
         str_contains($csv,'Continued to payment with the Premium plan'), 'Filtered CSV includes the journey and protects spreadsheet cells');
 
+    $filtered_ids = [];
+    $fixtures = [
+        'Before day'=>['2026-12-18 18:29:59', ['gclid'=>'test-click']],
+        'Start of day'=>['2026-12-18 18:30:00', ['gclid'=>'test-click']],
+        'End of day'=>['2026-12-19 18:29:59', ['utm_source'=>'google','utm_medium'=>'cpc']],
+        'After day'=>['2026-12-19 18:30:00', ['gclid'=>'test-click']],
+        'Meta same day'=>['2026-12-19 04:00:00', ['utm_source'=>'instagram']],
+    ];
+    foreach ($fixtures as $name=>[$utc,$attribution]) {
+        $created = $wpdb->insert($table, array_replace($fields, [
+            'request_id'=>wp_generate_uuid4(), 'name'=>$name, 'email'=>'workspace-traffic-filter@example.invalid',
+            'created_at'=>$utc, 'updated_at'=>$utc, 'submission_url'=>home_url('/oracle-fusion-scm-course-it/'),
+            'payload'=>wp_json_encode(['tracking'=>$attribution]),
+        ]));
+        workspace_check($created===1, 'Seeded channel and IST boundary fixture');
+        $filtered_ids[$name] = (int)$wpdb->insert_id;
+    }
+    $filters = ['search'=>'workspace-traffic-filter@example.invalid','from'=>'2026-12-19','to'=>'2026-12-19','traffic'=>'google_ads'];
+    $list = TLIT_CB_Workspace_Data::inbox('leads', $filters, 1);
+    workspace_check($list['total'] === 2 && array_map('intval', array_column($list['rows'],'id')) === [$filtered_ids['End of day'],$filtered_ids['Start of day']],
+        'Inbox filters use Google acquisition evidence and include the full IST day');
+    $_GET = ['view'=>'leads']+$filters;
+    ob_start(); TLIT_CB_Workspace_View::show(); $filtered = html_entity_decode(ob_get_clean());
+    workspace_check(str_contains($filtered,'assets/admin.css') && str_contains($filtered,'Download filtered CSV') &&
+        str_contains($filtered,'from=2026-12-19&to=2026-12-19&traffic=google_ads&download=csv'),
+        'Bridge theme and CSV action keep the displayed filter selection');
+    $_GET = ['view'=>'leads','download'=>'csv']+$filters;
+    ob_start(); TLIT_CB_Workspace_View::show(); $date_csv = ob_get_clean();
+    workspace_check(count(preg_split('/\R/',trim($date_csv))) === 3 && str_contains($date_csv,'Start of day') &&
+        str_contains($date_csv,'End of day') && !str_contains($date_csv,'Meta same day') &&
+        !str_contains($date_csv,'Before day') && !str_contains($date_csv,'After day'),
+        'Date and channel CSV matches the inbox, including both date boundaries');
+    $_GET['from'] = '2026-12-20';
+    ob_start(); TLIT_CB_Workspace_View::show(); $invalid = ob_get_clean();
+    workspace_check(str_contains($invalid,'start date must be on or before') && !str_contains($invalid,'Start of day'),
+        'Reversed dates cannot produce an unfiltered CSV');
+
     $draft = TLIT_LP_Leads::save_draft([
         'request_id'=>wp_generate_uuid4(), 'intent'=>'general', 'page_variant'=>'oracle_scm',
         'submission_url'=>home_url('/oracle-fusion-scm-course-it/'), 'current_step'=>2, 'total_steps'=>7,
@@ -101,6 +138,12 @@ try {
     ob_start(); TLIT_CB_Workspace_View::show(); $chat_csv = ob_get_clean();
     workspace_check(str_contains($chat_csv,'CB-'.$chat.',') && str_contains($chat_csv,'Synthetic conversation transcript'),
         'Conversation CSV includes the recorded transcript');
+    $today = wp_date('Y-m-d', time(), new DateTimeZone('Asia/Kolkata'));
+    $other_views = ['dropoffs'=>'Workspace drop-off fixture', 'conversations'=>'Workspace chat fixture'];
+    foreach ($other_views as $section=>$search) {
+        $query = TLIT_CB_Workspace_Data::inbox($section, ['search'=>$search,'from'=>$today,'to'=>$today,'traffic'=>'direct_unknown'], 1);
+        workspace_check($query['total']===1, 'Date and acquisition channel filters also work for '.$section);
+    }
 
     workspace_check(TLIT_CB_Workspace_Access::new_grant() &&
         !TLIT_CB_Workspace_Access::authorized($session_a['token']) &&

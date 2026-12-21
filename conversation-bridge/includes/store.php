@@ -417,7 +417,7 @@ final class TLIT_CB_Store {
         return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
     }
 
-    private static function where($filters) {
+    public static function where($filters) {
         global $wpdb;
         $filters = is_array($filters) ? $filters : array();
         $clauses = array('1=1');
