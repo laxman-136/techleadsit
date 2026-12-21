@@ -15,7 +15,8 @@ final class TLIT_CB_Workspace_Access {
     }
 
     public static function url(array $args = []) {
-        return add_query_arg([self::ROUTE=>'1'] + $args, home_url('/'));
+        $encoded = array_map(static fn($value) => rawurlencode((string)$value), $args);
+        return add_query_arg([self::ROUTE=>'1'] + $encoded, home_url('/'));
     }
 
     private static function active_grant() {

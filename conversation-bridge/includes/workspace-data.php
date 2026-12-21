@@ -24,7 +24,29 @@ final class TLIT_CB_Workspace_Data {
         if (($filters['traffic'] ?? '') !== '' && !isset(TLIT_CB_Dashboard::traffic()[$filters['traffic']])) {
             return new WP_Error('workspace_source', 'Choose an acquisition source from the list.');
         }
+        if (strlen($filters['acquisition_source'] ?? '') > 4100) {
+            return new WP_Error('workspace_source_length', 'Choose an acquisition source from the list.');
+        }
         return true;
+    }
+
+    /** The inbox, source options, lead details and CSV share this displayed label. */
+    private static function source_label_sql($tracking) {
+        global $wpdb;
+        $json = static fn($key) => "COALESCE(JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID($tracking),$tracking,'{}'),'$.$key')),'')";
+        $source = 'COALESCE(NULLIF(TRIM('.$json('utm_source')."),''),TRIM(".$json('utmsource').'))';
+        $medium = 'COALESCE(NULLIF(TRIM('.$json('utm_medium')."),''),TRIM(".$json('utmmedium').'))';
+        $referrer = $json('referrer');
+        $authority = "SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX(SUBSTRING_INDEX($referrer,'://',-1),'/',1),'?',1),'#',1)";
+        $host = "CASE WHEN LEFT($authority,1)='[' THEN CONCAT(SUBSTRING_INDEX($authority,']',1),']') ELSE SUBSTRING_INDEX($authority,':',1) END";
+        $site_host = $wpdb->prepare('%s', strtolower((string)wp_parse_url(home_url('/'), PHP_URL_HOST)));
+        $paid_google = implode(' OR ', array_map(static fn($key) => $json($key)." NOT IN ('','0')", ['gclid','gbraid','wbraid']));
+        return "CASE
+            WHEN $paid_google THEN 'Google Ads'
+            WHEN $source<>'' AND LOWER($source)<>'direct' THEN CONCAT($source, IF($medium='','',CONCAT(' / ',$medium)))
+            WHEN ".$json('fbclid')." NOT IN ('','0') THEN 'Meta link (Facebook click ID)'
+            WHEN LOWER($referrer) REGEXP '^https?://' AND ($host)<>'' AND LOWER($host)<>$site_host THEN CONCAT('Referral from ', $host)
+            ELSE 'Direct or untracked' END";
     }
 
     private static function selection($section, array $filters) {
@@ -44,30 +66,45 @@ final class TLIT_CB_Workspace_Data {
             if ($section === 'self-paced') { $filters['page'] = TLIT_CB_Self_Paced::PAGE; }
             $where = TLIT_LP_Leads::filters($filters);
         }
-        if (($filters['traffic'] ?? '') !== '') {
+        $label = self::source_label_sql($tracking);
+        if (($filters['acquisition_source'] ?? '') !== '') {
+            $where .= ' AND BINARY ('.$label.')'.$wpdb->prepare(' = BINARY %s', $filters['acquisition_source']);
+        } elseif (($filters['traffic'] ?? '') !== '') {
+            // Keep earlier bookmarks and filtered downloads working.
             $where .= ' AND ('.TLIT_CB_Dashboard_Data::traffic_sql($tracking).')'.$wpdb->prepare(' = %s', $filters['traffic']);
         }
-        return ' FROM '.$table.$where;
+        return [' FROM '.$table.$where, $label];
+    }
+
+    public static function source_options($section, array $filters) {
+        global $wpdb;
+        unset($filters['acquisition_source'], $filters['traffic']);
+        [$base, $label] = self::selection($section, $filters);
+        $options = $wpdb->get_col('SELECT DISTINCT BINARY ('.$label.')'.$base);
+        if ($wpdb->last_error !== '') {
+            return new WP_Error('workspace_source_options', 'The source list could not be loaded. Try again shortly.');
+        }
+        natcasesort($options);
+        return array_values($options);
     }
 
     public static function inbox($section, array $filters, $page) {
         global $wpdb;
-        $base = self::selection($section, $filters);
+        [$base, $label] = self::selection($section, $filters);
         $total = $wpdb->get_var('SELECT COUNT(*)'.$base);
         if ($wpdb->last_error !== '') { return new WP_Error('workspace_inbox', 'The lead count could not be loaded.'); }
         $page = min(max(1, (int)$page), max(1, (int)ceil((int)$total / 25)));
         $order = in_array($section, ['dropoffs', 'conversations'], true) ? 'updated_at DESC,id DESC' : 'id DESC';
-        $rows = $wpdb->get_results('SELECT *'.$base." ORDER BY $order LIMIT 25 OFFSET ".(($page - 1) * 25));
+        $rows = $wpdb->get_results("SELECT *, ($label) AS workspace_source".$base." ORDER BY $order LIMIT 25 OFFSET ".(($page - 1) * 25));
         return $wpdb->last_error !== ''
             ? new WP_Error('workspace_inbox', 'Leads could not be loaded.')
             : ['rows'=>$rows, 'total'=>(int)$total, 'page'=>$page];
     }
 
     public static function record($section, $id) {
-        if ($section === 'conversations') { return TLIT_CB_Store::get($id); }
-        if ($section === 'dropoffs') { return TLIT_LP_Leads::get_draft($id); }
-        $row = TLIT_LP_Leads::get($id);
-        return $row && TLIT_CB_Self_Paced::matches($row) === ($section === 'self-paced') ? $row : null;
+        global $wpdb;
+        [$base, $label] = self::selection($section, []);
+        return $wpdb->get_row("SELECT *, ($label) AS workspace_source".$base.$wpdb->prepare(' AND id=%d', $id));
     }
 
     public static function date($value) {
@@ -141,7 +178,7 @@ final class TLIT_CB_Workspace_Data {
         return [
             'id'=>$id, 'reference'=>$reference, 'name'=>$row['name'] ?? '', 'email'=>$row['email'] ?? '',
             'phone'=>$row['phone'] ?? '', 'course'=>$course, 'status'=>$status, 'page'=>$safe_url,
-            'source'=>class_exists('TLIT_LP_Admin') ? TLIT_LP_Admin::sale_source($tracking) : ($tracking['utm_source'] ?: 'Direct or untracked'),
+            'source'=>$row['workspace_source'] ?? 'Direct or untracked',
             'created'=>self::date($row['created_at'] ?? ''), 'updated'=>self::date($row['updated_at'] ?? ''),
             'tracking'=>$tracking, 'answers'=>$answers, 'steps'=>$steps, 'note'=>$note, 'linked'=>$linked,
         ];
@@ -149,13 +186,13 @@ final class TLIT_CB_Workspace_Data {
 
     public static function export_rows($section, array $filters) {
         global $wpdb;
-        $base = self::selection($section, $filters);
+        [$base, $label] = self::selection($section, $filters);
         $after = 0;
         $max = (int)$wpdb->get_var('SELECT MAX(id)'.$base);
         if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
         while ($after < $max) {
             if (!TLIT_CB_Workspace_Access::authorized($_COOKIE[TLIT_CB_Workspace_Access::COOKIE] ?? null)) { return; }
-            $rows = $wpdb->get_results('SELECT *'.$base." AND id>$after AND id<=$max ORDER BY id ASC LIMIT 100");
+            $rows = $wpdb->get_results("SELECT *, ($label) AS workspace_source".$base." AND id>$after AND id<=$max ORDER BY id ASC LIMIT 100");
             if ($wpdb->last_error !== '') { throw new RuntimeException('Workspace export query failed.'); }
             if (!$rows) { return; }
             foreach ($rows as $row) {

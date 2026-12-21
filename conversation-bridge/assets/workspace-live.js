@@ -2,6 +2,7 @@
     "use strict";
     const results = document.querySelector("[data-workspace-live]");
     const status = document.querySelector("[data-workspace-update-status]");
+    const sources = document.querySelector("[data-workspace-sources]");
     if (!results || !status) return;
 
     const interval = 10000;
@@ -13,6 +14,20 @@
     function schedule() {
         clearTimeout(timer);
         if (!document.hidden && !stopped) timer = setTimeout(refresh, interval);
+    }
+
+    function refreshSources(html) {
+        if (!sources || document.hidden || document.activeElement === sources) return;
+        const updated = html.querySelector("[data-workspace-sources]");
+        if (!updated || updated.hasAttribute("data-workspace-source-error")) return;
+        const pending = sources.value;
+        const savedOption = Array.from(sources.options).find(option => option.value === pending);
+        if (savedOption && !Array.from(updated.options).some(option => option.value === pending)) {
+            updated.add(savedOption.cloneNode(true));
+        }
+        if (sources.innerHTML === updated.innerHTML) return;
+        sources.replaceChildren(...updated.childNodes);
+        sources.value = pending;
     }
 
     async function refresh() {
@@ -35,6 +50,7 @@
             const html = new DOMParser().parseFromString(await response.text(), "text/html");
             const updated = html.querySelector("[data-workspace-live]");
             if (!updated || updated.querySelector("[data-workspace-error]")) throw new Error("Workspace content unavailable");
+            refreshSources(html);
             // Keep the search form outside the refreshed content and leave focused controls in place.
             if (!document.hidden && !results.contains(document.activeElement) && results.innerHTML !== updated.innerHTML) {
                 const table = results.querySelector(".table-wrap");

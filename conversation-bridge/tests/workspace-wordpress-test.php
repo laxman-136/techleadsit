@@ -109,6 +109,33 @@ try {
         str_contains($date_csv,'End of day') && !str_contains($date_csv,'Meta same day') &&
         !str_contains($date_csv,'Before day') && !str_contains($date_csv,'After day'),
         'Date and channel CSV matches the inbox, including both date boundaries');
+    $exact = $filters;
+    unset($exact['traffic']);
+    $exact['acquisition_source'] = 'google / cpc';
+    $options = TLIT_CB_Workspace_Data::source_options('leads', $exact);
+    $list = TLIT_CB_Workspace_Data::inbox('leads', $exact, 1);
+    workspace_check(in_array('Google Ads',$options,true) && in_array('google / cpc',$options,true) &&
+        in_array('instagram',$options,true) && !in_array('Meta / Facebook / Instagram',$options,true) &&
+        $list['total'] === 1 && (int)$list['rows'][0]->id === $filtered_ids['End of day'] &&
+        TLIT_CB_Workspace_Data::project('leads', $list['rows'][0])['source'] === 'google / cpc',
+        'Source choices are the actual labels in the date range, and an exact source narrows the inbox');
+    $_GET = ['view'=>'leads']+$exact;
+    ob_start(); TLIT_CB_Workspace_View::show(); $exact_html = html_entity_decode(ob_get_clean());
+    preg_match('~href="([^"]+)"[^>]*>Download filtered CSV</a>~', $exact_html, $csv_link);
+    parse_str(wp_parse_url($csv_link[1] ?? '', PHP_URL_QUERY) ?: '', $csv_args);
+    workspace_check(str_contains($exact_html,'value="google / cpc" selected') &&
+        ($csv_args['acquisition_source'] ?? '') === $exact['acquisition_source'],
+        'The selected recorded source remains visible and reaches the CSV link');
+    $special = 'partner & affiliate / email';
+    $encoded_url = TLIT_CB_Workspace_Access::url(['acquisition_source'=>$special,'download'=>'csv']);
+    parse_str(wp_parse_url($encoded_url, PHP_URL_QUERY) ?: '', $encoded_args);
+    workspace_check(($encoded_args['acquisition_source'] ?? '') === $special && ($encoded_args['download'] ?? '') === 'csv',
+        'Ampersands and slashes survive in source-filter export links');
+    $_GET = ['view'=>'leads','download'=>'csv']+$exact;
+    ob_start(); TLIT_CB_Workspace_View::show(); $exact_csv = ob_get_clean();
+    workspace_check(count(preg_split('/\R/',trim($exact_csv))) === 2 && str_contains($exact_csv,'End of day') &&
+        str_contains($exact_csv,'google / cpc') && !str_contains($exact_csv,'Start of day') &&
+        !str_contains($exact_csv,'Meta same day'), 'Exact source CSV contains the same single lead as the inbox');
     $_GET['from'] = '2026-12-20';
     ob_start(); TLIT_CB_Workspace_View::show(); $invalid = ob_get_clean();
     workspace_check(str_contains($invalid,'start date must be on or before') && !str_contains($invalid,'Start of day'),
