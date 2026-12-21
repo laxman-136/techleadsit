@@ -243,4 +243,5 @@ function tlit_cb_render_integrations() {
     if (class_exists('TLIT_Teams_Notifications')) { TLIT_Teams_Notifications::render(); }
     echo '</div>';
     if (class_exists('TLIT_CB_Team_Access')) { TLIT_CB_Team_Access::settings_view(); }
+    if (class_exists('TLIT_CB_Workspace_Access')) { TLIT_CB_Workspace_Access::settings_view(); }
 }

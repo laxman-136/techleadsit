@@ -25,6 +25,7 @@ function tlit_cb_boot() {
     require_once __DIR__ . '/includes/teams-notifications.php';
     require_once __DIR__ . '/includes/whatsapp-registration.php';
     require_once __DIR__ . '/includes/team-access.php';
+    require_once __DIR__ . '/includes/workspace-access.php';
     require_once __DIR__ . '/includes/lead-operations.php';
     require_once __DIR__ . '/includes/dashboard-data.php';
     require_once __DIR__ . '/includes/dashboard.php';
@@ -35,6 +36,7 @@ function tlit_cb_boot() {
     TLIT_Teams_Notifications::register();
     TLIT_CB_WhatsApp_Registration::register();
     TLIT_CB_Team_Access::register();
+    TLIT_CB_Workspace_Access::register();
     TLIT_CB_Lead_Ops::register();
     TLIT_CB_Dashboard::register();
     TLIT_CB_Goal_Backfill::register();
