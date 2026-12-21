@@ -1,11 +1,12 @@
 /* Layout for the shared workspace. Colors, type and components come from admin.css. */
 .bridge-team-body {
     margin: 0;
-    background: #0b0d0c;
+    background: #f4f6f2;
+    color-scheme: light;
 }
-.bridge-team-body:has(.workspace.is-light) { background: #f4f6f2; }
 .workspace.tlit-cb {
-    width: min(1200px, calc(100% - 40px));
+    box-sizing: border-box;
+    width: min(1266px, calc(100% - 40px));
     margin: 36px auto;
 }
 .workspace .tlit-cb-header { padding-inline: 0; }
@@ -14,6 +15,10 @@
 .workspace small,
 .workspace dt { color: var(--cb-muted); }
 .workspace .update-status { margin: -6px 0 14px; }
+.workspace.is-light .tlit-cb-filters {
+    background: #f1f4ef;
+    border-color: #dfe5dd;
+}
 .workspace .workspace-filter-grid {
     grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr);
 }
@@ -29,19 +34,18 @@
 .workspace .workspace-filter-grid input,
 .workspace .workspace-filter-grid select {
     width: 100%;
+    min-width: 0;
     min-height: 44px;
     margin: 0;
     padding: 9px 11px;
-    border: 1px solid var(--cb-line);
+    border: 1px solid #ccd5ca;
     border-radius: 9px;
-    background: var(--cb-soft);
+    background: #fff;
     color: var(--cb-ink);
-    color-scheme: dark;
+    color-scheme: light;
     font-size: 15px;
     line-height: 1.35;
 }
-.workspace.is-light .workspace-filter-grid input,
-.workspace.is-light .workspace-filter-grid select { color-scheme: light; }
 .workspace .workspace-filter-grid select { text-overflow: ellipsis; }
 .workspace .workspace-filter-actions,
 .workspace .toolbar,
@@ -94,6 +98,23 @@
     .workspace .workspace-wide-filter { grid-column: 1 / -1; }
 }
 @media (max-width: 640px) {
+    .workspace .tlit-cb-tabs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 5px;
+        margin-bottom: 16px;
+        border-radius: 16px;
+    }
+    .workspace .tlit-cb-tabs a {
+        justify-content: center;
+        min-height: 44px;
+        margin: 0;
+        padding: 7px;
+        border-radius: 11px;
+        text-align: center;
+        white-space: normal;
+    }
     .workspace .tlit-cb-section-heading {
         align-items: flex-start;
         flex-wrap: wrap;
@@ -138,9 +159,25 @@
     .workspace .pager a { padding-block: 12px; }
 }
 @media (max-width: 540px) {
-    .workspace.tlit-cb { width: calc(100% - 24px); margin: 20px auto; padding: 16px 12px; }
-    .workspace .tlit-cb-tabs a { min-height: 44px; }
-    .workspace .tlit-cb-filters { padding: 16px 12px; }
+    .workspace.tlit-cb {
+        width: calc(100% - 16px);
+        margin: 8px auto 20px;
+        padding: 16px 12px;
+        border-radius: 18px;
+    }
+    .workspace .tlit-cb-header { min-height: 0; padding: 4px 0 14px; }
+    .workspace.tlit-cb .tlit-cb-header h1 {
+        font-size: clamp(25px, 7.5vw, 32px);
+        line-height: 1.15;
+        margin: 6px 0;
+    }
+    .workspace .tlit-cb-header .tlit-cb-intro { margin: 0; }
+    .workspace .update-status { margin: 0 0 12px; }
+    .workspace .tlit-cb-filters { padding: 14px 12px; }
+    .workspace .workspace-filter-grid { gap: 12px 10px; }
+    .workspace .workspace-filter-grid input,
+    .workspace .workspace-filter-grid select { font-size: 16px; }
+    .workspace .workspace-filter-actions > a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (max-width: 370px) {
     .workspace .workspace-filter-grid { grid-template-columns: minmax(0, 1fr); }

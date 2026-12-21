@@ -8,14 +8,13 @@ final class TLIT_CB_Workspace_View {
         echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
         echo '<title>Conversation Bridge · Tech Leads IT</title>';
         echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/admin.css?v='.TLIT_CB_VERSION.'-workspace6').'">';
-        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=3').'">';
-        $light = ($_COOKIE['tlit_bridge_theme'] ?? '') === 'light';
-        echo '<body class="bridge-team-body"><main class="workspace tlit-cb'.($light ? ' is-light' : '').'" data-tlit-theme-root>';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/workspace.css?v=4').'">';
+        echo '<body class="bridge-team-body"><main class="workspace tlit-cb is-light" data-theme="light">';
         echo '<header class="tlit-cb-header"><div><p class="tlit-cb-eyebrow">Tech Leads IT</p><h1>Conversation Bridge</h1><p class="tlit-cb-intro">Read-only team workspace</p></div></header>';
     }
 
     private static function page_end() {
-        echo '</main><script defer src="'.esc_url(TLIT_CB_URL.'assets/admin.js?v='.TLIT_CB_VERSION.'-workspace5').'"></script></body></html>';
+        echo '</main></body></html>';
     }
 
     public static function notice($message, $status) {
@@ -106,7 +105,7 @@ final class TLIT_CB_Workspace_View {
         } elseif (!empty($filters['traffic'])) {
             echo '<p class="muted workspace-filter-note">Saved channel filter: '.esc_html(TLIT_CB_Dashboard::traffic()[$filters['traffic']] ?? '').'. Use Apply filters to replace it.</p>';
         }
-        echo '<div class="workspace-filter-actions"><button class="button tlit-cb-button tlit-cb-button-primary" type="submit">Apply filters</button>';
+        echo '<div class="workspace-filter-actions"><button class="button button-primary tlit-cb-button" type="submit">Apply filters</button>';
         if ($filters) { echo '<a href="'.esc_url(TLIT_CB_Workspace_Access::url(['view'=>$section])).'">Clear filters</a>'; }
         echo '</div></form>';
     }
