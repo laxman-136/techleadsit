@@ -16,6 +16,32 @@
   const endMs = Date.parse(SALE.saleEnd);
   const saleOpen = () => nowMs() < endMs;
 
+  const trackedReceiptsKey = "tlit-year-end-sale-tracked-leads-v1";
+  const trackedReceipts = new Set();
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(trackedReceiptsKey) || "[]");
+    if (Array.isArray(saved)) saved.filter(receipt => /^LP-[1-9]\d*$/.test(receipt)).forEach(receipt => trackedReceipts.add(receipt));
+  } catch { /* Keep deduplication in memory when storage is unavailable. */ }
+
+  function trackConfirmedLead(receipt, source, course) {
+    if (trackedReceipts.has(receipt)) return;
+    try {
+      // The published GTM container turns this success signal into GA4 generate_lead.
+      (window.dataLayer = window.dataLayer || []).push({
+        event: "form_submitted",
+        event_id: "year-end-sale-" + receipt,
+        form_id: "year-end-sale-" + source,
+        form_name: "oracle_fusion_year_end_sale",
+        form_location: source,
+        lead_type: "sale",
+        course,
+        page_path: location.pathname
+      });
+      trackedReceipts.add(receipt);
+      try { sessionStorage.setItem(trackedReceiptsKey, JSON.stringify([...trackedReceipts].slice(-100))); } catch {}
+    } catch { /* Analytics must not interrupt a confirmed enquiry. */ }
+  }
+
   /* ---------- Attribution: capture the original campaign, never invent values ---------- */
   const KEYS = ("fbp fbc gclid gbraid wbraid fbclid ga_client_id session_id utm_source utm_medium utm_campaign utm_adgroup utm_term utm_content landing_page referrer " +
     "utm_id campaign_name ad_name adset_name campaign_id adset_id ad_id fb_campaign fb_ad fb_adset_name fb_adset_id fb_lead_id").split(" ");
@@ -60,7 +86,9 @@
   function emit(type, detail) {
     const payload = { type, at: new Date().toISOString(), ...detail, tracking: collect() };
     document.dispatchEvent(new CustomEvent("tlit:" + type, { detail: payload }));
-    (window.dataLayer = window.dataLayer || []).push({ event: "tlit_" + type, course: detail.course, plan: detail.plan, mode: detail.mode });
+    try {
+      (window.dataLayer = window.dataLayer || []).push({ event: "tlit_" + type, course: detail.course, plan: detail.plan, mode: detail.mode });
+    } catch { /* Analytics must not interrupt the form. */ }
     if (SALE.leadEndpoint) {
       try { fetch(SALE.leadEndpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), keepalive: true }).catch(() => {}); } catch {}
     }
@@ -185,21 +213,25 @@
       const cfg = window.tlitScmSale;
       if (!cfg || !cfg.submit || S.receipt) return proceed();
       const btn = $("button[type=submit]", f), errEl = $(".save-err", f), label = btn.innerHTML;
+      if (btn.disabled) return;
       btn.disabled = true; btn.textContent = "Saving your details…"; errEl.textContent = "";
       try { S.rid = S.rid || crypto.randomUUID(); } catch { S.rid = S.rid || "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); }); }
+      const source = mount.closest("dialog") ? "popup" : "inline";
+      const submittedCourse = S.course;
       fetch(cfg.submit, {
         method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          registrationId: S.rid, intent: "sale", source: mount.closest("dialog") ? "popup" : "inline", pageSlug: cfg.pageSlug,
-          name: S.name, phone: S.dial + S.phone, email: S.email, course: SALE.courses[S.course].short,
+          registrationId: S.rid, intent: "sale", source, pageSlug: cfg.pageSlug,
+          name: S.name, phone: S.dial + S.phone, email: S.email, course: SALE.courses[submittedCourse].short,
           consent: S.consent === true, website: f.elements.website.value, recordJourney: !!cfg.journey,
           tracking: typeof window.TLITAttribution?.collect === "function" ? window.TLITAttribution.collect() : collect()
         })
-      }).then(r => r.json().then(j => ({ ok: r.ok && j && j.success === true && /^LP-[1-9]\d*$/.test(j.receipt || ""), j })))
+      }).then(r => r.json().then(j => ({ ok: r.ok && j && j.success === true && j.registrationId === S.rid && /^LP-[1-9]\d*$/.test(j.receipt || ""), j })))
         .then(res => {
           if (!res.ok) { btn.disabled = false; btn.innerHTML = label; errEl.textContent = (res.j && res.j.message) || "We could not save your details. Please try again."; return; }
           S.receipt = res.j.receipt;
           S.journeyToken = res.j.journeyToken;
+          trackConfirmedLead(S.receipt, source, submittedCourse);
           record("details_saved");
           proceed();
         })
