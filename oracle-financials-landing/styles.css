@@ -314,3 +314,6 @@ h1,h2{text-transform:uppercase}
 .self-check .self-check-card input:checked+.check-tick{color:transparent}
 .registration-steps li:first-child>span,.enrollment-single .registration:has(#otp-panel:not([hidden])) .registration-steps li:last-child>span,.enrollment-single .registration-steps li.is-active>span{background:var(--cta);border-color:var(--cta);color:#fff}
 .self-check-card input:checked+.check-tick::after,.self-check .self-check-card input:checked+.check-tick::after{border-color:#fff}
+/* Main button: white ring and glow instead of blue */
+.hero-centered .actions>.button{border-color:#fff;box-shadow:0 0 0 5px rgba(255,255,255,.14),0 8px 28px rgba(255,255,255,.18)}
+.hero-centered .actions>.button:hover{border-color:#fff;box-shadow:0 0 0 6px rgba(255,255,255,.22),0 10px 32px rgba(255,255,255,.26)}
