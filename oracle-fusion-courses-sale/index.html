@@ -45,6 +45,15 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
 }
 @keyframes ny-fall{to{transform:translate3d(24px,108vh,0) rotate(520deg)}}
 @media(prefers-reduced-motion:reduce){.ny .ny-confetti{display:none}.ny .burst,.ny .ny-wish b{animation:none}.ny .btn::after{display:none!important}}
+/* Entrance fireworks: lies over the page for a few seconds, never blocks taps */
+.ny-intro{position:fixed;inset:0;z-index:200;pointer-events:none;display:grid;place-items:center;text-align:center;transition:opacity .6s}
+.ny-intro::before{content:"";position:absolute;inset:0;background:rgba(7,16,28,.82)}
+.ny-intro canvas{position:absolute;inset:0;width:100%;height:100%}
+.ny-intro p{position:relative;margin:0;padding:0 16px;font-family:var(--serif);font-weight:800;color:#fff;font-size:clamp(34px,7vw,84px);line-height:1.08;animation:ny-in .8s cubic-bezier(.2,1.5,.4,1) .35s both;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+.ny-intro p b{display:block;color:#ffc933;font-size:1.5em}
+.ny-intro p small{display:block;margin-top:10px;font-size:max(15px,.26em);letter-spacing:.22em;text-transform:uppercase;color:#cfe6fa}
+.ny-intro.out{opacity:0}
+@keyframes ny-in{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
 </style>
 <script src="offers.js?v=20261219"></script>
 <script src="offerstate.js"></script>
@@ -497,5 +506,51 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
   <div data-form-mount="dialog"></div>
 </dialog>
 
+<script>
+/* New Year entrance: fireworks and wish, once per browser tab. No sound. */
+(function () {
+  var root = document.documentElement;
+  if (!root.classList.contains("ny") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  try { if (sessionStorage.getItem("ny_intro")) return; sessionStorage.setItem("ny_intro", "1"); } catch (e) {}
+  var box = document.createElement("div"); box.className = "ny-intro"; box.setAttribute("aria-hidden", "true");
+  var early = Date.now() < Date.parse("2027-01-01T00:00:00+05:30");
+  box.innerHTML = "<canvas></canvas><p>Happy New Year<b>2027</b><small>" + (early ? "Wishing you in advance" : "Make it your year") + "</small></p>";
+  document.body.appendChild(box);
+  var cv = box.firstChild, c = cv.getContext && cv.getContext("2d"), bits = [], w, h, start, last, done = false;
+  function close() { if (done) return; done = true; box.classList.add("out"); setTimeout(function () { box.remove(); }, 650); }
+  addEventListener("pointerdown", close, { once: true, passive: true });
+  addEventListener("keydown", close, { once: true });
+  addEventListener("wheel", close, { once: true, passive: true });
+  setTimeout(close, 3600);
+  if (!c) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = innerWidth; h = innerHeight; cv.width = w * dpr; cv.height = h * dpr; c.scale(dpr, dpr);
+  var colors = ["#ffc933", "#4db8ee", "#2fbf6a", "#ff6b6b", "#ffffff", "#ffd96b"];
+  function burst(x, y) {
+    var color = colors[Math.floor(Math.random() * colors.length)], n = w < 700 ? 46 : 80, r = Math.min(w, h) * (w < 700 ? .55 : .5);
+    for (var i = 0; i < n; i++) {
+      var a = 6.283 * i / n + Math.random() * .12, v = r * (.45 + Math.random() * .75);
+      bits.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: .9 + Math.random() * .6, color: i % 5 ? color : "#ffffff" });
+    }
+  }
+  [[0, .2, .28], [180, .8, .22], [520, .5, .14], [850, .14, .68], [1150, .86, .66], [1500, .32, .2], [1800, .7, .8], [2150, .5, .3], [2450, .2, .5], [2600, .8, .45]]
+    .forEach(function (s) { setTimeout(function () { if (!done) burst(w * s[1], h * s[2]); }, s[0]); });
+  function frame(now) {
+    if (!box.isConnected) return;
+    var dt = Math.min((now - (last || now)) / 1000, .05); last = now;
+    c.clearRect(0, 0, w, h); c.lineCap = "round";
+    bits = bits.filter(function (p) { return p.t < p.life; });
+    bits.forEach(function (p) {
+      p.t += dt; p.vx *= Math.pow(.14, dt); p.vy = p.vy * Math.pow(.14, dt) + 140 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      c.globalAlpha = Math.max(0, 1 - p.t / p.life); c.strokeStyle = p.color; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .06, p.y - p.vy * .06); c.stroke();
+    });
+    c.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
