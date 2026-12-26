@@ -7,66 +7,48 @@
 <meta name="theme-color" content="#0070b7">
 <title>Year End Sale | Oracle Fusion Self-Paced Courses | Tech Leads IT</title>
 <meta name="description" content="Learn Oracle Fusion SCM, HCM, Financials, Tech + OIC, Manufacturing, PPM and WMS at your own pace. 70 hours of recorded live classes from trainers with 18+ years of industry experience.">
-<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=1">
-<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=1">
-<link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png?v=1">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=1">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2027">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2027">
+<link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png?v=2027">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2027">
 <link rel="stylesheet" href="site.css?v=20261219">
-<style id="xmas-css">
-/* ===== v17: Christmas theme (shown by the xmas flag until 26 Dec IST) ===== */
-.xhat,.xsanta-desk,.xsanta-m{display:none}
-.xmas .xhat{display:block;position:absolute;pointer-events:none;z-index:2}
-.xmas .xhat-logo{left:-7px;top:-9px;width:27px;height:24px;transform:rotate(-17deg)}
-.xmas .xhat-btn{right:-3px;top:-15px;width:31px;height:28px;transform:scaleX(-1) rotate(-18deg);transform-origin:80% 90%;animation:xhat-wiggle 3.6s ease-in-out infinite}
-.xmas .head-cta,.xmas .hero .btn-green,.xmas .mobile-bar .btn{position:relative;overflow:visible}
-.xmas .head-cta{animation:xglow 3.6s ease-in-out infinite}
-.xmas .brand{position:relative}
-@keyframes xhat-wiggle{0%,58%,100%{transform:scaleX(-1) rotate(-18deg)}64%{transform:scaleX(-1) rotate(-30deg)}70%{transform:scaleX(-1) rotate(-8deg)}76%{transform:scaleX(-1) rotate(-27deg)}82%{transform:scaleX(-1) rotate(-13deg)}90%{transform:scaleX(-1) rotate(-18deg)}}
-@keyframes xglow{0%,60%,100%{box-shadow:0 0 0 0 rgba(255,201,51,0)}72%{box-shadow:0 0 0 7px rgba(255,201,51,.5)}90%{box-shadow:0 0 0 12px rgba(255,201,51,0)}}
-
-/* Desktop: the sleigh flies through the gap between the logo and the menu */
+<style id="ny-css">
+/* New Year 2027 theme: on until 6 Jan 2027 IST (the "ny" flag). Inline so a cached site.css cannot break it. */
+.ny-on,.ny-cd,.ny-lane,.ny-confetti{display:none}
+.ny .ny-on{display:inline}.ny p.ny-note.ny-on{display:block}.ny .ny-off{display:none}
+.ny-note{margin:0 0 10px;font-weight:700;font-size:14px;color:#8a5a00}
+.ny-note span{color:#e0a800}
+.foot-card .ny-note{color:#ffd45c}
+.ny .countdown .cd-label{display:none}
+.ny .ny-cd{display:block;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#ffd45c;line-height:1.25}
+.ny .ny-cd small{display:block;font-size:10px;font-weight:600;color:#cfe0ee;letter-spacing:.06em}
+html[data-sale="ended"].ny .ny-cd{display:none}
+html[data-sale="ended"].ny .countdown .cd-label{display:inline}
+.ny .site-header .bar{border:1px solid rgba(255,201,51,.45);box-shadow:0 10px 30px rgba(13,27,42,.28),0 0 18px rgba(255,201,51,.16)}
+/* gold shine sweeping across the action buttons */
+.ny .head-cta,.ny .mobile-bar .btn,.ny .hero .btn-green,.ny form button[type=submit].btn-green{position:relative;overflow:hidden;box-shadow:0 0 0 2px #ffc933,0 8px 22px rgba(8,127,55,.3)}
+.ny .head-cta::after,.ny .mobile-bar .btn::after,.ny .hero .btn-green::after,.ny form button[type=submit].btn-green::after{content:"";display:block;position:absolute;top:0;bottom:0;left:0;right:auto;width:45%;height:auto;margin:0;border:0;opacity:1;background:linear-gradient(105deg,transparent,rgba(255,221,120,.75),transparent);transform:translateX(-130%);animation:ny-shine 3.2s ease-in-out infinite;pointer-events:none}
+@keyframes ny-shine{0%,45%{transform:translateX(-130%)}80%,100%{transform:translateX(260%)}}
 @media(min-width:1021px){
-  .xmas .xsanta-desk{display:block;flex:1 1 0;min-width:0;height:100%;position:relative;overflow:hidden;container-type:inline-size;pointer-events:none;
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
-  .xmas .xsanta-desk .sleigh{position:absolute;left:0;top:50%;width:112px;height:42px;margin-top:-21px;transform:translateX(-120px);animation:xfly 15s linear infinite}
+  .ny .ny-lane{display:flex;flex:1 1 0;min-width:0;height:100%;align-items:center;justify-content:center;gap:14px;overflow:hidden;pointer-events:none}
+  .ny-wish{white-space:nowrap;font-family:var(--serif);font-weight:800;font-size:16px;color:#fff}
+  .ny-wish b{background:linear-gradient(90deg,#ffc933,#fff1bd,#ffc933);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ny-gold 3s linear infinite}
+  .burst{width:30px;height:30px;flex:none;animation:ny-pop 2.4s ease-out infinite}
+  .b1{color:#ffc933}.b2{color:#4db8ee;width:20px;height:20px;animation-delay:-1.2s}.b3{color:#2fbf6a;animation-delay:-.6s}
 }
-@keyframes xfly{0%{transform:translateX(-120px) translateY(2px)}12%{transform:translateX(12cqw) translateY(-3px)}25%{transform:translateX(26cqw) translateY(3px)}38%{transform:translateX(42cqw) translateY(-3px)}50%{transform:translateX(58cqw) translateY(3px)}63%{transform:translateX(74cqw) translateY(-3px)}78%{transform:translateX(90cqw) translateY(2px)}92%,100%{transform:translateX(calc(100cqw + 20px)) translateY(0)}}
-
-/* Phones and tablets: Santa crosses the screen from left to right, with bell sound */
+@media(min-width:1021px) and (max-width:1180px){.ny-wish{font-size:12px}.b2{display:none}}
+@keyframes ny-gold{to{background-position:-200% 0}}
+@keyframes ny-pop{0%{transform:scale(.2) rotate(0);opacity:0}25%{opacity:1}100%{transform:scale(1.15) rotate(25deg);opacity:0}}
 @media(max-width:1020px){
-  .xmas .xsanta-m{display:block;position:fixed;left:0;top:80px;width:100%;height:46px;z-index:55;pointer-events:none;overflow:hidden}
-  .xmas .xsanta-tap{position:absolute;left:0;top:0;width:100px;height:38px;padding:0;border:0;background:none;transform:translateX(-120px);animation:xcross 22s linear infinite}
-  .xmas .xsanta-tap .sleigh{width:100px;height:38px;display:block;animation:xbob .9s ease-in-out infinite alternate}
+  .ny .ny-confetti{display:block;position:fixed;inset:0;z-index:50;pointer-events:none;overflow:hidden}
+  .ny-confetti i{position:absolute;top:-14px;width:6px;height:10px;border-radius:2px;opacity:.8;animation:ny-fall linear infinite}
 }
-@keyframes xcross{0%{transform:translateX(-120px)}38%,100%{transform:translateX(calc(100vw + 20px))}}
-@keyframes xbob{from{transform:translateY(-3px) rotate(-1.5deg)}to{transform:translateY(3px) rotate(1.5deg)}}
-@media(prefers-reduced-motion:reduce){
-  .xmas .xhat-btn{animation:none}.xmas .head-cta{animation:none}
-}
-@media(min-width:1021px){
-  .xmas .xsanta-desk::before,.xmas .xsanta-desk::after{content:"";position:absolute;inset:-70px 0 0;pointer-events:none;background-repeat:repeat}
-  .xmas .xsanta-desk::before{background-image:radial-gradient(2.4px 2.4px at 20px 30px,#fff 98%,transparent),radial-gradient(1.8px 1.8px at 90px 80px,#dff1ff 98%,transparent),radial-gradient(2.8px 2.8px at 160px 10px,#fff 98%,transparent),radial-gradient(1.6px 1.6px at 230px 55px,#cfe9ff 98%,transparent),radial-gradient(2.2px 2.2px at 300px 95px,#fff 98%,transparent);background-size:170px 64px;animation:xsnow 5.5s linear infinite}
-  .xmas .xsanta-desk::after{background-image:radial-gradient(1.4px 1.4px at 50px 20px,#fff 98%,transparent),radial-gradient(1.2px 1.2px at 125px 65px,#cfe9ff 98%,transparent),radial-gradient(1.6px 1.6px at 205px 100px,#fff 98%,transparent),radial-gradient(1.2px 1.2px at 270px 40px,#fff 98%,transparent);background-size:145px 52px;opacity:.75;animation:xsnow2 8s linear infinite}
-  .xmas .xsanta-desk .sleigh{z-index:1}
-}
-@keyframes xsnow{to{background-position:-20px 64px}}
-@keyframes xsnow2{to{background-position:15px 52px}}
-@media(prefers-reduced-motion:reduce){.xmas .xsanta-desk::before,.xmas .xsanta-desk::after{animation:none}}
-/* hats sit on the top edge of the button, near the right end */
-.xmas .head-cta::after,.xmas .hero .btn-green::after,.xmas .mobile-bar .btn::after{display:none}
-.xmas .head-cta,.xmas .hero .btn-green,.xmas .mobile-bar .btn{overflow:visible}
-.xmas .xhat-btn{right:20px;top:-20px;width:32px;height:29px}
-.xmas .mobile-bar .xhat-btn{right:24px}
-/* highlight the form's main button */
-.xmas form button[type=submit].btn-green{position:relative;overflow:visible;background:linear-gradient(180deg,#0a9a43,#087f37);animation:xsteal 2.2s ease-in-out infinite}
-.xmas form button[type=submit].btn-green::after{display:none}
-.xmas form button[type=submit].btn-green::before{content:"";position:absolute;right:26px;top:-21px;width:33px;height:30px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2040%2036%22%3E%3Cpath%20d%3D%22M5%2028C5%2013%2014%203%2029%203c5%200%207%204%204%208-2%204%200%2011%203%2017z%22%20fill%3D%22%23d62828%22%2F%3E%3Cpath%20d%3D%22M5%2028C6%2020%209%2013%2015%208%22%20fill%3D%22none%22%20stroke%3D%22%23ef5350%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%2F%3E%3Crect%20x%3D%222%22%20y%3D%2225%22%20width%3D%2236%22%20height%3D%229%22%20rx%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2234%22%20cy%3D%228%22%20r%3D%224.6%22%20fill%3D%22%23fff%22%2F%3E%3C%2Fsvg%3E") center/contain no-repeat;transform:scaleX(-1) rotate(-18deg);transform-origin:80% 90%;pointer-events:none;animation:xhat-wiggle 3.6s ease-in-out infinite}
-@keyframes xsteal{0%,100%{box-shadow:0 0 0 0 rgba(255,201,51,.0),0 10px 24px rgba(8,127,55,.35)}50%{box-shadow:0 0 0 7px rgba(255,201,51,.55),0 12px 28px rgba(8,127,55,.45)}}
-@media(prefers-reduced-motion:reduce){.xmas form button[type=submit].btn-green,.xmas form button[type=submit].btn-green::before{animation:none}.xmas form button[type=submit].btn-green{box-shadow:0 0 0 4px rgba(255,201,51,.55)}}
+@keyframes ny-fall{to{transform:translate3d(24px,108vh,0) rotate(520deg)}}
+@media(prefers-reduced-motion:reduce){.ny .ny-confetti{display:none}.ny .burst,.ny .ny-wish b{animation:none}.ny .btn::after{display:none!important}}
 </style>
 <script src="offers.js?v=20261219"></script>
 <script src="offerstate.js"></script>
-<script>if(Date.now()<Date.parse("2026-12-27T00:00:00+05:30"))document.documentElement.classList.add("xmas")</script>
+<script>if(Date.now()<Date.parse("2027-01-07T00:00:00+05:30"))document.documentElement.classList.add("ny")</script>
 <script defer src="app.js?v=20261221.2"></script>
 <script defer src="tracking.js?v=20261219"></script>
 <script defer src="motion.js?v=20261219"></script>
@@ -78,8 +60,7 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="x-hat" viewBox="0 0 40 36"><path d="M5 28C5 13 14 3 29 3c5 0 7 4 4 8-2 4 0 11 3 17z" fill="#d62828"/><path d="M5 28C6 20 9 13 15 8" fill="none" stroke="#ef5350" stroke-width="2" stroke-linecap="round"/><rect x="2" y="25" width="36" height="9" rx="4.5" fill="#fff"/><circle cx="34" cy="8" r="4.6" fill="#fff"/></symbol>
-  <symbol id="x-sleigh" viewBox="0 0 156 58"><path d="M4 51h64c6 0 9-4 7-9" fill="none" stroke="#8a6d3b" stroke-width="3" stroke-linecap="round"/><path d="M20 51v-8M54 51v-8" stroke="#8a6d3b" stroke-width="3"/><path d="M6 22h56c0 15-9 23-25 23H18C10 45 6 35 6 22z" fill="#c1121f"/><path d="M8 29h52" stroke="#ffc933" stroke-width="2.5"/><circle cx="17" cy="16" r="9" fill="#7a4b22"/><path d="M13 9l8 2" stroke="#5e3a19" stroke-width="2"/><rect x="29" y="13" width="17" height="15" rx="6" fill="#d62828"/><circle cx="38" cy="9" r="6" fill="#f6c9a0"/><path d="M33 10c1 8 9 8 10 0-3 3-7 3-10 0z" fill="#fff"/><path d="M32 6c1-6 11-7 13 1z" fill="#d62828"/><circle cx="46" cy="2.5" r="2.6" fill="#fff"/><path d="M64 24L98 28" stroke="#6b4f2a" stroke-width="1.6"/><ellipse cx="116" cy="31" rx="17" ry="8.5" fill="#8b5a2b"/><path d="M128 27l8-9" stroke="#8b5a2b" stroke-width="7" stroke-linecap="round"/><circle cx="139" cy="16" r="6.5" fill="#8b5a2b"/><circle cx="145" cy="18" r="2.4" fill="#e63946"/><circle cx="141" cy="14" r="1.1" fill="#1b1b1b"/><path d="M136 10l-3-8m3 8l4-7m-4 7l-9-3" stroke="#5e3a19" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M103 37l-5 14m11-12l-3 14m18-14l3 14m10-12l5 12" stroke="#5e3a19" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="ny-burst" viewBox="-20 -20 40 40"><g stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="currentColor"><path d="M0 -7V-17" transform="rotate(0)"/><circle cy="-11" r="1.3" transform="rotate(22)"/><path d="M0 -7V-17" transform="rotate(45)"/><circle cy="-11" r="1.3" transform="rotate(67)"/><path d="M0 -7V-17" transform="rotate(90)"/><circle cy="-11" r="1.3" transform="rotate(112)"/><path d="M0 -7V-17" transform="rotate(135)"/><circle cy="-11" r="1.3" transform="rotate(157)"/><path d="M0 -7V-17" transform="rotate(180)"/><circle cy="-11" r="1.3" transform="rotate(202)"/><path d="M0 -7V-17" transform="rotate(225)"/><circle cy="-11" r="1.3" transform="rotate(247)"/><path d="M0 -7V-17" transform="rotate(270)"/><circle cy="-11" r="1.3" transform="rotate(292)"/><path d="M0 -7V-17" transform="rotate(315)"/><circle cy="-11" r="1.3" transform="rotate(337)"/></g></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 9.5v5l4.2-2.5z" fill="currentColor"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.2l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.2 4.2 0 0 1-.5 8.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
@@ -95,7 +76,7 @@
 <header class="site-header">
   <div class="wrap bar">
     <a class="brand" href="#top" aria-label="Tech Leads IT home"><img src="assets/logo-header.png" width="261" height="51" alt="Tech Leads IT"></a>
-    <div class="xsanta-desk" aria-hidden="true"><svg class="sleigh"><use href="#x-sleigh"/></svg></div>
+    <div class="ny-lane" aria-hidden="true"><svg class="burst b1" viewBox="-20 -20 40 40"><use href="#ny-burst"/></svg><svg class="burst b2" viewBox="-20 -20 40 40"><use href="#ny-burst"/></svg><span class="ny-wish">Happy New Year <b>2027</b></span><svg class="burst b3" viewBox="-20 -20 40 40"><use href="#ny-burst"/></svg></div>
     <nav class="main-nav" id="main-nav" aria-label="Main">
       <a href="#courses">Courses</a>
       <a href="#inside">What you get</a>
@@ -103,7 +84,7 @@
       <a href="#stories">Success stories</a>
       <a href="#faqs">FAQs</a>
     </nav>
-    <button class="btn btn-green btn-sm head-cta" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my seat</button>
+    <button class="btn btn-green btn-sm head-cta" type="button" data-open="buy">Claim my seat</button>
     <button class="menu-btn" type="button" aria-label="Open menu" aria-controls="main-nav" aria-expanded="false"><span></span><span></span><span></span></button>
   </div>
 </header>
@@ -112,7 +93,7 @@
   <p class="sr-only">Year-end offer ends 31 December 2026 at 11:59 PM IST. the price is ₹11,999 plus GST per course.</p>
   <div class="ticker-track" aria-hidden="true">
     <ul class="ticker-set">
-      <li><b>Year-end offer closes 31 Dec</b> · 11:59 PM IST</li>
+      <li><span class="ny-on">✦ <b>New Year, new role:</b> offer closes 31 Dec · 11:59 PM IST</span><span class="ny-off"><b>Year-end offer closes 31 Dec</b> · 11:59 PM IST</span></li>
       <li>Year-end price <b>₹11,999</b> + GST per course</li>
       <li><b>70 hours</b> of real recorded live classes</li>
       <li>Trainers with <b>18+ years</b> in the industry</li>
@@ -130,8 +111,8 @@
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">Oracle Fusion · Self-paced · <span data-live>Year-end offer</span><span data-ended>Enquire for the current fee</span></p>
-      <h1 id="hero-title">Your next <span class="hl">salary hike</span> <em>starts with Oracle Fusion.</em></h1>
+      <p class="eyebrow"><span class="ny-on">✦ New Year 2027</span><span class="ny-off">Oracle Fusion</span> · Self-paced · <span data-live>Year-end offer</span><span data-ended>Enquire for the current fee</span></p>
+      <h1 id="hero-title"><span class="ny-on">Start 2027 as an <span class="hl">Oracle Fusion</span> <em>consultant.</em></span><span class="ny-off">Your next <span class="hl">salary hike</span> <em>starts with Oracle Fusion.</em></span></h1>
       <p class="lead">Every company moving to Fusion Cloud is hunting for people who can actually run it. Learn from recorded live classes explained by a trainer with 18+ years of industry experience, practise on a real Fusion instance, and walk into your next interview with proof.</p>
       <ul class="growth" aria-label="Where this can take your career">
         <li><b>Leave the legacy label behind.</b> Move from support, EBS or fresher profiles into Oracle Fusion consultant roles.</li>
@@ -159,7 +140,7 @@
     <div class="hero-side">
     <aside class="hero-form" id="hero-form" aria-label="Enquire or buy">
       <div class="countdown" aria-live="off">
-        <span class="cd-label">Offer closes in</span>
+        <span class="cd-title"><span class="cd-label">Offer closes in</span><span class="ny-cd">2027 starts in<small>Offer closes with it</small></span></span>
         <span class="cd-time" data-countdown>
           <span><b data-cd="d">00</b>d</span><span><b data-cd="h">00</b>h</span><span><b data-cd="m">00</b>m</span><span><b data-cd="s">00</b>s</span>
         </span>
@@ -387,6 +368,7 @@
 <section class="section" id="stories" aria-labelledby="stories-title">
   <div class="wrap">
     <header class="section-head reveal">
+      <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Happy New Year 2027. May it be your breakthrough year. <span aria-hidden="true">✦</span></p>
       <p class="eyebrow">Success stories</p>
       <h2 id="stories-title">Learners who <em>took the next step.</em></h2>
       <p class="sub">Tech Leads IT learners now work at companies like Infosys, Deloitte, Accenture and NTT DATA.</p>
@@ -483,6 +465,7 @@
         <div>
           <img src="assets/logo-header.png" width="261" height="51" alt="Tech Leads IT" class="foot-logo">
           <p class="foot-tag">Self-paced Oracle Fusion training from trainers with 18+ years of industry experience.</p>
+          <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Wishing you a happy and successful 2027 <span aria-hidden="true">✦</span></p>
           <p class="foot-big">Learn Oracle Fusion. <em>Grow your career.</em></p>
           <button class="btn btn-green btn-lg" type="button" data-open="buy">Claim my ₹11,999 seat <svg class="ic"><use href="#i-arrow"/></svg></button>
         </div>
@@ -503,9 +486,9 @@
   </div>
 </footer>
 
-<div class="xsanta-m" aria-hidden="true"><span class="xsanta-tap"><svg class="sleigh"><use href="#x-sleigh"/></svg></span></div>
+<div class="ny-confetti" aria-hidden="true"><i style="left:5%;background:#ffc933;animation-delay:-0.0s;animation-duration:9.0s"></i><i style="left:88%;background:#4db8ee;animation-delay:-1.3s;animation-duration:10.4s"></i><i style="left:74%;background:#2fbf6a;animation-delay:-2.6s;animation-duration:11.8s"></i><i style="left:60%;background:#e0a800;animation-delay:-3.9s;animation-duration:13.2s"></i><i style="left:46%;background:#ffc933;animation-delay:-5.2s;animation-duration:9.0s"></i><i style="left:32%;background:#0070b7;animation-delay:-6.5s;animation-duration:10.4s"></i><i style="left:18%;background:#009038;animation-delay:-7.8s;animation-duration:11.8s"></i><i style="left:4%;background:#ffc933;animation-delay:-9.1s;animation-duration:13.2s"></i><i style="left:87%;background:#4db8ee;animation-delay:-10.4s;animation-duration:9.0s"></i><i style="left:73%;background:#ffc933;animation-delay:-11.7s;animation-duration:10.4s"></i><i style="left:59%;background:#2fbf6a;animation-delay:-13.0s;animation-duration:11.8s"></i><i style="left:45%;background:#ffc933;animation-delay:-14.3s;animation-duration:13.2s"></i></div>
 <div class="mobile-bar" aria-label="Quick actions">
-  <button class="btn btn-green btn-block" type="button" data-open="buy"><svg class="xhat xhat-btn" aria-hidden="true" focusable="false"><use href="#x-hat"/></svg>Claim my ₹11,999 seat</button>
+  <button class="btn btn-green btn-block" type="button" data-open="buy">Claim my ₹11,999 seat</button>
 </div>
 
 <dialog id="lead-dialog" aria-labelledby="dlg-title-hidden">
