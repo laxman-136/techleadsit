@@ -45,6 +45,16 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
 }
 @keyframes ny-fall{to{transform:translate3d(24px,108vh,0) rotate(520deg)}}
 @media(prefers-reduced-motion:reduce){.ny .ny-confetti{display:none}.ny .burst,.ny .ny-wish b{animation:none}.ny .btn::after{display:none!important}}
+/* Entrance fireworks: lies over the page for a few seconds, never blocks taps */
+.ny-intro{position:fixed;inset:0;z-index:200;pointer-events:none;display:grid;place-items:center;text-align:center;transition:opacity .6s}
+.ny-intro::before{content:"";position:absolute;inset:0;background:rgba(7,16,28,.82)}
+.ny-intro canvas{position:absolute;inset:0;width:100%;height:100%}
+.ny-intro p{position:relative;margin:0;padding:0 16px;font-family:var(--serif);font-weight:800;color:#fff;font-size:clamp(34px,7vw,84px);line-height:1.08;animation:ny-in .8s cubic-bezier(.2,1.5,.4,1) .35s both;text-shadow:0 4px 24px rgba(0,0,0,.6)}
+.ny-intro p span{display:block;margin-bottom:8px;font-size:max(15px,.24em);font-weight:600;color:#cfe6fa}
+.ny-intro p b{display:block;color:#ffc933;font-size:1.5em}
+.ny-intro p small{display:block;margin-top:10px;font-size:max(15px,.26em);letter-spacing:.22em;text-transform:uppercase;color:#cfe6fa}
+.ny-intro.out{opacity:0}
+@keyframes ny-in{from{opacity:0;transform:scale(.4)}to{opacity:1;transform:scale(1)}}
 </style>
 <script src="offers.js?v=20261219"></script>
 <script src="offerstate.js"></script>
@@ -93,7 +103,7 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
   <p class="sr-only">Year-end offer ends 31 December 2026 at 11:59 PM IST. the price is ₹11,999 plus GST per course.</p>
   <div class="ticker-track" aria-hidden="true">
     <ul class="ticker-set">
-      <li><span class="ny-on">✦ <b>New Year, new role:</b> offer closes 31 Dec · 11:59 PM IST</span><span class="ny-off"><b>Year-end offer closes 31 Dec</b> · 11:59 PM IST</span></li>
+      <li><span class="ny-on">✦ <b>Start 2027 with a new skill.</b> Offer closes 31 Dec, 11:59 PM IST</span><span class="ny-off"><b>Year-end offer closes 31 Dec</b> · 11:59 PM IST</span></li>
       <li>Year-end price <b>₹11,999</b> + GST per course</li>
       <li><b>70 hours</b> of real recorded live classes</li>
       <li>Trainers with <b>18+ years</b> in the industry</li>
@@ -112,7 +122,7 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
   <div class="wrap hero-grid">
     <div class="hero-copy">
       <p class="eyebrow"><span class="ny-on">✦ New Year 2027</span><span class="ny-off">Oracle Fusion</span> · Self-paced · <span data-live>Year-end offer</span><span data-ended>Enquire for the current fee</span></p>
-      <h1 id="hero-title"><span class="ny-on">Start 2027 as an <span class="hl">Oracle Fusion</span> <em>consultant.</em></span><span class="ny-off">Your next <span class="hl">salary hike</span> <em>starts with Oracle Fusion.</em></span></h1>
+      <h1 id="hero-title"><span class="ny-on">Make 2027 your <span class="hl">Oracle Fusion</span> <em>year.</em></span><span class="ny-off">Your next <span class="hl">salary hike</span> <em>starts with Oracle Fusion.</em></span></h1>
       <p class="lead">Every company moving to Fusion Cloud is hunting for people who can actually run it. Learn from recorded live classes explained by a trainer with 18+ years of industry experience, practise on a real Fusion instance, and walk into your next interview with proof.</p>
       <ul class="growth" aria-label="Where this can take your career">
         <li><b>Leave the legacy label behind.</b> Move from support, EBS or fresher profiles into Oracle Fusion consultant roles.</li>
@@ -140,7 +150,7 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
     <div class="hero-side">
     <aside class="hero-form" id="hero-form" aria-label="Enquire or buy">
       <div class="countdown" aria-live="off">
-        <span class="cd-title"><span class="cd-label">Offer closes in</span><span class="ny-cd">2027 starts in<small>Offer closes with it</small></span></span>
+        <span class="cd-title"><span class="cd-label">Offer closes in</span><span class="ny-cd">Year-end price ends in<small>Before 2027 begins</small></span></span>
         <span class="cd-time" data-countdown>
           <span><b data-cd="d">00</b>d</span><span><b data-cd="h">00</b>h</span><span><b data-cd="m">00</b>m</span><span><b data-cd="s">00</b>s</span>
         </span>
@@ -368,7 +378,7 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
 <section class="section" id="stories" aria-labelledby="stories-title">
   <div class="wrap">
     <header class="section-head reveal">
-      <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Happy New Year 2027. May it be your breakthrough year. <span aria-hidden="true">✦</span></p>
+      <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Your 2027 success story can start here <span aria-hidden="true">✦</span></p>
       <p class="eyebrow">Success stories</p>
       <h2 id="stories-title">Learners who <em>took the next step.</em></h2>
       <p class="sub">Tech Leads IT learners now work at companies like Infosys, Deloitte, Accenture and NTT DATA.</p>
@@ -465,7 +475,7 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
         <div>
           <img src="assets/logo-header.png" width="261" height="51" alt="Tech Leads IT" class="foot-logo">
           <p class="foot-tag">Self-paced Oracle Fusion training from trainers with 18+ years of industry experience.</p>
-          <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Wishing you a happy and successful 2027 <span aria-hidden="true">✦</span></p>
+          <p class="ny-note ny-on"><span aria-hidden="true">✦</span> Here’s to a 2027 that moves your career forward <span aria-hidden="true">✦</span></p>
           <p class="foot-big">Learn Oracle Fusion. <em>Grow your career.</em></p>
           <button class="btn btn-green btn-lg" type="button" data-open="buy">Claim my ₹11,999 seat <svg class="ic"><use href="#i-arrow"/></svg></button>
         </div>
@@ -497,5 +507,51 @@ html[data-sale="ended"].ny .countdown .cd-label{display:inline}
   <div data-form-mount="dialog"></div>
 </dialog>
 
+<script>
+/* New Year entrance: fireworks and wish, once per browser tab. No sound. */
+(function () {
+  var root = document.documentElement;
+  if (!root.classList.contains("ny") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+  try { if (sessionStorage.getItem("ny_intro")) return; sessionStorage.setItem("ny_intro", "1"); } catch (e) {}
+  var box = document.createElement("div"); box.className = "ny-intro"; box.setAttribute("aria-hidden", "true");
+  var early = Date.now() < Date.parse("2027-01-01T00:00:00+05:30");
+  box.innerHTML = "<canvas></canvas><p><span>" + (early ? "Wishing you, a little early," : "From all of us at Tech Leads IT") + "</span>Happy New Year<b>2027</b><small>Make it your Oracle Fusion year</small></p>";
+  document.body.appendChild(box);
+  var cv = box.firstChild, c = cv.getContext && cv.getContext("2d"), bits = [], w, h, start, last, done = false;
+  function close() { if (done) return; done = true; box.classList.add("out"); setTimeout(function () { box.remove(); }, 650); }
+  addEventListener("pointerdown", close, { once: true, passive: true });
+  addEventListener("keydown", close, { once: true });
+  addEventListener("wheel", close, { once: true, passive: true });
+  setTimeout(close, 3600);
+  if (!c) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  w = innerWidth; h = innerHeight; cv.width = w * dpr; cv.height = h * dpr; c.scale(dpr, dpr);
+  var colors = ["#ffc933", "#4db8ee", "#2fbf6a", "#ff6b6b", "#ffffff", "#ffd96b"];
+  function burst(x, y) {
+    var color = colors[Math.floor(Math.random() * colors.length)], n = w < 700 ? 46 : 80, r = Math.min(w, h) * (w < 700 ? .55 : .5);
+    for (var i = 0; i < n; i++) {
+      var a = 6.283 * i / n + Math.random() * .12, v = r * (.45 + Math.random() * .75);
+      bits.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: .9 + Math.random() * .6, color: i % 5 ? color : "#ffffff" });
+    }
+  }
+  [[0, .2, .28], [180, .8, .22], [520, .5, .14], [850, .14, .68], [1150, .86, .66], [1500, .32, .2], [1800, .7, .8], [2150, .5, .3], [2450, .2, .5], [2600, .8, .45]]
+    .forEach(function (s) { setTimeout(function () { if (!done) burst(w * s[1], h * s[2]); }, s[0]); });
+  function frame(now) {
+    if (!box.isConnected) return;
+    var dt = Math.min((now - (last || now)) / 1000, .05); last = now;
+    c.clearRect(0, 0, w, h); c.lineCap = "round";
+    bits = bits.filter(function (p) { return p.t < p.life; });
+    bits.forEach(function (p) {
+      p.t += dt; p.vx *= Math.pow(.14, dt); p.vy = p.vy * Math.pow(.14, dt) + 140 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      c.globalAlpha = Math.max(0, 1 - p.t / p.life); c.strokeStyle = p.color; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x - p.vx * .06, p.y - p.vy * .06); c.stroke();
+    });
+    c.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
