@@ -53,6 +53,17 @@ let draftInputTimer;
 form.addEventListener('input',event=>{if(!draftFields.includes(event.target.name))return;clearTimeout(draftInputTimer);draftInputTimer=setTimeout(()=>draft('incomplete',event.target.name),800)});
 form.addEventListener('change',event=>{if(event.target.type==='radio'){message('');return}if(!draftFields.includes(event.target.name))return;clearTimeout(draftInputTimer);draft('incomplete',event.target.name)});
 
+// GTM events. No names, contact details or answers go into the dataLayer.
+function track(event,extra={}){
+ try{
+  window.dataLayer=window.dataLayer||[];
+  window.dataLayer.push({event,form_id:'financials_demo',form_name:'financials_demo',form_location:form.closest('dialog')?'popup':'inline',lead_type:'demo',course:'oracle_fusion_financials',page_path:'/oracle-fusion-financials-course-online/',...extra});
+ }catch{/* Analytics must never interrupt registration. */}
+}
+// form_start fires once per page view, on the first answer or typed character.
+let started=false;
+function markStarted(event){if(started||event.target.type==='hidden')return;started=true;track('form_start')}
+form.addEventListener('input',markStarted);form.addEventListener('change',markStarted);
 function showStep(step,focus=true){
  currentStep=step;
  questionSteps.forEach((set,i)=>set.hidden=i!==step);
@@ -99,7 +110,7 @@ function finish(receipt){
  const later=attendance==='I would prefer another demo date';
  const text=later?'You asked for another demo date. We will share the next date on WhatsApp.':attendance==='Yes, please send me a reminder'?'We will send the demo details and a reminder to your WhatsApp.':'We will send the demo details to your WhatsApp.';
  showEnd(later?'Request received':'You’re Registered! 🎉',`${text} Reference: ${receipt}`,false);
- window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'form_submitted',course:'oracle_fusion_financials',form_id:'financials_demo'});
+ track('form_submitted',{event_id:'financials-'+receipt});
 }
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||complete||!formEnd.hidden||!validStep())return;
