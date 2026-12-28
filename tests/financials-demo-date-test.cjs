@@ -17,11 +17,11 @@ function visibleText(html) {
 }
 
 const template = readFileSync(path.join(root, 'oracle-financials-landing/index.html'), 'utf8');
-const timestamp = template.match(/data-start="([^"]+)"/)[1];
+const timestamp = template.match(/datetime="([^"]+)"/)[1];
 const date = visibleText(template.match(/<time\b[^>]*>(.*?)<\/time>/s)[1]).split(' · ')[0];
 const shown = render(course, '1');
-assert.equal(visibleText(shown).split(date).length - 1, 4, 'Date should appear in the header, hero, registration card and next-demo section.');
-assert.ok(shown.includes('data-start="' + timestamp + '"') && shown.includes('role="timer"'));
+assert.equal(visibleText(shown).split(date).length - 1, 2, 'Date should appear in the hero and on the registration card.');
+assert.ok(shown.includes('datetime="' + timestamp + '"'));
 
 for (const hidden of [render(course), render(course, '0')]) {
   assert.ok(!visibleText(hidden).includes(date) && !hidden.includes(timestamp));
