@@ -10,7 +10,7 @@ function tlit_journey_clean($raw) {
     $events=array();
     foreach (is_array($raw['events']??null)?array_slice($raw['events'],0,60):array() as $event) {
         if (!is_array($event) || !is_string($event[1]??null)) continue;
-        if (!preg_match('/^(start|back|blocked|otp|submit|popup_close|step:[1-7]|faq:[1-9]|cta:(call|demo):(header|hero|numbers|trainers|companies|reviews|certificate|faq|footer|bar))$/D',$event[1])) continue;
+        if (!preg_match('/^(start|back|blocked|otp|submit|popup_close|step:[1-7]|faq:([1-9]|10)|cta:(call|demo):(header|hero|numbers|trainers|companies|reviews|certificate|faq|footer|bar))$/D',$event[1])) continue;
         $events[]=array($int($event[0]??0,86400),$event[1]);
     }
     $device=in_array($raw['device']??'',array('Mobile','Tablet','Desktop'),true)?$raw['device']:'';
