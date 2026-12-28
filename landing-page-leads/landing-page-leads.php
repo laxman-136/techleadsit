@@ -8,6 +8,7 @@
 if (!defined('ABSPATH')) { exit; }
 if (!class_exists('TLIT_LP_Leads')) {
 require_once __DIR__.'/lead-schema.php';
+require_once __DIR__.'/journey.php';
 require_once __DIR__.'/api.php';
 require_once __DIR__.'/scm-otp.php';
 require_once __DIR__.'/integration.php';
@@ -268,6 +269,7 @@ final class TLIT_LP_Leads {
         // even when the browser reports the preceding answer as the last completed field.
         if(in_array($status,['otp_pending','otp_failed'],true)) { $current=$total;$p['last_field']='otp'; }
         $payload=['values'=>$safe_values,'tracking'=>$tracking,'details'=>self::clean_details($p['details']??[]),'last_event'=>self::clean($p['last_event']??'step_saved',40)];
+        $journey=tlit_journey_clean($p['journey']??null);if($journey) { $payload['journey']=$journey; }
         $now=current_time('mysql',true);$otp_requested=$row->otp_requested_at??null;$otp_failed=$row->otp_failed_at??null;$otp_error='';$attempts=(int)($row->otp_attempts??0);
         if($status==='otp_pending'&&!$otp_requested) { $otp_requested=$now; }
         if($status==='otp_failed') { $otp_failed=$now;$incoming_error=self::clean($p['otp_error']??'',255);$otp_error=$incoming_error!==''?$incoming_error:(string)($row->otp_error??'');if(!$row||$row->lifecycle_status!=='otp_failed'||$incoming_error!==''){$attempts++;} }
@@ -340,6 +342,8 @@ final class TLIT_LP_Leads {
         $data=['goal'=>self::clean($p['goal']??'',250),'details'=>self::clean_details($p['details']??[]),'status'=>self::clean($p['status']??'',250),'timeline'=>self::clean($p['timeline']??'',250),'question'=>self::clean($p['question']??'',500),'marketingConsent'=>($p['marketingConsent']??false)===true,'consent_text'=>self::clean($p['consent_text']??'Course news and marketing messages on WhatsApp and email; opt out anytime.',500),'request_permission'=>'Contact requested about course enquiry or brochure','tracking'=>$tracking,'page_variant'=>$variant,'submission_url'=>$url,'brochure_downloaded'=>($p['brochure_downloaded']??false)===true];
         $verified=!empty($context['otp_verified']);
         $fingerprint=self::hash(wp_json_encode([$name,$phone,$email,$source,$data,$verified]));
+        // Added after the fingerprint: timings differ on a retry of the same registration.
+        $journey=tlit_journey_clean($p['journey']??null);if($journey) { $data['journey']=$journey; }
         $previous=$wpdb->suppress_errors(true);
         try {
             $existing=$wpdb->get_row($wpdb->prepare('SELECT * FROM '.self::table().' WHERE request_id=%s',$id));

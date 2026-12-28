@@ -13,4 +13,8 @@ check(str_starts_with(tlit_financials_quiz_priority(array_merge($d, array('fin_i
 $fields = tlit_financials_bant_fields($d);
 check($fields['State'] === 'Telangana' && $fields['Demo attendance'] === 'Yes, I will attend', 'answers are visible to staff');
 check(tlit_financials_bant_fields(array()) === array(), 'no fields without answers');
+require __DIR__ . '/../landing-page-leads/journey.php';
+$j = tlit_journey_clean(array('device'=>'Mobile','seconds'=>90,'scroll'=>140,'sections'=>array('faq'=>5,'x'=>9),'steps'=>array(4,'6'),'events'=>array(array(1,'cta:call:bar'),array(2,'<script>'),array(3,'submit')),'name'=>'private'));
+check($j['scroll']===100 && $j['sections']===array('faq'=>5) && count($j['events'])===2 && !isset($j['name']), 'behaviour data is limited to known timings and codes');
+check(tlit_journey_clean('x')===null, 'no behaviour data is fine');
 echo "PASS: Financials registration questions.\n";

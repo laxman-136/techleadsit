@@ -20,12 +20,17 @@ tracking.ga_client_id=cookie('_ga').split('.').slice(-2).join('.');
 tracking.session_id=tracking.session_id||uuid();
 try{sessionStorage.setItem('financials-attribution',JSON.stringify(tracking))}catch{}
 function values(){return Object.fromEntries(new FormData(form))}
+// How the page was used: timings and button names only, never answers or contact details.
+const journey={start:Date.now(),seconds:0,scroll:0,sections:{},steps:[],events:[]};
+const clock=()=>Math.round((Date.now()-journey.start)/1000);
+function note(code){if(journey.events.length<60)journey.events.push([clock(),code])}
+function journeySnapshot(){return {device:innerWidth<=600?'Mobile':innerWidth<=1024?'Tablet':'Desktop',seconds:journey.seconds,scroll:journey.scroll,sections:journey.sections,steps:Array.from(journey.steps,n=>n||0),events:journey.events}}
 function payload(){
  tracking.fbp=cookie('_fbp')||tracking.fbp;tracking.fbc=cookie('_fbc')||tracking.fbc;tracking.ga_client_id=cookie('_ga').split('.').slice(-2).join('.')||tracking.ga_client_id;
  const v=values();
  return {request_id:requestId,intent:'general',page_variant:'oracle_financials',submission_url:cleanUrl(location.href),tracking:window.TLITAttribution?.collect()||tracking,name:v.name,phone:v.phone,email:v.email,goal:v.q_goal,status:v.q_status,timeline:'',question:'',
   details:{student_status:v.q_status,fin_english:v.q_english,fin_investment:v.q_payment,fin_attendance:v.q_attend,fin_state:v.fin_state},
-  marketingConsent:false,consent_text:'I agree to be contacted by Tech Leads IT about this demo and course.',contact_consent:v.consent==='on'};
+  marketingConsent:false,consent_text:'I agree to be contacted by Tech Leads IT about this demo and course.',contact_consent:v.consent==='on',journey:journeySnapshot()};
 }
 function message(text,error=false){status.textContent=text;status.classList.toggle('error',error)}
 async function api(route,data){const response=await fetch(endpoint+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});let result;try{result=await response.json()}catch{throw Error('Registration is temporarily unavailable. Please call +91 8125 32 32 32.')}if(!response.ok||result.success!==true)throw Error(result.message||'Your request could not be saved. Please try again.');return result}
@@ -53,7 +58,19 @@ let draftInputTimer;
 form.addEventListener('input',event=>{if(!draftFields.includes(event.target.name))return;clearTimeout(draftInputTimer);draftInputTimer=setTimeout(()=>draft('incomplete',event.target.name),800)});
 form.addEventListener('change',event=>{if(event.target.type==='radio'){message('');return}if(!draftFields.includes(event.target.name))return;clearTimeout(draftInputTimer);draft('incomplete',event.target.name)});
 
+// GTM events. No names, contact details or answers go into the dataLayer.
+function track(event,extra={}){
+ try{
+  window.dataLayer=window.dataLayer||[];
+  window.dataLayer.push({event,form_id:'financials_demo',form_name:'financials_demo',form_location:form.closest('dialog')?'popup':'inline',lead_type:'demo',course:'oracle_fusion_financials',page_path:'/oracle-fusion-financials-course-online/',...extra});
+ }catch{/* Analytics must never interrupt registration. */}
+}
+// form_start fires once per page view, on the first answer or typed character.
+let started=false;
+function markStarted(event){if(started||event.target.type==='hidden')return;started=true;note('start');track('form_start')}
+form.addEventListener('input',markStarted);form.addEventListener('change',markStarted);
 function showStep(step,focus=true){
+ if(step>currentStep)note(step===OTP?'otp':`step:${step+1}`);
  currentStep=step;
  questionSteps.forEach((set,i)=>set.hidden=i!==step);
  contactStep.hidden=step!==CONTACT;otpPanel.hidden=step!==OTP;privacyNotice.hidden=step!==CONTACT;
@@ -78,13 +95,13 @@ function validStep(){
  if(currentStep<CONTACT){
   const picked=questionSteps[currentStep].querySelector('input:checked');
   if(!picked){message('Choose one option to continue.',true);return false}
-  if(picked.hasAttribute('data-block')){message('');showEnd('Thank you for your interest',blockedText[picked.name],true);return false}
+  if(picked.hasAttribute('data-block')){note('blocked');message('');showEnd('Thank you for your interest',blockedText[picked.name],true);return false}
   return true;
  }
  return [...(currentStep===CONTACT?contactStep:otpPanel).querySelectorAll('input,select')].every(field=>field.reportValidity());
 }
 showStep(0,false);
-backButton.addEventListener('click',()=>{if(busy||complete)return;challenge='';form.elements.otp.value='';showStep(currentStep-1);message('');draft('incomplete','back')});
+backButton.addEventListener('click',()=>{if(busy||complete)return;note('back');challenge='';form.elements.otp.value='';showStep(currentStep-1);message('');draft('incomplete','back')});
 form.elements.phone.addEventListener('input',()=>{
  let digits=form.elements.phone.value.replace(/\D/g,'');
  if(digits.length>10&&digits.startsWith('91'))digits=digits.slice(2);
@@ -99,7 +116,7 @@ function finish(receipt){
  const later=attendance==='I would prefer another demo date';
  const text=later?'You asked for another demo date. We will share the next date on WhatsApp.':attendance==='Yes, please send me a reminder'?'We will send the demo details and a reminder to your WhatsApp.':'We will send the demo details to your WhatsApp.';
  showEnd(later?'Request received':'You’re Registered! 🎉',`${text} Reference: ${receipt}`,false);
- window.dataLayer=window.dataLayer||[];window.dataLayer.push({event:'form_submitted',course:'oracle_fusion_financials',form_id:'financials_demo'});
+ track('form_submitted',{event_id:'financials-'+receipt});
 }
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||complete||!formEnd.hidden||!validStep())return;
@@ -109,7 +126,7 @@ form.addEventListener('submit',async event=>{
  message(sending?(otpRequired?'Verifying and saving your request…':'Saving your request…'):'Sending your verification code…');
  try{
   if(!sending){await sendCode()}
-  else{await draftQueue;const data=payload();const result=await api('submit',{...data,challenge,otp:form.elements.otp.value});finish(result.receipt)}
+  else{await draftQueue;note('submit');const data=payload();const result=await api('submit',{...data,challenge,otp:form.elements.otp.value});finish(result.receipt)}
  }catch(error){message(error.message||'Unable to connect. Please try again.',true);if(challenge)await draft('otp_failed','otp',error.message)}
  finally{busy=false;if(!complete){submit.disabled=false;backButton.disabled=false}}
 });
@@ -134,6 +151,21 @@ if(dialog?.showModal){
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
  dialog.addEventListener('close',()=>{document.querySelector('#form-spacer')?.remove();home.replaceWith(slot);formTitle.textContent='Register for Free Demo';document.body.classList.remove('dialog-open');opener?.focus({preventScroll:true})});
 }
+
+// Count visible seconds per section and per form step for the lead's page in Bridge.
+const sections=[...document.querySelectorAll('[data-section]')];
+setInterval(()=>{
+ if(complete||document.visibilityState!=='visible')return;
+ journey.seconds++;
+ const here=dialog?.open?'popup':sections.find(el=>{const box=el.getBoundingClientRect();return box.top<=innerHeight/2&&box.bottom>innerHeight/2})?.dataset.section;
+ if(here)journey.sections[here]=(journey.sections[here]||0)+1;
+ if(started||dialog?.open)journey.steps[currentStep]=(journey.steps[currentStep]||0)+1;
+},1000);
+const scrolled=()=>{journey.scroll=Math.max(journey.scroll,Math.min(100,Math.round((scrollY+innerHeight)/document.documentElement.scrollHeight*100)))};
+addEventListener('scroll',scrolled,{passive:true});scrolled();
+document.querySelectorAll('a[data-open]').forEach(link=>link.addEventListener('click',()=>note(`cta:${link.dataset.open}:${link.closest('.m-bar')?'bar':link.closest('[data-section]')?.dataset.section||'header'}`)));
+dialog?.addEventListener('close',()=>note('popup_close'));
+document.querySelectorAll('[data-section="faq"] details').forEach((item,i)=>item.addEventListener('toggle',()=>{if(item.open)note(`faq:${i+1}`)}));
 
 // One button at a time catches the light, picked at random.
 if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
