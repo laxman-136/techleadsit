@@ -18,7 +18,7 @@ final class TLIT_CB_Team_View {
         echo '</main><footer class="team-footer">Private team workspace <span>All times shown in IST</span></footer>';
         if(self::$sync_assets) {
             require dirname(__DIR__,2).'/landing-page-leads/sync-feedback.php';
-            echo '<script src="'.esc_url(TLIT_CB_URL.'../landing-page-leads/sync-feedback.js?v=1.0.3').'" defer></script>';
+            echo '<script src="'.esc_url(TLIT_CB_URL.'../landing-page-leads/sync-feedback.js?v=1.0.4').'" defer></script>';
         }
         echo '</body></html>';
     }
@@ -113,9 +113,14 @@ final class TLIT_CB_Team_View {
         $sync=$linked?TLIT_LP_Leads::review_result($linked):array('state'=>'local','badge_status'=>'pending','crm_label'=>'Saved in Bridge','message'=>'Waiting for a counsellor review.','updated_label'=>'','telecrm_status'=>'');
         echo '<section class="team-panel team-review-panel"><div class="team-panel-head"><h2>Counsellor review</h2><span>One save</span></div><div class="team-panel-body"><p class="team-help">Contact the learner, then save the next step.</p><form method="post" action="'.esc_url($url).'" data-lp-review-form data-lp-team-review data-ajax-url="'.esc_url($url).'">';
         self::hidden('operation','review');self::hidden('csrf',$session['csrf']);
-        echo '<label for="team-reviewer">Counsellor name <span>(optional)</span></label><input id="team-reviewer" name="reviewer" maxlength="80" autocomplete="name" value="'.esc_attr($reviewer).'"><label for="team-status">Lead qualification</label><select id="team-status" name="lead_status" required>';
+        echo '<label for="team-reviewer">Counsellor name <span>(optional)</span></label><select id="team-reviewer" name="reviewer"><option value="">Select counsellor</option>';
+        $counsellors=array('Padma Teja','Ramya');
+        // Keep a name typed before this list existed, so saving does not erase it.
+        if($reviewer!==''&&!in_array($reviewer,$counsellors,true)) { $counsellors[]=$reviewer; }
+        foreach($counsellors as $name) { echo '<option value="'.esc_attr($name).'"'.selected($reviewer,$name,false).'>'.esc_html($name).'</option>'; }
+        echo '</select><label for="team-status">Lead qualification</label><select id="team-status" name="lead_status" required>';
         foreach($statuses as $value=>$label) { echo '<option value="'.esc_attr($value).'"'.selected($status,$value,false).'>'.esc_html($label).'</option>'; }
-        echo '</select><label for="team-note">Call notes</label><textarea id="team-note" name="note" rows="6" maxlength="4000" aria-describedby="lp-notes-help" placeholder="What did you discuss? What should happen next?">'.esc_textarea($note).'</textarea><p id="lp-notes-help" class="team-help">Saving sends only your call notes to TeleCRM Remarks.</p><p class="team-review-rule"><strong>New and Junk stay in Bridge.</strong> Other qualifications update this lead in TeleCRM.</p><button class="team-button" type="submit">Save review &amp; sync lead</button></form></div></section>';
+        echo '</select><label for="team-note">Call notes</label><textarea id="team-note" name="note" rows="6" maxlength="4000" aria-describedby="lp-notes-help" placeholder="What did you discuss? What should happen next?">'.esc_textarea($note).'</textarea><p id="lp-notes-help" class="team-help">Saving sends only your call notes to TeleCRM Remarks.</p><p class="team-review-rule"><strong>New and Junk stay in Bridge.</strong> Other qualifications update this lead in TeleCRM.</p><button class="team-button" type="submit">Sync to TeleCRM</button></form></div></section>';
         echo '<section class="team-panel lp-sync-panel"><div class="team-panel-head"><h2>TeleCRM sync</h2></div><div class="team-panel-body"><span class="lp-badge team-tag lp-badge--'.esc_attr($sync['badge_status']).'">'.esc_html($sync['crm_label']).'</span><p class="team-help" data-lp-sync-message>'.esc_html($sync['message']).'</p><p class="team-help" data-lp-sync-updated'.($sync['updated_label']===''?' hidden':'').'>Last update: '.esc_html($sync['updated_label']).'</p><p class="team-help" data-lp-target-status'.($sync['telecrm_status']===''?' hidden':'').'>TeleCRM status: <strong>'.esc_html($sync['telecrm_status']).'</strong></p><p class="team-help" data-lp-sync-refresh'.(in_array($sync['state'],array('sending','uncertain'),true)?'':' hidden').'><a href="'.esc_url($url).'">Refresh delivery status</a></p></div></section>';
         if (class_exists('TLIT_CB_Lead_Ops') && (!$dropoff || $linked)) {
             $ops=TLIT_CB_Lead_Ops::state(TLIT_CB_Lead_Ops::reference($grant['entity_type'],$grant['entity_id']));$members=TLIT_CB_Lead_Ops::members();

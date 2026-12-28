@@ -34,7 +34,7 @@ private_view_check(str_contains($closed,'Lead closed')&&!str_contains($closed,'n
 ob_start();TLIT_CB_Team_View::detail($grant,$row,$session,'https://example.invalid/private-lead','',false);$html=ob_get_clean();
 $dom=new DOMDocument();$dom->loadHTML('<?xml encoding="UTF-8">'.$html,LIBXML_NOERROR|LIBXML_NOWARNING);$xpath=new DOMXPath($dom);
 private_view_check($xpath->query('//form[@data-lp-team-review]//button[@type="submit"]')->length===1&&$xpath->query('//select[@name="lead_status"]/option')->length===18,'One combined private review button and all 18 qualifications.');
-private_view_check($xpath->query('//img[contains(@src,"tech-leads-it-mark.png")]')->length===1&&str_contains($html,'data-lp-sync-dialog')&&str_contains($html,'sync-feedback.js?v=1.0.3'),'Load the supplied logo and actual shared rocket feedback.');
+private_view_check($xpath->query('//img[contains(@src,"tech-leads-it-mark.png")]')->length===1&&str_contains($html,'data-lp-sync-dialog')&&str_contains($html,'sync-feedback.js?v=1.0.4'),'Load the supplied logo and actual shared rocket feedback.');
 private_view_check($xpath->query('//details[contains(@class,"team-attribution") and @open]')->length===0,'Campaign details are compact and expandable.');
 private_view_check(strpos($html,'id="team-review"')<strpos($html,'class="team-content"'),'Review comes first in the mobile document order.');
 private_view_check($xpath->query('//textarea[@name="note"]')->item(0)->textContent===$row['advisor_note'],'Notes reload without generated prefixes.');

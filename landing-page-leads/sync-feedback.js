@@ -35,7 +35,7 @@
         });
         function updateAction() {
             const held = status.value === 'new' || status.value === 'junk';
-            buttons[0].textContent = held ? 'Save review' : 'Save review & sync lead';
+            buttons[0].textContent = held ? 'Save review' : team ? 'Sync to TeleCRM' : 'Save review & sync lead';
             form.querySelector('#lp-notes-help').textContent = held ? 'Save the selected qualification and call notes together. New and Junk Lead stay in WordPress.' : team ? 'Saving sends only your call notes to TeleCRM Remarks.' : 'Save the selected qualification and call notes together. Call notes appear first in TeleCRM Remarks.';
         }
         status.addEventListener('change', updateAction);
@@ -86,7 +86,7 @@
                 target.hidden = !data.telecrm_status; target.querySelector('strong').textContent = data.telecrm_status || '';
                 const refresh = panel.querySelector('[data-lp-sync-refresh]');
                 if (refresh) refresh.hidden = data.state !== 'uncertain' && data.state !== 'sending';
-                show(data.state, data.state === 'synced' ? 'Synced to TeleCRM' : data.state === 'local' ? 'Saved in Bridge' : data.crm_label, data.message);
+                show(data.state, data.state === 'synced' ? (team ? 'Lead synced to TeleCRM' : 'Synced to TeleCRM') : data.state === 'local' ? 'Saved in Bridge' : data.crm_label, data.message);
             } catch (error) {
                 busy = false;
                 const message = 'Keep your notes here. Refresh and check the latest sync status before saving again; the update may have reached TeleCRM.';
