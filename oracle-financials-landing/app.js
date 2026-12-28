@@ -40,7 +40,7 @@ const CONTACT=questionSteps.length, OTP=CONTACT+1;
 const totalSteps=CONTACT+1+(otpRequired?1:0);
 const contactStep=document.querySelector('#contact-step'),otpPanel=document.querySelector('#otp-panel'),backButton=document.querySelector('#form-back');
 const stepLabel=document.querySelector('#step-label'),stepBar=document.querySelector('#step-bar'),stepNote=document.querySelector('#step-note');
-const formSteps=document.querySelector('#form-steps'),formEnd=document.querySelector('#form-end'),privacyNotice=document.querySelector('#draft-privacy-notice');
+const formSteps=document.querySelector('#form-steps'),formEnd=document.querySelector('#form-end');
 const blockedText={
  q_english:'This training needs you to understand and speak English, so we cannot book this demo for you.',
  q_payment:'The demo is free, but the complete course is paid, so we cannot book this demo for you.'
@@ -73,8 +73,8 @@ function showStep(step,focus=true){
  if(step>currentStep)note(step===OTP?'otp':`step:${step+1}`);
  currentStep=step;
  questionSteps.forEach((set,i)=>set.hidden=i!==step);
- contactStep.hidden=step!==CONTACT;otpPanel.hidden=step!==OTP;privacyNotice.hidden=step!==CONTACT;
- form.elements.otp.required=step===OTP;backButton.hidden=step===0;
+ contactStep.hidden=step!==CONTACT;otpPanel.hidden=step!==OTP;
+ form.elements.otp.required=step===OTP;paintOtp();backButton.hidden=step===0;
  const short=step<CONTACT?questionSteps[step].dataset.step:step===CONTACT?'Contact details':'Verify mobile';
  stepLabel.textContent=`Step ${step+1} of ${totalSteps} · ${short}`;
  stepBar.style.width=`${(step+1)/totalSteps*100}%`;
@@ -101,12 +101,12 @@ function validStep(){
  return [...(currentStep===CONTACT?contactStep:otpPanel).querySelectorAll('input,select')].every(field=>field.reportValidity());
 }
 showStep(0,false);
-backButton.addEventListener('click',()=>{if(busy||complete)return;note('back');challenge='';form.elements.otp.value='';showStep(currentStep-1);message('');draft('incomplete','back')});
+backButton.addEventListener('click',()=>{if(busy||complete)return;note('back');challenge='';form.elements.otp.value='';paintOtp();showStep(currentStep-1);message('');draft('incomplete','back')});
 form.elements.phone.addEventListener('input',()=>{
  let digits=form.elements.phone.value.replace(/\D/g,'');
  if(digits.length>10&&digits.startsWith('91'))digits=digits.slice(2);
  form.elements.phone.value=digits.slice(0,10);
- challenge='';form.elements.otp.value='';
+ challenge='';form.elements.otp.value='';paintOtp();
 });
 form.elements.phone.removeAttribute('maxlength');
 async function sendCode(){const p=payload();await draft();const r=await api('otp',{name:p.name,phone:p.phone,intent:'general'});challenge=r.challenge;cooldownUntil=Date.now()+30000;showStep(OTP);message('We sent a four-digit code to your mobile. Enter it to confirm your request.');await draft('otp_pending','otp')}
@@ -115,9 +115,14 @@ function finish(receipt){
  complete=true;message('');
  const later=attendance==='I would prefer another demo date';
  const text=later?'You asked for another demo date. We will share the next date on WhatsApp.':attendance==='Yes, please send me a reminder'?'We will send the demo details and a reminder to your WhatsApp.':'We will send the demo details to your WhatsApp.';
- showEnd(later?'Request received':'You’re Registered! 🎉',`${text} Reference: ${receipt}`,false);
+ showEnd(later?'Request received':'You’re Registered! 🎉',text,false);
  track('form_submitted',{event_id:'financials-'+receipt});
 }
+// Four boxes mirror one real input, so SMS autofill, paste and backspace keep working.
+function paintOtp(){const code=form.elements.otp.value;document.querySelectorAll('.otp-boxes span').forEach((box,i)=>{box.textContent=code[i]||'';box.classList.toggle('next',i===Math.min(code.length,3))})}
+form.elements.otp.addEventListener('input',event=>{event.target.value=event.target.value.replace(/\D/g,'').slice(0,4);paintOtp()});
+form.elements.otp.addEventListener('focus',paintOtp);
+paintOtp();
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||complete||!formEnd.hidden||!validStep())return;
  if(currentStep<CONTACT){showStep(currentStep+1);message('');return}
