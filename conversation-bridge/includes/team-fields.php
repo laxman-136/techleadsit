@@ -12,7 +12,7 @@ trait TLIT_CB_Team_Fields {
         $consumed=array('preferred_language','brochure_name','brochure_requested','student_status','start_timeline','main_question','preferred_call_time','phone_verification','goal','status','timeline','question');
         if(!$chat&&$variant==='oracle_financials') {
             $fields=array_merge($fields,tlit_financials_bant_fields($details));
-            $consumed=array_merge($consumed,array('bant_need','bant_timeline','bant_budget','bant_authority'));
+            $consumed=array_merge($consumed,array('bant_need','bant_timeline','bant_budget','bant_authority','fin_english','fin_investment','fin_attendance','fin_state'));
         }
         if(!$chat&&$variant==='oracle_scm') {
             $fields=array_merge($fields,TLIT_LP_Leads::scm_fields($details));
