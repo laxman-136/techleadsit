@@ -17,4 +17,6 @@ require __DIR__ . '/../landing-page-leads/journey.php';
 $j = tlit_journey_clean(array('device'=>'Mobile','seconds'=>90,'scroll'=>140,'sections'=>array('faq'=>5,'x'=>9),'steps'=>array(4,'6'),'events'=>array(array(1,'cta:call:bar'),array(2,'<script>'),array(3,'submit')),'name'=>'private'));
 check($j['scroll']===100 && $j['sections']===array('faq'=>5) && count($j['events'])===2 && !isset($j['name']), 'behaviour data is limited to known timings and codes');
 check(tlit_journey_clean('x')===null, 'no behaviour data is fine');
+$f = tlit_journey_clean(array('events'=>array(array(1,'faq:10'),array(2,'faq:11'))));
+check($f['events']===array(array(1,'faq:10')), 'all ten FAQs are recorded');
 echo "PASS: Financials registration questions.\n";
