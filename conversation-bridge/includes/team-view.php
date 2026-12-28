@@ -3,14 +3,16 @@
 if (!defined('ABSPATH')) { exit; }
 
 require_once __DIR__.'/team-fields.php';
+require_once __DIR__.'/team-journey.php';
 final class TLIT_CB_Team_View {
     use TLIT_CB_Team_Fields;
+    use TLIT_CB_Team_Journey;
     private static $sync_assets=false;
     private static function start($title,$sync=false) {
         self::$sync_assets=$sync;
         echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>'.esc_html($title).' · Tech Leads IT</title>';
         if($sync) { echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'../landing-page-leads/sync-feedback.css?v=1.0.0').'">'; }
-        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/team.css?v=3').'"></head><body class="team-page lp-workspace"><header class="team-brand"><img class="team-brand-mark" src="'.esc_url(TLIT_CB_URL.'assets/tech-leads-it-mark.png').'" alt="" width="44" height="44"><strong>Tech Leads IT</strong><span>Conversation Bridge</span></header><main class="team-main">';
+        echo '<link rel="stylesheet" href="'.esc_url(TLIT_CB_URL.'assets/team.css?v=4').'"></head><body class="team-page lp-workspace"><header class="team-brand"><img class="team-brand-mark" src="'.esc_url(TLIT_CB_URL.'assets/tech-leads-it-mark.png').'" alt="" width="44" height="44"><strong>Tech Leads IT</strong><span>Conversation Bridge</span></header><main class="team-main">';
     }
     private static function end() {
         echo '</main><footer class="team-footer">Private team workspace <span>All times shown in IST</span></footer>';
@@ -81,10 +83,16 @@ final class TLIT_CB_Team_View {
         if (!empty($row['email'])) { echo '<a href="' . esc_url('mailto:' . $row['email']) . '">' . esc_html($row['email']) . '</a>'; }
         echo '<span class="team-tag" data-lp-current-qualification>' . esc_html($statuses[$status] ?? 'New') . '</span></div><nav class="team-mobile-nav" aria-label="Lead sections"><a href="#team-review">Review &amp; sync</a><a href="#team-context">Learner details</a></nav><div class="team-layout">';
         ob_start();
-        echo '<div class="team-content" id="team-context"><section class="team-panel"><div class="team-panel-head"><h2>Learner context</h2><span>' . esc_html(strtoupper($variant)) . '</span></div><div class="team-panel-body"><div class="team-goal"><p class="team-eyebrow">LEARNING GOAL</p><h3>' . esc_html($goal ?: 'More context needed to identify a learning goal.') . '</h3>';
+        echo '<div class="team-content" id="team-context">';
+        $answers=(!$chat&&$variant==='oracle_financials')?self::form_answers($row,$data):null;
+        if($answers!==null) { self::form_panel($row,$answers);self::journey_panel($data['journey']??null); }
+        echo '<section class="team-panel"><div class="team-panel-head"><h2>Learner context</h2><span>' . esc_html(strtoupper($variant)) . '</span></div><div class="team-panel-body"><div class="team-goal"><p class="team-eyebrow">LEARNING GOAL</p><h3>' . esc_html($goal ?: 'More context needed to identify a learning goal.') . '</h3>';
         if (!empty($analysis['evidence'])) { echo '<p>Based on: “' . esc_html($analysis['evidence']) . '”</p>'; }
         echo '</div>';
-        self::fields(self::learner_fields($row,$data,$chat,$variant));
+        $context=self::learner_fields($row,$data,$chat,$variant);
+        // Already shown, question by question, under Form answers.
+        if($answers!==null) { unset($context['Current profile'],$context['Demo attendance'],$context['Course investment'],$context['English'],$context['State']); }
+        self::fields($context);
         echo '</div></section>';
         if ($chat) {
             $messages = TLIT_CB_Store::messages((int) $grant['entity_id']); $failed = TLIT_CB_Store::read_error();
