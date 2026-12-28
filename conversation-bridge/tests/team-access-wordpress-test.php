@@ -87,7 +87,7 @@ try {
     ob_start(); TLIT_CB_Team_View::reopen($invite['url'],'Session expired.'); $gate = ob_get_clean();
     team_check(!str_contains($gate,'Team QA first')&&!str_contains($gate,'team-'.$run)&&!str_contains($gate,'name="pin"'), 'session-expiry page offers reopening without exposing contact data or asking for a PIN');
     ob_start(); TLIT_CB_Team_View::detail($grant, (array) TLIT_LP_Leads::get($first), $session, $invite['url'], '', false); $view = ob_get_clean();
-    team_check(str_contains($view, 'Grow my business') && str_contains($view, 'Save review &amp; sync lead') && !str_contains($view, 'Team QA other') && !str_contains($view, 'wp-admin'), 'unlocked page includes context and review but no other leads, settings or admin links');
+    team_check(str_contains($view, 'Grow my business') && str_contains($view, 'Sync to TeleCRM') && !str_contains($view, 'Team QA other') && !str_contains($view, 'wp-admin'), 'unlocked page includes context and review but no other leads, settings or admin links');
     $event = array('session' => substr(hash('sha256', 'team-' . $run), 0, 48), 'event_id' => 'team-qa', 'course' => 'digital_marketing', 'source_url' => home_url('/ai-powered-digital-marketing-course/'), 'contact' => array('name' => 'Chat QA ' . $run, 'phone' => '+447700900123'), 'language' => 'English', 'stage' => 'question', 'messages' => array(array('role' => 'visitor', 'type' => 'question', 'content' => 'I want to get a digital marketing job.')));
     $cid = TLIT_CB_Store::capture($event); $chats[] = $cid;
     $chat_invite = TLIT_CB_Team_Access::issue('CB-' . $cid); $cg = TLIT_CB_Team_Access::find(team_token($chat_invite));

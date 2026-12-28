@@ -13,4 +13,5 @@ if(getenv('TEAM_PREVIEW')) { file_put_contents(getenv('TEAM_PREVIEW'),$page); }
 unset($data['journey']);$row['payload']=json_encode($data);
 ob_start();TLIT_CB_Team_View::detail($grant,$row,$session,'https://example.invalid/private-lead','',false);$page=ob_get_clean();
 private_view_check(str_contains($page,'Nothing was recorded for this lead.'),'Earlier leads say so.');
+private_view_check(str_contains($page,'<option value="Padma Teja"')&&str_contains($page,'<option value="Ramya"')&&str_contains($page,'>Sync to TeleCRM</button>'),'Counsellor dropdown and sync button.');
 echo "PASS: Financials answers and behaviour on the private lead page.\n";
