@@ -18,6 +18,7 @@ input[type=text],input[type=email],input[type=tel]{height:46px;border:1px solid 
 .qg{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .qg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .qg legend{font-weight:600;font-size:14px;line-height:1.5;margin-bottom:10px;padding:0}
+.qg legend{box-sizing:border-box;width:100%;background:#e8f4fc;border-left:4px solid #0076be;border-radius:8px;padding:11px 12px;color:#003a5d;font-weight:700;font-size:16px}
 .qg .opt{min-height:48px}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;text-align:left}
 .fld input,.fld select{font-size:16px;font-weight:400}
