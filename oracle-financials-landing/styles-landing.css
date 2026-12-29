@@ -18,7 +18,7 @@ input[type=text],input[type=email],input[type=tel]{height:46px;border:1px solid 
 .qg{border:0;padding:0;margin:0;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .qg.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .qg legend{font-weight:600;font-size:14px;line-height:1.5;margin-bottom:10px;padding:0}
-.qg legend{box-sizing:border-box;width:100%;background:#e8f4fc;border-left:4px solid #0076be;border-radius:8px;padding:11px 12px;color:#003a5d;font-weight:700;font-size:16px}
+.qg legend{box-sizing:border-box;width:100%;background:#e8f4fc;border-left:3px solid #0076be;border-radius:6px;padding:6px 10px;color:#003a5d;font-weight:600;font-size:14px}
 .qg .opt{min-height:48px}
 .fld{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;text-align:left}
 .fld input,.fld select{font-size:16px;font-weight:400}
@@ -38,12 +38,12 @@ input[type=text],input[type=email],input[type=tel]{height:46px;border:1px solid 
 .pop-head{padding:22px 26px;border-bottom:1px solid #e1e5ea}
 .pop-head h2{font-size:26px;line-height:1.35;font-weight:700;color:#16191d;margin:0}
 #dialog-slot .qg{gap:13px 12px}
-#dialog-slot .qg legend{font-size:17px;margin-bottom:22px}
+#dialog-slot .qg legend{font-size:15px;margin-bottom:16px}
 #dialog-slot .opt{min-height:54px;border-radius:12px;border-color:#e1e5ea;font-size:16px;padding:12px 18px;gap:10px}
 #dialog-slot .opt input{width:20px;height:20px}
 #dialog-slot .opt:has(input:checked){border-color:#0076be}
-#dialog-slot .actions{margin:4px -20px 0;padding:20px 20px 2px;border-top:1px solid #e1e5ea}
-#dialog-slot .actions button{height:60px!important;border-radius:12px!important;font-size:19px!important}
+#dialog-slot .actions{margin:4px -20px 0;padding:14px 20px 0;border-top:1px solid #e1e5ea}
+#dialog-slot .actions button{height:46px!important;border-radius:10px!important;font-size:15px!important}
 #dialog-slot .note.q{display:none}
 @media (max-width:600px){
 .pop-box{padding:68px 12px 16px;gap:20px;min-height:0}
@@ -51,7 +51,7 @@ input[type=text],input[type=email],input[type=tel]{height:46px;border:1px solid 
 .pop-h{font-size:26px}.pop-sub{font-size:19px}.pop-line{font-size:14px}.pop-green{font-size:16px}
 .pop{flex-basis:100%}
 .pop-head{padding:16px 18px}.pop-head h2{font-size:20px}
-#dialog-slot .qg legend{font-size:15px;margin-bottom:14px}
+#dialog-slot .qg legend{font-size:14px;margin-bottom:12px}
 #dialog-slot .opt{font-size:14px;padding:10px 12px}
 }
 .cert-card{background:#f6f7f9;border-radius:20px;padding:40px 40px 40px 56px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
@@ -161,7 +161,7 @@ body{margin:0;background:#fff}
 .consent input{width:18px;height:18px;flex:none;accent-color:#0076be}
 #form-status{margin:0;font-size:13px;font-weight:600;color:#003a5d}#form-status:empty{display:none}#form-status.error{color:#c62828}
 .actions{display:flex;gap:10px}
-.actions button{height:54px;border-radius:10px;font:inherit;font-weight:700;font-size:16px;cursor:pointer}
+.actions button{height:46px;border-radius:10px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
 .actions [type=submit]{flex:1;border:0;background:#0076be;color:#fff}
 .actions [type=submit]:disabled{opacity:.6;cursor:default}
 #form-back{padding:0 18px;border:1px solid #c9cfd9;background:#fff;color:#16191d;font-weight:600}
@@ -179,7 +179,7 @@ body.dialog-open{overflow:hidden}
 #dialog-slot .card-head{background:#fff;padding:22px 26px;border-color:#e1e5ea}
 #dialog-slot .card-head h2{font-size:26px;color:#16191d}
 #dialog-slot #step-label{display:none}
-#dialog-slot .actions{margin:4px -20px 0;padding:20px 20px 0;border-top:1px solid #e1e5ea}
+#dialog-slot .actions{margin:4px -20px 0;padding:14px 20px 0;border-top:1px solid #e1e5ea}
 @media (max-width:600px){#dialog-slot{flex-basis:100%}#dialog-slot .card-head{padding:16px 18px}#dialog-slot .card-head h2{font-size:20px}}
 @container (max-width:600px){.demo-date.on-card{display:none}}
 @media (max-width:600px){#dialog-slot .actions{position:sticky;bottom:0;background:#fff;z-index:1;padding-bottom:12px}}
