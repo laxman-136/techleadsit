@@ -69,6 +69,26 @@
   /* ---------- Routing: where does Buy Now go? ---------- */
   const DIALS = [["+91","IN"],["+1","US/CA"],["+44","UK"],["+971","UAE"],["+966","SA"],["+974","QA"],["+965","KW"],["+968","OM"],["+973","BH"],["+65","SG"],["+61","AU"],["+64","NZ"],["+49","DE"],["+33","FR"],["+31","NL"],["+353","IE"],["+60","MY"],["+81","JP"],["+852","HK"],["+977","NP"],["+94","LK"],["+880","BD"],["+27","ZA"],["+234","NG"],["+254","KE"]];
   const isIndia = dial => dial === "+91";
+  /* Note shown before payment: OK is the only button, and OK continues. Esc goes back without paying. */
+  function accessNote(proceed) {
+    let box = document.getElementById("access-note");
+    if (!box) {
+      box = document.createElement("dialog");
+      box.id = "access-note";
+      box.setAttribute("aria-labelledby", "access-note-title");
+      box.innerHTML = `<h2 id="access-note-title">Important note on your access</h2>
+        <p>Your Fusion instance and profile access are issued only to you, the registered learner. They may be used only by the authorised person who has been given the access.</p>
+        <p>Please do not share your login details, instance or profile with anyone else.</p>
+        <p>If we notice any suspicious activity, such as use by more than one person or sharing of the instance, Tech Leads IT reserves the right to take appropriate action, including suspending or withdrawing the access.</p>
+        <p class="an-accept">By selecting OK, you confirm that you have read and accepted this note.</p>
+        <button class="btn btn-green btn-lg btn-block" type="button" autofocus>OK</button>`;
+      document.body.appendChild(box);
+    }
+    if (typeof box.showModal !== "function") { window.alert(box.textContent.replace(/\s*OK\s*$/, "").replace(/\n\s+/g, "\n\n")); proceed(); return; }
+    $("button", box).onclick = () => { box.close(); ev("access_note_accepted", {}); proceed(); };
+    box.showModal();
+  }
+
   function routeFor(courseKey, planKey, dial) {
     const c = SALE.courses[courseKey];
     if (!c || c.enquiryOnly) return null;
@@ -277,12 +297,16 @@
       const upg = $("input[name=upgrade]", f); if (upg) upg.addEventListener("change", e => { S.plan = e.target.checked ? "premium" : "essential"; record("plan_selected", S.plan); paint(); const rr = routeFor(S.course, S.plan, S.dial); ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: rr.coupon || "", source: "upgrade_toggle" }); });
       f.addEventListener("submit", e => {
         e.preventDefault();
-        const r = routeFor(S.course, S.plan, S.dial);
-        const btn = $("[data-pay-btn]", f); btn.disabled = true; btn.textContent = "Opening secure payment…";
-        record("checkout_clicked", S.plan);
-        ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: r.coupon || "", source: "continue" });
-        emit("checkout", { mode: S.mode, name: S.name, phone: S.dial + S.phone, email: S.email, course: S.course, courseName: SALE.courses[S.course].name, plan: S.plan, coupon: r.coupon, region: r.region, paymentUrl: r.url });
-        (r.coupon ? copyText(r.coupon).then(ok => { ev("coupon_copied", { course: S.course, plan: S.plan, coupon: r.coupon, ok: !!ok, method: "auto" }); }) : Promise.resolve()).finally(() => setTimeout(() => location.assign(r.url), 350));
+        const btn = $("[data-pay-btn]", f);
+        ev("access_note_view", { course: S.course, plan: S.plan });
+        accessNote(() => {
+          const r = routeFor(S.course, S.plan, S.dial);
+          btn.disabled = true; btn.textContent = "Opening secure payment…";
+          record("checkout_clicked", S.plan);
+          ev("plan_selected", { course: S.course, plan: S.plan, price: SALE.plans[S.plan].price, coupon: r.coupon || "", source: "continue" });
+          emit("checkout", { mode: S.mode, name: S.name, phone: S.dial + S.phone, email: S.email, course: S.course, courseName: SALE.courses[S.course].name, plan: S.plan, coupon: r.coupon, region: r.region, paymentUrl: r.url });
+          (r.coupon ? copyText(r.coupon).then(ok => { ev("coupon_copied", { course: S.course, plan: S.plan, coupon: r.coupon, ok: !!ok, method: "auto" }); }) : Promise.resolve()).finally(() => setTimeout(() => location.assign(r.url), 350));
+        });
       });
       $("[data-decide]", f).addEventListener("click", () => { record("decide_later"); emit("enquiry", { mode: "enquire", course: S.course, plan: S.plan }); S.step = 3; render(); });
       $("[data-back]", f).addEventListener("click", () => { record("details_reopened"); S.step = 1; render(); });
