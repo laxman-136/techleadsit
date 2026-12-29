@@ -88,7 +88,7 @@ final class TLIT_LP_Admin {
         echo '</div>';
     }
     private static function refused() {
-        $rows = get_option(TLIT_LP_Leads::REFUSED_OPTION, []);
+        $rows = get_option('tlit_sale_refused', []);
         if (!is_array($rows) || !$rows) { return; }
         echo '<details class="lp-panel"><summary><strong>Refused submissions ('.count($rows).')</strong> — people who tried to submit but were not saved. Call them if they have no lead below.</summary><div class="lp-table-scroll"><table class="lp-table"><thead><tr><th>Name</th><th>Phone</th><th>Course</th><th>Why it was refused</th><th>Tried (IST)</th></tr></thead><tbody>';
         foreach ($rows as $row) {

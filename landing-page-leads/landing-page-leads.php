@@ -18,7 +18,6 @@ require_once __DIR__.'/financials-bant.php';
 require_once __DIR__.'/dropoff-review.php';
 final class TLIT_LP_Leads {
     use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP, TLIT_LP_Dropoff_Review, TLIT_LP_Sale_Journey;
-    const REFUSED_OPTION = 'tlit_sale_refused';
     const VERSION = '0.5.5';
     const OPTION = 'tlit_lp_integration';
     static function table() { global $wpdb; return $wpdb->prefix.'tlit_landing_leads'; }
