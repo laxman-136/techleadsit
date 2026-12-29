@@ -22,7 +22,7 @@ require_once __DIR__.'/oracle-fusion-technical-oic-live-demo/route.php';
 // Meta Pixel is managed by the existing GTM container; never initialise it twice here.
 function techleadsit_with_tracking($html) {
     if (stripos($html, '<head') !== false && strpos($html, 'lead-attribution.js?v=1') === false) {
-        $src=plugin_dir_url(__FILE__).'lead-attribution.js?v=1';
+        $src=plugin_dir_url(__FILE__).'lead-attribution.js?v=1.1';
         $html=preg_replace('~(<head\b[^>]*>)~i','$1<script src="'.esc_url($src).'"></script>',$html,1);
     }
     if (stripos($html, '<head') === false || strpos($html, 'googletagmanager.com/gtm.js') !== false) return $html;
@@ -1511,6 +1511,9 @@ function techleadsit_handle_crm_lead(WP_REST_Request $request) {
         )
     );
 
+    // Keep a copy in Conversation Bridge before calling TeleCRM, so a CRM error cannot lose the enquiry.
+    $bridge_id = techleadsit_save_in_bridge((array) $params, $name, $phone, $email, $landing_page, $scm_year ?? '');
+
     // Call TeleCRM API securely via WordPress HTTP API
     $response = wp_remote_post($telecrm_api_url, array(
         'headers'     => array(
@@ -1532,6 +1535,8 @@ function techleadsit_handle_crm_lead(WP_REST_Request $request) {
         return new WP_REST_Response(array('success' => false, 'message' => 'CRM rejected request: ' . $body), $response_code);
     }
 
+    if ($bridge_id) { techleadsit_mark_bridge_sent($bridge_id); }
+
     // Success! Consume the verification transients so they cannot be reused for multiple submissions
     if (!empty($clean_phone)) {
         delete_transient('techleads_verified_' . md5($clean_phone));
@@ -1541,6 +1546,42 @@ function techleadsit_handle_crm_lead(WP_REST_Request $request) {
     }
 
     return new WP_REST_Response(array('success' => true, 'message' => 'Lead successfully saved and routed.'), 200);
+}
+
+// Older landing pages post to TeleCRM directly. This adds the same enquiry to Conversation Bridge.
+// The 'website_form' source sends no WhatsApp message and no Teams alert.
+function techleadsit_save_in_bridge(array $params, $name, $phone, $email, $landing_page, $course) {
+    if (!class_exists('TLIT_LP_Leads')) { return 0; }
+    try {
+        $page = is_string($landing_page) && $landing_page !== '' ? $landing_page : (string) ($params['landing_page'] ?? '');
+        $path = strtolower(trim((string) parse_url($page, PHP_URL_PATH), '/'));
+        $hint = strtolower((string) $course . ' ' . $path);
+        $variant = preg_match('/hcm|mb-hr-to/', $hint) ? 'oracle_hcm' : (str_contains($hint, 'scm') ? 'oracle_scm' : '');
+        $number = str_starts_with($phone, '+') ? $phone : '+91' . $phone;
+        $result = TLIT_LP_Leads::ingest([
+            // The same enquiry sent again (for example after a CRM error) stays one lead.
+            'request_id' => 'web-' . md5(implode('|', [$number, strtolower((string) $email), $name, $path, gmdate('Y-m-d')])),
+            'name' => $name, 'phone' => $number, 'email' => $email, 'page_variant' => $variant,
+            'submission_url' => $page !== '' ? $page : home_url('/'),
+            'tracking' => TLIT_Attribution::normalize($params),
+            'details' => ['course_of_interest' => (string) $course, 'form_location' => $path],
+        ], ['source' => 'website_form', 'otp_verified' => false]);
+        if (is_wp_error($result)) {
+            error_log('Tech Leads IT: website lead not saved in Bridge: ' . $result->get_error_message());
+            return 0;
+        }
+        return (int) $result['lead_id'];
+    } catch (Throwable $error) {
+        error_log('Tech Leads IT: website lead not saved in Bridge: ' . $error->getMessage());
+        return 0;
+    }
+}
+
+function techleadsit_mark_bridge_sent($lead_id) {
+    global $wpdb;
+    $wpdb->update(TLIT_LP_Leads::table(),
+        ['crm_status' => 'sent', 'crm_message' => 'Sent to TeleCRM by the website form.', 'crm_updated' => current_time('mysql', true)],
+        ['id' => (int) $lead_id, 'crm_status' => 'pending']);
 }
 
 // ==========================================================================

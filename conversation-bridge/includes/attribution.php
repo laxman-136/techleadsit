@@ -8,7 +8,7 @@ final class TLIT_Attribution {
     public static function normalize($input) {
         $input = is_array($input) ? $input : array();
         $raw = array_merge($input, is_array($input['tracking'] ?? null) ? $input['tracking'] : array());
-        $aliases = array('gaclientid'=>'ga_client_id','sessionid'=>'session_id','landingpage'=>'landing_page','utmsource'=>'utm_source','utmmedium'=>'utm_medium','utmcampaign'=>'utm_campaign','utmadgroup'=>'utm_adgroup','utmterm'=>'utm_term','utmcontent'=>'utm_content','ad_set_name'=>'adset_name','adset'=>'adset_name');
+        $aliases = array('gaclientid'=>'ga_client_id','sessionid'=>'session_id','landingpage'=>'landing_page','utmsource'=>'utm_source','utmmedium'=>'utm_medium','utmcampaign'=>'utm_campaign','utmadgroup'=>'utm_adgroup','utmterm'=>'utm_term','utmcontent'=>'utm_content','ad_set_name'=>'adset_name','adset'=>'adset_name','utm_adset'=>'adset_name','utm_ad'=>'ad_name');
         foreach ($aliases as $alias=>$key) { if (empty($raw[$key]) && isset($raw[$alias])) { $raw[$key]=$raw[$alias]; } }
         $out = array();
         foreach (self::keys() as $key) {

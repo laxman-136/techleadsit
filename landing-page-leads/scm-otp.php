@@ -49,7 +49,26 @@ trait TLIT_LP_SCM_OTP {
     }
 
     static function scm_sale_registration($request) {
-        return self::scm_sale_capture(self::body($request), false);
+        $form = self::body($request);
+        $result = self::scm_sale_capture($form, false);
+        if (is_wp_error($result)) {
+            // Logging must never replace the message the visitor sees.
+            try { self::record_refused($form, $result); } catch (Throwable $error) { error_log('Tech Leads IT: refused submission not logged.'); }
+        }
+        return $result;
+    }
+
+    // A refused submission is still a person asking to be contacted. Keep the latest 50 for follow-up.
+    private static function record_refused(array $form, $error) {
+        if (($form['consent'] ?? null) !== true || ($form['website'] ?? '') !== '') { return; }
+        $phone = preg_replace('/[^0-9+]/', '', self::clean($form['phone'] ?? '', 30));
+        if (strlen($phone) < 7) { return; }
+        $rows = get_option('tlit_sale_refused', []);
+        $rows = is_array($rows) ? $rows : [];
+        $rows = array_values(array_filter($rows, static fn($row) => ($row['phone'] ?? '') !== $phone));
+        array_unshift($rows, ['at' => gmdate('Y-m-d H:i:s'), 'name' => self::clean($form['name'] ?? '', 80), 'phone' => $phone,
+            'course' => self::clean($form['course'] ?? '', 40), 'reason' => self::clean($error->get_error_message(), 200)]);
+        update_option('tlit_sale_refused', array_slice($rows, 0, 50), false);
     }
 
     static function scm_sale_checkout($request) {

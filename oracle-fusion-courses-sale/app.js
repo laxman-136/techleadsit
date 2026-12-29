@@ -222,7 +222,8 @@
       $$(".field", f).forEach(fld => setErr(fld, errors[fld.dataset.f] || ""));
       const first = Object.keys(errors)[0];
       if (first) { $(`[data-f="${first}"] input,[data-f="${first}"] select`, f).focus(); return; }
-      Object.assign(S, v, { phone: digits });
+      // Overseas numbers are often typed with a trunk 0, which the server rejects after the country code.
+      Object.assign(S, v, { phone: isIndia(v.dial) ? digits : digits.replace(/^0+/, "") });
       const proceed = () => {
         emit("lead", { mode: S.mode, name: S.name, phone: S.dial + S.phone, email: S.email, course: S.course, courseName: SALE.courses[S.course].name, receipt: S.receipt || "" });
         if (SALE.courses[S.course].enquiryOnly || !saleOpen()) { S.step = 3; return render(); }
@@ -231,7 +232,11 @@
       // On WordPress the page injects window.tlitScmSale. The lead is saved in the
       // Conversation Bridge first, and the next step opens only after it is stored.
       const cfg = window.tlitScmSale;
-      if (!cfg || !cfg.submit || S.receipt) return proceed();
+      // Save again whenever the details or course changed since the last saved lead.
+      const key = JSON.stringify([S.name, S.dial, S.phone, S.email, S.course]);
+      if (!cfg || !cfg.submit || (S.receipt && S.savedKey === key)) return proceed();
+      // A request ID belongs to one set of details; the server refuses a reused ID with different ones.
+      if (S.sentKey !== key) { S.sentKey = key; S.rid = ""; }
       const btn = $("button[type=submit]", f), errEl = $(".save-err", f), label = btn.innerHTML;
       if (btn.disabled) return;
       btn.disabled = true; btn.textContent = "Saving your details…"; errEl.textContent = "";
@@ -251,7 +256,10 @@
           if (!res.ok) { btn.disabled = false; btn.innerHTML = label; errEl.textContent = (res.j && res.j.message) || "We could not save your details. Please try again."; return; }
           S.receipt = res.j.receipt;
           S.journeyToken = res.j.journeyToken;
-          trackConfirmedLead(S.receipt, source, submittedCourse);
+          S.savedKey = key;
+          // Count one ad conversion per phone number, not one per correction or course change.
+          if (S.savedPhone !== S.dial + S.phone) trackConfirmedLead(S.receipt, source, submittedCourse);
+          S.savedPhone = S.dial + S.phone;
           record("details_saved");
           proceed();
         })

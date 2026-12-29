@@ -84,8 +84,17 @@ final class TLIT_LP_Admin {
                 echo '</div>';
             }
         } elseif ($id) { self::detail($id, $lead, $section); }
-        else { self::inbox($section); }
+        else { if ($self_paced) { self::refused(); } self::inbox($section); }
         echo '</div>';
+    }
+    private static function refused() {
+        $rows = get_option('tlit_sale_refused', []);
+        if (!is_array($rows) || !$rows) { return; }
+        echo '<details class="lp-panel"><summary><strong>Refused submissions ('.count($rows).')</strong> — people who tried to submit but were not saved. Call them if they have no lead below.</summary><div class="lp-table-scroll"><table class="lp-table"><thead><tr><th>Name</th><th>Phone</th><th>Course</th><th>Why it was refused</th><th>Tried (IST)</th></tr></thead><tbody>';
+        foreach ($rows as $row) {
+            echo '<tr><td>'.esc_html($row['name'] ?? '').'</td><td>'.esc_html($row['phone'] ?? '').'</td><td>'.esc_html($row['course'] ?? '').'</td><td>'.esc_html($row['reason'] ?? '').'</td><td>'.esc_html(self::date($row['at'] ?? '')).'</td></tr>';
+        }
+        echo '</tbody></table></div></details>';
     }
     private static function inbox($section) {
         $self_paced = !empty($section);
@@ -218,6 +227,7 @@ final class TLIT_LP_Admin {
         if ($host && strtolower($host) !== strtolower((string)wp_parse_url(home_url(), PHP_URL_HOST))) {
             return 'Referral from '.$host;
         }
+        if ($tracking['fbc']) { return 'Earlier Meta ad click'; }
         return 'Direct or untracked';
     }
     public static function sale_journey_steps(array $lead) {

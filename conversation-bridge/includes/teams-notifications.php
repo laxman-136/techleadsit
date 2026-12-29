@@ -132,6 +132,8 @@ final class TLIT_Teams_Notifications {
     }
     /** Self-paced leads follow their own switch. Every other form lead follows the Forms switch. */
     private static function row_allowed($row) {
+        // Copies of older-page enquiries are stored for follow-up only.
+        if(($row->source??'')==='website_form') { return false; }
         $o=self::options();
         return TLIT_CB_Self_Paced::matches($row)?!empty($o['self_paced']):!empty($o['forms']);
     }

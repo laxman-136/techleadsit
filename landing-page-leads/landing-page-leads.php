@@ -149,7 +149,7 @@ final class TLIT_LP_Leads {
             set_transient($key,$count+1,$seconds);return true;
         } finally { delete_option($lock); }
     }
-    static function labels() { return ['general'=>'General form','popup'=>'Popup form','brochure'=>'Brochure form','chatbot_brochure'=>'Chatbot brochure','chatbot'=>'Chatbot conversation']; }
+    static function labels() { return ['general'=>'General form','popup'=>'Popup form','brochure'=>'Brochure form','chatbot_brochure'=>'Chatbot brochure','chatbot'=>'Chatbot conversation','website_form'=>'Website form (older page)']; }
     static function draft_statuses() { return ['incomplete'=>'Incomplete form','otp_pending'=>'OTP pending','otp_failed'=>'OTP failed / expired','verified'=>'Verified lead']; }
     static function statuses() {
         // Keep saved keys stable while displaying the account's exact TeleCRM labels.
@@ -333,7 +333,7 @@ final class TLIT_LP_Leads {
         $name=self::clean($p['name']??'',80);$phone=self::canonical_phone($p['phone']??'');
         $email=is_string($p['email']??null)?sanitize_email($p['email']):'';
         $source=$context['source']??($p['intent']??'');
-        $optional_email=$source==='chatbot'&&$email==='';
+        $optional_email=in_array($source,['chatbot','website_form'],true)&&$email==='';
         if(!preg_match('/^[A-Za-z0-9_.:-]{8,80}$/D',$id)||strlen($name)<2||!$phone||(!$optional_email&&!is_email($email))||strlen($email)>254||!isset(self::labels()[$source])) { return self::error('Please check the lead contact details.'); }
         $tracking=TLIT_Attribution::normalize($p);
         foreach(['landing_page','referrer'] as $key) { $tracking[$key]=self::url($tracking[$key])?:($key==='referrer'?'direct':''); }

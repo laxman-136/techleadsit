@@ -8,7 +8,7 @@
     <title><?php echo esc_html($title); ?> | Tech Leads IT Checkout</title>
     <link rel="stylesheet" href="<?php echo esc_url(plugin_dir_url(__FILE__).'checkout.css?v=2'); ?>">
     <?php if ($prices) : ?>
-        <script src="<?php echo esc_url(plugin_dir_url(dirname(__DIR__).'/techleadsit.php').'lead-attribution.js?v=1'); ?>"></script>
+        <script src="<?php echo esc_url(plugin_dir_url(dirname(__DIR__).'/techleadsit.php').'lead-attribution.js?v=1.1'); ?>"></script>
     <?php endif; ?>
 </head>
 <body>
