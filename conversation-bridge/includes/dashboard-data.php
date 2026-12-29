@@ -9,7 +9,7 @@ final class TLIT_CB_Dashboard_Data {
         $utm = self::json($tracking, '$.utm_source');
         $medium = self::json($tracking, '$.utm_medium');
         $referrer = self::json($tracking, '$.referrer');
-        return "CASE WHEN ".self::json($tracking,'$.gclid')."<>'' OR ".self::json($tracking,'$.gbraid')."<>'' OR ".self::json($tracking,'$.wbraid')."<>'' OR (LOCATE('google',LOWER($utm))>0 AND LOWER($medium) IN ('cpc','ppc','paid','paid_search')) THEN 'google_ads' WHEN ".self::json($tracking,'$.fbclid')."<>'' OR LOWER($utm) IN ('facebook','fb','instagram','ig','meta') THEN 'meta' WHEN LOWER($medium)='organic' THEN 'organic' WHEN $utm<>'' THEN 'campaign' WHEN $referrer<>'' AND $referrer<>'direct' THEN 'referral' ELSE 'direct_unknown' END";
+        return "CASE WHEN ".self::json($tracking,'$.gclid')."<>'' OR ".self::json($tracking,'$.gbraid')."<>'' OR ".self::json($tracking,'$.wbraid')."<>'' OR (LOCATE('google',LOWER($utm))>0 AND LOWER($medium) IN ('cpc','ppc','paid','paid_search')) THEN 'google_ads' WHEN ".self::json($tracking,'$.fbclid')."<>'' OR LOWER($utm) IN ('facebook','fb','instagram','ig','meta','an','msg','th') OR (LOWER($utm)='wa' AND LOWER($medium)='paid_social') THEN 'meta' WHEN LOWER($medium)='organic' THEN 'organic' WHEN $utm<>'' THEN 'campaign' WHEN $referrer<>'' AND $referrer<>'direct' THEN 'referral' ELSE 'direct_unknown' END";
     }
     public static function sql() {
         global $wpdb; $c=$wpdb->prefix.'tlit_cb_conversations';$l=TLIT_LP_Leads::table();$o=TLIT_CB_Lead_Ops::table();$n=TLIT_Teams_Notifications::table();
