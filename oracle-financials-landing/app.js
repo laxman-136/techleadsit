@@ -86,10 +86,12 @@ function showStep(step,focus=true){
 function showEnd(title,text,canChange){
  formSteps.hidden=true;formEnd.hidden=false;
  formEnd.querySelector('.end-title').textContent=title;formEnd.querySelector('.end-text').textContent=text;
+ formEnd.classList.toggle('blocked',canChange);
  document.querySelector('#form-edit').hidden=!canChange;
  stepLabel.textContent=canChange?'Demo booking':'All done';formEnd.focus({preventScroll:true});
 }
-document.querySelector('#form-edit').addEventListener('click',()=>{formEnd.hidden=true;formSteps.hidden=false;message('');showStep(currentStep)});
+// A disqualified visitor starts again from the first question with the answers cleared.
+document.querySelector('#form-edit').addEventListener('click',()=>{questionSteps.forEach(set=>set.querySelectorAll('input:checked').forEach(input=>input.checked=false));note('back');formEnd.hidden=true;formSteps.hidden=false;message('');showStep(0)});
 
 function validStep(){
  if(currentStep<CONTACT){
