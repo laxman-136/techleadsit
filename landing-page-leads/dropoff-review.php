@@ -45,7 +45,11 @@ trait TLIT_LP_Dropoff_Review {
             'question'=>$values['question'] ?? '', 'details'=>$details, 'tracking'=>$tracking, 'marketingConsent'=>false,
             'page_variant'=>$draft->page_variant, 'submission_url'=>$draft->submission_url,
             'dropoff_reference'=>'FD-'.(int)$draft->id, 'captured_at'=>gmdate('c', strtotime($draft->created_at.' UTC'))];
-        return (object)['id'=>0, 'request_id'=>$draft->request_id, 'fingerprint'=>self::hash(wp_json_encode($data)),
+        // Added after the fingerprint, as for submitted forms: timings are not part of the lead's identity.
+        $fingerprint = self::hash(wp_json_encode($data));
+        $journey = tlit_journey_clean($capture['journey'] ?? null);
+        if ($journey) { $data['journey'] = $journey; }
+        return (object)['id'=>0, 'request_id'=>$draft->request_id, 'fingerprint'=>$fingerprint,
             'created_at'=>$draft->created_at, 'updated_at'=>current_time('mysql', true), 'name'=>self::clean($draft->name, 80),
             'phone'=>$phone, 'email'=>$email, 'source'=>$draft->source, 'page_variant'=>$draft->page_variant,
             'submission_url'=>self::url($draft->submission_url), 'payload'=>wp_json_encode($data), 'otp_verified'=>0,
