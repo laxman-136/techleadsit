@@ -46,7 +46,9 @@ function wp_remote_get($url, $args = []) {
     return $GLOBALS['test_vispl_response'] ?? ['status' => 200, 'body' => '{"submitResponses":[{"statusCode":200}]}'];
 }
 function wp_remote_retrieve_body($response) { return $response['body']; }
-function wp_remote_retrieve_response_code($response) { return $response['status']; }
+if (!function_exists('wp_remote_retrieve_response_code')) {
+    function wp_remote_retrieve_response_code($response) { return $response['status']; }
+}
 function is_wp_error($response) { return $response instanceof WP_Error; }
 
 include 'techleadsit.php';
