@@ -1,8 +1,9 @@
 <?php
 /** Provider and enquiry storage fixtures. This test makes no network calls. */
 define('ABSPATH', true);
-define('TLIT_WATI_API_HOST', 'https://live-mt-server.wati.io');
-define('TLIT_WATI_API_TOKEN', 'offline-test-fixture');
+putenv('TLIT_WATI_API_HOST=https://live-mt-server.wati.io');
+putenv('TLIT_WATI_API_TOKEN=offline-test-fixture');
+$GLOBALS['expected_wati_token'] = 'offline-test-fixture';
 
 class WP_Error {
     public function __construct(public $code, public $message, public $data = []) {}
@@ -12,6 +13,11 @@ function sanitize_text_field($value) { return trim(strip_tags($value)); }
 function is_email($value) { return filter_var($value, FILTER_VALIDATE_EMAIL); }
 function home_url($path = '') { return 'https://example.test'.$path; }
 function wp_json_encode($value) { return json_encode($value); }
+function get_option($key, $default = false) { return $GLOBALS['bridge_options'][$key] ?? $default; }
+function update_option($key, $value, $autoload = null) { $GLOBALS['bridge_options'][$key] = $value; return true; }
+function wp_parse_args($value, $defaults) { return array_replace($defaults, $value); }
+function wp_salt($scheme) { return 'offline-credential-encryption-fixture'; }
+function wp_clear_scheduled_hook($hook) {}
 function wp_generate_uuid4() { return '6bbe6eff-0123-4abc-8bde-765f12cfe492'; }
 function get_transient($key) { return $GLOBALS['cache'][$key]['value'] ?? false; }
 function set_transient($key, $value, $ttl) { $GLOBALS['cache'][$key] = compact('value', 'ttl'); return true; }
@@ -26,6 +32,7 @@ function techleadsit_send_vispl_sms($phone, $code, $name, $international = false
     return ['success' => $outcome === 'submitted', 'outcome' => $outcome];
 }
 function wp_safe_remote_post($url, $args) {
+    check($args['headers']['Authorization'] === 'Bearer '.$GLOBALS['expected_wati_token'], 'Use the configured Wati credential.');
     $payload = json_decode($args['body'], true);
     $GLOBALS['calls'][] = ['channel' => 'whatsapp', 'url' => $url, 'payload' => $payload];
     return ['status' => 200, 'body' => ['success' => true, 'recipients' => [[
@@ -120,4 +127,21 @@ fixtures('failed', 'rejected');
 check(is_wp_error(SCM_Wati_Test::scm_training_otp(scm_wati_request())) && count($GLOBALS['calls']) === 2 && !SCM_Wati_Test::$saved, 'Wati rejection does not allow an enquiry.');
 fixtures();
 check(is_wp_error(SCM_Wati_Test::scm_otp(scm_wati_request())) && count($GLOBALS['calls']) === 1, 'Other SCM pages do not fall back to Wati.');
+putenv('TLIT_WATI_API_HOST');
+putenv('TLIT_WATI_API_TOKEN');
+require_once dirname(__DIR__, 2).'/conversation-bridge/includes/whatsapp-registration.php';
+$GLOBALS['wpdb'] = new class {
+    public $prefix = 'offline_';
+    public function query($statement) { return 0; }
+};
+$GLOBALS['bridge_options']['tlit_cb_whatsapp_schema'] = TLIT_CB_WhatsApp_Registration::SCHEMA;
+$GLOBALS['expected_wati_token'] = 'offline-saved-wati-fixture';
+check(TLIT_CB_WhatsApp_Registration::save_settings([
+    'template' => TLIT_CB_WhatsApp_Registration::TEMPLATE,
+    'api_host' => 'https://live-mt-server.wati.io/10247878',
+    'api_token' => $GLOBALS['expected_wati_token'],
+]) === true, 'Store a Wati connection without enabling registration receipts.');
+fixtures('failed');
+$issued = SCM_Wati_Test::scm_training_otp(scm_wati_request());
+check(($issued['channel'] ?? '') === 'whatsapp' && !SCM_Wati_Test::$saved, 'The saved Bridge credential powers the SCM fallback before any enquiry is saved.');
 echo 'SCM Training Wati fallback checks passed ('.$GLOBALS['assertions']." assertions).\n";

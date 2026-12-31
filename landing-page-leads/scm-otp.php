@@ -210,7 +210,8 @@ trait TLIT_LP_SCM_OTP {
     }
 
     private static function scm_training_send_whatsapp($phone, $code) {
-        $connection = TLIT_Wati_API::connection();
+        $connection = class_exists('TLIT_CB_WhatsApp_Registration')
+            ? TLIT_CB_WhatsApp_Registration::connection() : TLIT_Wati_API::connection();
         if (!$connection) { return false; }
         $message_id = wp_generate_uuid4();
         $response = TLIT_Wati_API::send_template($connection, [
