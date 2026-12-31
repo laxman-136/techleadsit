@@ -2,9 +2,6 @@
 // -------------------------------------------------------------
 // CONFIGURATION
 // -------------------------------------------------------------
-// Paste your Google Apps Script Web App URL here after deployment
-const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby75dxSQ7n7ewyuvkYaP3Im5JM329fpnX_6xKCR6VGGFTGK2VGnuWmK3oi7Hn5C7N9SCQ/exec"; 
-
 // Paste your WhatsApp Training Group Link here (for the success page button)
 const WHATSAPP_GROUP_LINK = "https://chat.whatsapp.com/FLeuyl1mT477nn4itQYI7T?s=cl&p=a&ilr=4"; 
 
@@ -25,6 +22,13 @@ function initConversationalForm() {
   const submittingState = document.querySelector(".form-submitting-state");
   const submissionError = document.getElementById("submission-error");
   const cardContainer = document.querySelector(".form-card-container");
+  const otpConfig = window.TLITSQLRegistration || {};
+  const otpInput = document.getElementById("sql-otp-code");
+  const otpStatus = document.getElementById("sql-otp-status");
+  const verifyButton = document.getElementById("sql-otp-verify");
+  const resendButton = document.getElementById("sql-otp-resend");
+  const whatsappButton = document.getElementById("sql-otp-whatsapp");
+  const changeNumberButton = document.getElementById("sql-otp-back");
   
   if (!form) return;
 
@@ -49,16 +53,21 @@ function initConversationalForm() {
 
   let currentStepId = "1";
   let isSubmitting = false;
+  let challenge = "";
+  let registration = null;
+  let registrationId = "";
+  let cooldownUntil = 0;
   const historyStack = [];
   const answers = {};
 
   // Step percentage mapping for progress indicator
   const progressPercentages = {
-    "1": 20,
-    "2": 40,
-    "3": 60,
-    "4": 80,
-    "5": 95,
+    "1": 17,
+    "2": 33,
+    "3": 50,
+    "4": 67,
+    "5": 83,
+    "6": 95,
     "success": 100
   };
 
@@ -79,7 +88,7 @@ function initConversationalForm() {
       case "2": return "3";
       case "3": return "4";
       case "4": return "5";
-      case "5": return null; // Trigger submit
+      case "5": return "6";
       default: return null;
     }
   }
@@ -121,8 +130,7 @@ function initConversationalForm() {
         }
 
         if (input.type === "tel") {
-          const phoneRegex = /^[0-9]{7,15}$/;
-          if (!phoneRegex.test(val)) {
+          if (!formatPhone(val, document.getElementById("country-code").value)) {
             input.setAttribute("aria-invalid", "true");
             if (wrapper) wrapper.setAttribute("aria-invalid", "true");
             showError(errorMsg);
@@ -262,13 +270,26 @@ function initConversationalForm() {
   });
 
   function handleNext() {
+    if (isSubmitting) return;
+    if (currentStepId === "6") {
+      void submitForm();
+      return;
+    }
     if (validateStep(currentStepId)) {
       const nextStepId = getNextStepId(currentStepId);
       if (nextStepId) {
         historyStack.push(currentStepId);
         transitionToStep(nextStepId, "forward");
-      } else {
-        submitForm();
+        if (nextStepId === "6") {
+          registrationId = registrationId || window.crypto.randomUUID();
+          const fields = new FormData(form);
+          registration = {
+            ...Object.fromEntries(fields), registration_id: registrationId,
+            phone: formatPhone(answers.phone, answers.country_code)
+          };
+          delete registration.country_code;
+          void requestCode();
+        }
       }
     }
   }
@@ -279,6 +300,28 @@ function initConversationalForm() {
       transitionToStep(prevStepId, "backward");
     }
   }
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    handleNext();
+  });
+  otpInput.addEventListener("input", () => {
+    otpInput.value = otpInput.value.replace(/[^0-9]/g, "").slice(0, 4);
+    otpInput.removeAttribute("aria-invalid");
+  });
+  resendButton.addEventListener("click", () => requestCode());
+  whatsappButton.addEventListener("click", () => requestCode("whatsapp"));
+  changeNumberButton.addEventListener("click", () => {
+    challenge = "";
+    registration = null;
+    otpInput.value = "";
+    otpInput.disabled = true;
+    verifyButton.disabled = true;
+    whatsappButton.hidden = true;
+    submissionError.hidden = true;
+    historyStack.splice(1);
+    transitionToStep("2", "backward");
+  });
 
   // 7. Option card triggers (Multiple Choice)
   document.querySelectorAll(".option-card").forEach(card => {
@@ -325,7 +368,7 @@ function initConversationalForm() {
     const activeIsInput = Array.from(inputs).some(input => document.activeElement === input);
     
     if (e.key === "Enter") {
-      if (document.activeElement && document.activeElement.classList.contains("option-card")) {
+      if (document.activeElement?.closest("button")) {
         return; // Let standard click click it
       }
       e.preventDefault();
@@ -360,97 +403,111 @@ function initConversationalForm() {
   initLiveValidation();
 
   // -------------------------------------------------------------
-  // FORM SUBMISSION (WP LEAD CRM + GOOGLE SHEET WEBAPP)
-  // -------------------------------------------------------------
-  function submitForm() {
-    if (isSubmitting) return;
+  // WordPress owns verification and writes the verified registration to Google Sheets.
+  function formatPhone(value, country) {
+    const number = String(value || "").trim();
+    if (country === "+91") return /^[6-9][0-9]{9}$/.test(number) ? country + number : "";
+    const international = country + number.replace(/^0+/, "");
+    return /^[0-9]{7,15}$/.test(number) && /^\+[1-9][0-9]{6,14}$/.test(international) ? international : "";
+  }
 
-    isSubmitting = true;
-    submissionError.hidden = true;
-    form.querySelectorAll("button").forEach(button => button.disabled = true);
-
-    const activeCard = document.querySelector(`.step-card[data-step="${currentStepId}"]`);
-    if (activeCard) {
-      activeCard.classList.remove("active");
+  async function post(url, body) {
+    if (!url || new URL(url, location.origin).origin !== location.origin) {
+      throw new Error("Registration is temporarily unavailable. Please try again later.");
     }
-
-    submittingState.style.display = "flex";
-    progressFill.style.width = `98%`;
-    progressLabel.textContent = `Saving details...`;
-    progressBar.setAttribute("aria-valuenow", "98");
-
-    // Compile payload
-    const formElement = document.getElementById("conversational-lead-form");
-    const formData = new FormData(formElement);
-    const payload = {};
-    
-    formData.forEach((value, key) => {
-      payload[key] = value;
-    });
-
-    // Formatting payload fields matching CRM & Apps Script structure
-    payload["name"] = answers["name"] || "";
-    payload["phone"] = (answers["country_code"] || "+91") + (answers["phone"] || "");
-    payload["email"] = answers["email"] || "";
-    payload["status"] = answers["status"] || "";
-    payload["experience"] = answers["experience"] || "";
-    payload["goal"] = answers["goal"] || "";
-    
-    // Map to role & salary parameter schema for techleadsit.php & TeleCRM Enterprise fields compatibility
-    payload["role"] = answers["status"] || "";
-    payload["salary"] = answers["goal"] || "";
-    
-    // Add Course Identifier
-    payload["course"] = "Free SQL Training (Aug 5th)";
-
-    // 1. Submit to Google Sheet Apps Script Web App (TeleCRM is bypassed for this page)
-    let sheetSubmitPromise = Promise.resolve({ success: true });
-    if (GOOGLE_SHEET_WEBAPP_URL && GOOGLE_SHEET_WEBAPP_URL.startsWith("http")) {
-      sheetSubmitPromise = fetch(GOOGLE_SHEET_WEBAPP_URL, {
-        method: 'POST',
-        mode: 'no-cors', // Standard cross-origin posting mode bypass for Google Sheets
-        cache: 'no-cache',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(payload)
-      })
-      .catch(err => {
-        console.error("Google Sheet submission failed:", err);
-        return Promise.reject(err);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 32000);
+    try {
+      const response = await fetch(url, {
+        method: "POST", credentials: "same-origin", signal: controller.signal,
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
-    }
-
-    sheetSubmitPromise
-    .then(() => {
-      submittingState.style.display = "none";
-      progressFill.style.width = `100%`;
-      progressLabel.textContent = `100% completed`;
-      progressBar.setAttribute("aria-valuenow", "100");
-      renderSuccessState();
-    })
-    .catch(err => {
-      console.error("Submission failed entirely:", err);
-      
-      // Local/file testing environment fallback
-      if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.protocol === "file:") {
-        console.log("Local development/offline environment detected: Simulating success state.");
-        setTimeout(() => {
-          submittingState.style.display = "none";
-          progressFill.style.width = `100%`;
-          progressLabel.textContent = `100% completed`;
-          progressBar.setAttribute("aria-valuenow", "100");
-          renderSuccessState();
-        }, 1000);
-      } else {
-        isSubmitting = false;
-        submittingState.style.display = "none";
-        form.querySelectorAll("button").forEach(button => button.disabled = false);
-        submissionError.hidden = false;
-        transitionToStep("5", "backward");
-        submissionError.focus();
+      const result = await response.json().catch(() => null);
+      if (!response.ok || result?.success !== true) {
+        const failure = new Error(result?.message || "We could not complete your request. Please try again.");
+        failure.whatsappAvailable = result?.data?.whatsapp_available === true;
+        throw failure;
       }
-    });
+      return result;
+    } catch (error) {
+      if (error.name === "AbortError" || error instanceof TypeError) {
+        throw new Error("The connection took too long. Please try again.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  function showSubmissionError(error) {
+    submissionError.textContent = error.message;
+    submissionError.hidden = false;
+  }
+
+  function setOtpBusy(busy) {
+    isSubmitting = busy;
+    changeNumberButton.disabled = busy;
+    resendButton.disabled = busy;
+    whatsappButton.disabled = busy;
+    verifyButton.disabled = busy || !challenge;
+    otpInput.disabled = busy || !challenge;
+    form.setAttribute("aria-busy", String(busy));
+  }
+
+  async function requestCode(channel = "sms") {
+    if (isSubmitting || !registration) return;
+    if (Date.now() < cooldownUntil) {
+      showSubmissionError(new Error("Please wait 30 seconds before requesting another code."));
+      return;
+    }
+    cooldownUntil = Date.now() + 30000;
+    submissionError.hidden = true;
+    setOtpBusy(true);
+    otpStatus.textContent = "Sending your verification code…";
+    try {
+      const result = await post(otpConfig.otpUrl, {
+        name: registration.name, phone: registration.phone, intent: "sql", channel
+      });
+      if (!/^[a-f0-9]{48}$/.test(result.challenge)) throw new Error("Please request a new verification code.");
+      challenge = result.challenge;
+      otpInput.value = "";
+      otpInput.removeAttribute("aria-invalid");
+      const via = result.channel === "whatsapp" ? "WhatsApp" : "SMS";
+      const minutes = result.channel === "whatsapp" ? 10 : 5;
+      otpStatus.textContent = "Code sent by " + via + " to the number ending in " + registration.phone.slice(-4) + ". It expires in " + minutes + " minutes.";
+      whatsappButton.hidden = !result.whatsapp_available;
+    } catch (error) {
+      otpStatus.textContent = challenge ? "You can still enter your previous code if it is valid." : "Request a new code to verify your number.";
+      if (error.whatsappAvailable) whatsappButton.hidden = false;
+      showSubmissionError(error);
+    } finally {
+      setOtpBusy(false);
+      if (!otpInput.disabled) otpInput.focus();
+    }
+  }
+
+  async function submitForm() {
+    if (isSubmitting || !registration || !challenge) return;
+    const otp = otpInput.value.trim();
+    if (!/^[0-9]{4}$/.test(otp)) {
+      showSubmissionError(new Error("Enter the four-digit verification code."));
+      otpInput.setAttribute("aria-invalid", "true");
+      otpInput.focus();
+      return;
+    }
+    submissionError.hidden = true;
+    setOtpBusy(true);
+    submittingState.style.display = "flex";
+    try {
+      await post(otpConfig.registrationUrl, {...registration, challenge, otp});
+      submittingState.style.display = "none";
+      renderSuccessState();
+    } catch (error) {
+      showSubmissionError(error);
+      setOtpBusy(false);
+      submittingState.style.display = "none";
+      submissionError.focus();
+    }
   }
 
   function escapeHtml(value) {
@@ -462,7 +519,7 @@ function initConversationalForm() {
   // 9. Renders final clean Success Card state
   function renderSuccessState() {
     const name = answers["name"] || "Student";
-    const phone = answers["phone"] || "";
+    const phone = registration.phone;
     const status = answers["status"] || "";
     const experience = answers["experience"] || "";
     const goal = answers["goal"] || "";
@@ -502,7 +559,7 @@ function initConversationalForm() {
           </div>
           <div class="success-item">
             <span>WhatsApp Number</span>
-            <span>+91 ${safePhone}</span>
+            <span>${safePhone}</span>
           </div>
           <div class="success-item">
             <span>Status</span>
@@ -628,8 +685,7 @@ function initConversationalForm() {
     }
     
     if (isValid && input.type === "tel") {
-      const phoneRegex = /^[0-9]{7,15}$/;
-      if (!phoneRegex.test(val)) {
+      if (!formatPhone(val, document.getElementById("country-code").value)) {
         isValid = false;
       }
     }

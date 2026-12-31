@@ -514,6 +514,14 @@ body {
   margin-top: 1rem;
 }
 
+.sql-otp-step .step-actions {
+  flex-wrap: wrap;
+}
+
+.sql-otp-delivery button[hidden] {
+  display: none;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;

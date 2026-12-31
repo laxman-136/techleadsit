@@ -230,6 +230,15 @@ function techleadsit_route_landing_pages() {
                 
                 // Dynamically rewrite relative paths for CSS and JS to point to the correct subfolder
                 $plugin_url = plugin_dir_url(__FILE__) . $folder_path;
+                if ($slug === 'free-sql-training-44819') {
+                    $otp_config = wp_json_encode(array(
+                        'otpUrl' => rest_url('tlit-leads/v1/otp'),
+                        'registrationUrl' => rest_url('tlit-leads/v1/sql-registration'),
+                    ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+                    $html_content = str_replace('</head>', '<script>window.TLITSQLRegistration='.$otp_config.';</script></head>', $html_content);
+                    $html_content = str_replace('href="index.css"', 'href="'.$plugin_url.'index.css?v=sql-otp-1"', $html_content);
+                    $html_content = str_replace('src="index.js"', 'src="'.$plugin_url.'index.js?v=sql-otp-1"', $html_content);
+                }
                 $html_content = str_replace('href="index.css"', 'href="' . $plugin_url . 'index.css"', $html_content);
                 $html_content = str_replace('src="index.js"', 'src="' . $plugin_url . 'index.js"', $html_content);
                 $html_content = str_replace('href="styles.css"', 'href="' . $plugin_url . 'styles.css?v=12.0"', $html_content);

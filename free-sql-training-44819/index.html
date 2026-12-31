@@ -51,7 +51,7 @@
       
       <!-- STEP 1: Full Name -->
       <div class="step-card active" data-step="1" data-type="input" aria-live="polite">
-        <div class="step-badge">Step 01 of 05 → Your Name</div>
+        <div class="step-badge">Step 01 of 06 → Your Name</div>
         <h1 class="step-question">Welcome! Let's get started with your <span class="text-indigo">name</span>.</h1>
         <p class="step-description">Tell us your name to begin your free SQL training registration.</p>
         
@@ -68,9 +68,9 @@
 
       <!-- STEP 2: Contact Details -->
       <div class="step-card" data-step="2" data-type="input" aria-live="polite">
-        <div class="step-badge">Step 02 of 05 → Contact Details</div>
+        <div class="step-badge">Step 02 of 06 → Contact Details</div>
         <h1 class="step-question">How can we <span class="text-indigo">reach you</span>, <span class="dynamic-name">there</span>?</h1>
-        <p class="step-description">Enter your WhatsApp number and email address for training updates.</p>
+        <p class="step-description">Enter your WhatsApp number and email address. We’ll verify your number before saving your registration.</p>
 
         <div class="form-group">
           <label for="user-phone" class="conversational-label">WhatsApp Number</label>
@@ -109,7 +109,7 @@
 
       <!-- STEP 3: Professional Status -->
       <div class="step-card" data-step="3" data-type="select" aria-live="polite">
-        <div class="step-badge">Step 03 of 05 → Professional Status</div>
+        <div class="step-badge">Step 03 of 06 → Professional Status</div>
         <h1 class="step-question">What describes your current <span class="text-indigo">professional status</span>, <span class="dynamic-name">there</span>?</h1>
         <p class="step-description">Select the option that matches you best. Click an option or press the letter key.</p>
         
@@ -142,7 +142,7 @@
 
       <!-- STEP 4: SQL Knowledge Level -->
       <div class="step-card" data-step="4" data-type="select" aria-live="polite">
-        <div class="step-badge">Step 04 of 05 → Experience Level</div>
+        <div class="step-badge">Step 04 of 06 → Experience Level</div>
         <h1 class="step-question">How would you rate your experience with <span class="text-indigo">SQL / Databases</span>?</h1>
         <p class="step-description">Don't worry! This training covers everything from Beginning to Advanced levels.</p>
         
@@ -171,7 +171,7 @@
 
       <!-- STEP 5: Primary Goal -->
       <div class="step-card" data-step="5" data-type="select" aria-live="polite">
-        <div class="step-badge">Step 05 of 05 → Learning Goal</div>
+        <div class="step-badge">Step 05 of 06 → Learning Goal</div>
         <h1 class="step-question">What is your primary goal for attending this <span class="text-indigo">SQL Training</span>?</h1>
         <p class="step-description">We will tailor the real-world project scenarios based on class goals.</p>
         
@@ -199,7 +199,25 @@
         
         <div class="step-actions">
           <button type="button" class="btn btn-outline btn-back">Back</button>
-          <button type="button" class="btn btn-primary btn-submit-form" style="display: none;">Submit Registration</button>
+        </div>
+      </div>
+
+      <div class="step-card sql-otp-step" data-step="6">
+        <div class="step-badge">Step 06 of 06 → Phone Verification</div>
+        <h1 class="step-question">Verify your <span class="text-indigo">number</span>.</h1>
+        <p id="sql-otp-status" class="step-description" role="status">Request a code to finish your registration.</p>
+        <div class="form-group">
+          <label for="sql-otp-code" class="conversational-label">Four-digit verification code</label>
+          <input type="text" id="sql-otp-code" class="conversational-input" inputmode="numeric" autocomplete="one-time-code"
+                 pattern="[0-9]{4}" maxlength="4" aria-describedby="sql-otp-status" disabled>
+        </div>
+        <div class="step-actions">
+          <button type="button" class="btn btn-outline" id="sql-otp-back">Change number</button>
+          <button type="button" class="btn btn-primary btn-next" id="sql-otp-verify" disabled>Verify and register</button>
+        </div>
+        <div class="step-actions sql-otp-delivery">
+          <button type="button" class="btn btn-outline" id="sql-otp-resend">Request a new code</button>
+          <button type="button" class="btn btn-outline" id="sql-otp-whatsapp" hidden>Send code on WhatsApp</button>
         </div>
       </div>
 

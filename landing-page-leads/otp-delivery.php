@@ -34,6 +34,11 @@ final class TLIT_LP_OTP_Delivery {
     public static function send($phone, $code, $name, $requested, $scope) {
         $settings = self::settings();
         $connection = ($settings['automatic'] || $settings['manual']) ? TLIT_Wati_API::connection() : false;
+        if ($scope === 'landing-sql' && str_starts_with($phone, '+')) {
+            return $connection
+                ? self::send_whatsapp($connection, $phone, $code)
+                : new WP_Error('tlit_otp_channel', 'WhatsApp verification for international numbers is temporarily unavailable.', array('status' => 503));
+        }
         $can_switch = (bool) ($connection && $settings['manual']);
         $attempt = 'tlit_lp_sms_attempt_' . hash_hmac('sha256', $scope . '|' . $phone, wp_salt('auth'));
 
@@ -70,7 +75,7 @@ final class TLIT_LP_OTP_Delivery {
             'template_name' => self::TEMPLATE,
             'broadcast_name' => 'landing-page-otp',
             'recipients' => array(array(
-                'target' => '91' . $phone,
+                'target' => str_starts_with($phone, '+') ? substr($phone, 1) : '91' . $phone,
                 'local_message_id' => $correlation,
                 'custom_params' => array(array('name' => '1', 'value' => (string) $code)),
             )),

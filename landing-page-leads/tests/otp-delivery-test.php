@@ -3,6 +3,8 @@
 define('ABSPATH', true);
 define('TLIT_WATI_API_HOST', 'https://live-mt-server.wati.io');
 define('TLIT_WATI_API_TOKEN', 'offline-fixture');
+define('TLIT_SQL_SHEETS_URL', 'https://script.google.com/macros/s/offline_test/exec');
+define('TLIT_SQL_SHEETS_SECRET', 'test-only-sql-signing-secret-fixture');
 
 class WP_Error {
     public function __construct(public $code, public $message, public $data = array()) {}
@@ -29,6 +31,7 @@ function checked($value, $expected) { if ($value === $expected) { echo 'checked'
 function submit_button($text, ...$args) { echo '<button type="submit">' . $text . '</button>'; }
 function plugin_dir_url($file) { return 'https://example.test/'; }
 function sanitize_text_field($value) { return is_string($value) ? trim($value) : ''; }
+function is_email($value) { return filter_var($value, FILTER_VALIDATE_EMAIL); }
 function wp_salt($context) { return 'offline-salt'; }
 function wp_generate_uuid4() { return 'offline-message-id'; }
 function wp_json_encode($value) { return json_encode($value); }
@@ -63,6 +66,12 @@ function wp_remote_get($url, $args) {
 }
 function wp_safe_remote_post($url, $args) {
     $payload = json_decode($args['body'], true);
+    if ($url === TLIT_SQL_SHEETS_URL) {
+        $row = json_decode($payload['payload'], true);
+        $GLOBALS['calls'][] = array('channel' => 'sheets', 'row' => $row, 'envelope' => $payload);
+        if ($GLOBALS['sheets'] === 'timeout') { return new WP_Error('timeout', 'offline Sheets timeout'); }
+        return array('status' => 200, 'body' => array('result' => 'success', 'registration_id' => $row['registration_id']));
+    }
     $recipient = $payload['recipients'][0];
     $GLOBALS['calls'][] = array('channel' => 'whatsapp', 'url' => $url, 'payload' => $payload, 'code' => $recipient['custom_params'][0]['value']);
     return array('status' => 200, 'body' => array('success' => true, 'recipients' => array(array(
@@ -85,6 +94,7 @@ function fixtures($settings = array(), $vispl = 'submitted', $wati = 'submitted'
     $GLOBALS['calls'] = array();
     $GLOBALS['vispl'] = $vispl;
     $GLOBALS['wati'] = $wati;
+    $GLOBALS['sheets'] = 'submitted';
 }
 function otp_request($route, $channel = 'sms') {
     $request = new WP_REST_Request(array('phone' => '9000000000', 'name' => 'Offline Test', 'intent' => 'general', 'channel' => $channel));
@@ -165,4 +175,56 @@ foreach (array(array('TLIT_LP_Leads', 'otp'), 'tlit_dm_send') as $route) {
     check($GLOBALS['transients'][$key]['ttl'] === 600 && get_transient($key)['expires'] >= time() + 599, 'The verification challenge stores the ten-minute deadline');
 }
 check(TLIT_LP_Leads::draft_status(array('lifecycle_status'=>'otp_pending','otp_requested_at'=>gmdate('Y-m-d H:i:s',time()-360),'otp_expires_at'=>gmdate('Y-m-d H:i:s',time()+240))) === 'otp_pending', 'A six-minute-old WhatsApp draft is still pending');
+
+function sql_request($fields = array()) {
+    return new WP_REST_Request(array_merge(array(
+        'registration_id' => '736a80b6-4d9e-4908-8a7e-0c515d8eee90',
+        'intent' => 'sql', 'name' => 'Offline SQL Test', 'phone' => '+919876543210',
+        'email' => 'offline@example.test', 'status' => 'Working Professional',
+        'experience' => 'Absolute Beginner (Never coded)', 'goal' => 'General upskilling',
+        'utm_campaign' => 'offline-sql-check',
+    ), $fields));
+}
+fixtures(array('automatic' => 1, 'manual' => 1), 'rejected');
+check(is_wp_error(TLIT_LP_Leads::sql_registration(sql_request())) && !$GLOBALS['calls'], 'SQL cannot submit without verification');
+$sql_otp = TLIT_LP_Leads::otp(sql_request());
+check(($sql_otp['channel'] ?? '') === 'whatsapp' && $sql_otp['expires_in'] === 600, 'SQL SMS rejection falls back to WhatsApp');
+$sql_calls = $GLOBALS['calls'];
+check(count($sql_calls) === 2 && $sql_calls[0]['channel'] === 'sms' && $sql_calls[1]['payload']['template_name'] === 'ads_otp'
+    && $sql_calls[1]['payload']['recipients'][0]['custom_params'][0]['name'] === '1', 'SQL uses ads_otp and sends the generated code in parameter 1');
+$sql_code = $sql_calls[1]['code'];
+$sql_challenge = $sql_otp['challenge'];
+check(is_wp_error(TLIT_LP_Leads::sql_registration(sql_request(array('otp'=>'0000','challenge'=>$sql_challenge))))
+    && count($GLOBALS['calls']) === 2, 'SQL incorrect OTP leaves Sheets untouched');
+check(is_wp_error(TLIT_LP_Leads::sql_registration(sql_request(array('otp'=>$sql_code,'challenge'=>$sql_challenge,'phone'=>'+919876543211'))))
+    && count($GLOBALS['calls']) === 2, 'SQL verification is bound to the phone number');
+$sql_form = sql_request(array('otp'=>$sql_code,'challenge'=>$sql_challenge));
+$GLOBALS['sheets'] = 'timeout';
+check(is_wp_error(TLIT_LP_Leads::sql_registration($sql_form)), 'SQL does not report success after an unconfirmed Sheet write');
+$sheet_call = $GLOBALS['calls'][2];
+$envelope = $sheet_call['envelope'];
+check($sheet_call['channel'] === 'sheets' && $sheet_call['row']['phone'] === '+919876543210'
+    && $sheet_call['row']['utm_campaign'] === 'offline-sql-check' && !isset($sheet_call['row']['otp']) && !isset($sheet_call['row']['challenge']), 'Verified SQL registration preserves the Sheet fields without OTP data');
+check(hash_equals(hash_hmac('sha256', $envelope['issued'] . '.' . $envelope['payload'], TLIT_SQL_SHEETS_SECRET), $envelope['signature']), 'WordPress signs the verified SQL registration');
+$GLOBALS['sheets'] = 'submitted';
+check(TLIT_LP_Leads::sql_registration($sql_form)['success'] && $GLOBALS['calls'][3]['row'] === $sheet_call['row'], 'SQL retries the same registration after a Sheet timeout');
+check(TLIT_LP_Leads::sql_registration($sql_form)['success'] && count($GLOBALS['calls']) === 4, 'A repeated SQL submission reuses the confirmed result');
+
+fixtures(array('automatic' => 1), 'rejected');
+$sql_otp = TLIT_LP_Leads::otp(sql_request());
+$GLOBALS['now'] += 600;
+check(is_wp_error(TLIT_LP_Leads::sql_registration(sql_request(array('otp'=>$GLOBALS['calls'][1]['code'],'challenge'=>$sql_otp['challenge']))))
+    && count($GLOBALS['calls']) === 2, 'SQL WhatsApp OTP expires after ten minutes');
+
+fixtures(array('manual' => 1));
+$sms = TLIT_LP_Leads::otp(sql_request());
+check($sms['channel'] === 'sms' && $sms['whatsapp_available'], 'SQL offers the customer WhatsApp switch when enabled');
+$GLOBALS['now'] += 30;
+$switched = TLIT_LP_Leads::otp(sql_request(array('channel'=>'whatsapp')));
+check($switched['channel'] === 'whatsapp' && !get_transient('tlit_lp_otp_'.TLIT_LP_Leads::hash($sms['challenge'])), 'SQL WhatsApp switch replaces the SMS challenge');
+
+fixtures(array('automatic' => 1));
+$international = TLIT_LP_Leads::otp(sql_request(array('phone'=>'+447700900123')));
+check(($international['channel'] ?? '') === 'whatsapp' && count($GLOBALS['calls']) === 1
+    && $GLOBALS['calls'][0]['payload']['recipients'][0]['target'] === '447700900123', 'SQL international phone uses WhatsApp directly');
 echo "OTP integration checks passed ($checks assertions).\n";

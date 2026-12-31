@@ -49,6 +49,14 @@ Configure `TLIT_WATI_API_HOST` and `TLIT_WATI_API_TOKEN` privately in the WordPr
 
 Run `php landing-page-leads/tests/otp-delivery-test.php` for the offline provider and OTP checks.
 
+### Free SQL Training registrations
+
+The five registration questions are followed by phone verification. WordPress sends OTPs through VISPL for Indian mobile numbers and uses `ads_otp` when WhatsApp fallback is enabled. International numbers use WhatsApp when either Wati setting is enabled. WordPress sends the registration to Google Sheets after validating the code. The Apps Script adds a **Verified Registration** column to deduplicate retries while keeping existing columns and rows.
+
+For rollout, coordinate the WordPress plugin and the [SQL Apps Script](../free-sql-training-44819/google-apps-script.js). Set the same private `TLIT_SQL_SHEETS_SECRET` in the WordPress environment or `wp-config.php` and in Apps Script **Project Settings → Script Properties**. Use a randomly generated secret of at least 32 characters. Set `TLIT_SQL_SHEETS_URL` in WordPress to the updated Apps Script web app URL. The script uses the existing sheet or the tab named in the optional `SQL_SHEET_NAME` script property. Update the existing Apps Script deployment to the signed version or retire the old unsigned deployment when swapping URLs. The old version accepts direct submissions.
+
+Use a test sheet and an authorized test phone first. Verify SMS, WhatsApp fallback, an incorrect or expired code, and one new Sheet row after a correct code. The offline Apps Script checks run with `node --test free-sql-training-44819/tests/apps-script.cjs`.
+
 ## Verification
 
 Run against an isolated localhost WordPress database with `WP_HTTP_BLOCK_EXTERNAL` enabled:
