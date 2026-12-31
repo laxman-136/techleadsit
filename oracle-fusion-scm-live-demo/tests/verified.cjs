@@ -30,7 +30,8 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
         }
         if (url.origin === host && url.pathname.endsWith('/scm-event-otp')) {
           codes.push(req.postDataJSON());
-          return route.fulfill({json:{success:true, challenge, resendAfter:1}});
+          const channel = codes.length === 1 ? 'sms' : 'whatsapp';
+          return route.fulfill({json:{success:true, challenge, channel, expiresIn:channel === 'sms' ? 300 : 600, resendAfter:1}});
         }
         if (url.origin === host && url.pathname.endsWith('/scm-event-registration')) {
           const data=req.postDataJSON(); saves.push(data);
@@ -62,6 +63,9 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       assert.equal(await submit.textContent(), 'Confirm my seat');
       assert.ok(await form.locator('[data-resend]').isDisabled());
       assert.equal(codes[0].phone, '+919876543210');
+      assert.equal(codes[0].otp_page, slug);
+      assert.match(await form.locator('[data-caption]').textContent(), /via SMS/);
+      assert.equal(await form.locator('[data-otp-expiry]').textContent(), 'Valid for 5 minutes');
       await form.getByRole('button',{name:'Change mobile number'}).click();
       assert.equal(await submit.textContent(), 'I want "MY FREE" Spot..!!');
       await country.selectOption('SG');
@@ -75,6 +79,8 @@ assert.ok(html.includes('scm-event-registration') && !html.includes('zoom.us/j/'
       await digits.first().waitFor();
       assert.equal(codes[1].phone, '+6581234567');
       assert.equal(codes[1].country, 'SG');
+      assert.match(await form.locator('[data-caption]').textContent(), /via WhatsApp/);
+      assert.equal(await form.locator('[data-otp-expiry]').textContent(), 'Valid for 10 minutes');
       assert.ok((await form.locator('[data-caption]').textContent()).replace(/\s/g,'').includes('+6581234567'));
       await form.locator('[data-resend]').click();
       await form.getByText('A new code is on its way. Use the latest message.').waitFor();

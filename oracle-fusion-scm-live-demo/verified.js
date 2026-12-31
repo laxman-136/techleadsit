@@ -117,6 +117,7 @@ function enableRegistration(form) {
   const step = form.querySelector('[data-step]');
   const title = form.querySelector('[data-title]');
   const caption = form.querySelector('[data-caption]');
+  const expiry = form.querySelector('[data-otp-expiry]');
   const schedule = caption.textContent;
   const source = form.id === 'inline-demo-form' ? 'inline' : 'popup';
   let registrationId = crypto.randomUUID();
@@ -153,7 +154,8 @@ function enableRegistration(form) {
     step.hidden = complete;
     step.textContent = challenge ? 'Step 2 of 2 · Mobile verification' : 'Step 1 of 2 · Your details';
     title.textContent = complete ? 'Your seat is reserved' : challenge ? 'Confirm your mobile number' : 'Reserve your free seat';
-    caption.textContent = challenge && !complete ? 'Enter the code we sent to ' + challenge.phone + '.' : schedule;
+    caption.textContent = challenge && !complete ? 'Enter the code sent via ' + challenge.channel + ' to ' + challenge.phone + '.' : schedule;
+    if (challenge && expiry) expiry.textContent = 'Valid for ' + challenge.minutes + ' minutes';
     submit.hidden = complete;
     submit.disabled = busy || complete || !config || !window.TLITAttribution;
     submit.textContent = challenge ? 'Confirm my seat' : detailsSubmitLabel;
@@ -195,10 +197,14 @@ function enableRegistration(form) {
     delete status.dataset.error;
     try {
       if (sendCode) {
-        const result = await post(config.otp, {registrationId, intent:record.intent, source, name:record.name, phone, country});
+        const result = await post(config.otp, {registrationId, intent:record.intent, source, name:record.name, phone, country, otp_page:location.pathname});
         if (!/^[a-f0-9]{48}$/.test(result.challenge || '')) throw new Error('Please request a new code.');
         const wasResend = !!challenge;
-        challenge = {token:result.challenge, phone, country};
+        challenge = {
+          token: result.challenge, phone, country,
+          channel: result.channel === 'whatsapp' ? 'WhatsApp' : 'SMS',
+          minutes: Math.ceil((Number(result.expiresIn) || 300) / 60),
+        };
         inputs.forEach(input => { input.value = ''; });
         resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
         clearInterval(timer);

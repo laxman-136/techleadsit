@@ -1663,7 +1663,7 @@ function initFormValidation() {
         // Start 30s countdown
         startOtpCountdown(type);
 
-        // Dispatch live SMS OTP via VISPL Gateway
+        // Request a code through the page’s configured delivery mode.
         requestOtpDispatch(type);
     }
 
@@ -1678,10 +1678,13 @@ function initFormValidation() {
             const res = await fetch('/wp-json/techleadsit/v1/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: phone, name: name })
+                body: JSON.stringify({ phone, name, otp_page: location.pathname })
             });
             const data = await res.json();
             if (data && data.success) {
+                const subtitle = formConfig.otpState?.querySelector('.otp-subtitle');
+                const channel = data.channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
+                if (subtitle) subtitle.textContent = 'Enter the 4-digit code sent via ' + channel + ' to';
                 if (formConfig.otpError) {
                     formConfig.otpError.style.color = '#0D9488';
                     formConfig.otpError.textContent = data.message || 'OTP dispatched to your mobile.';
@@ -1711,7 +1714,7 @@ function initFormValidation() {
                     }, 4000);
                 }
             } else {
-                showOtpError(type, 'Could not connect to SMS server. Please check your network.');
+                showOtpError(type, 'Could not request a code. Please check your network.');
             }
         }
     }

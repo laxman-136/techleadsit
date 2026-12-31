@@ -1,5 +1,6 @@
 <?php
 /** Provider and enquiry storage fixtures. This test makes no network calls. */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('ABSPATH', true);
 putenv('TLIT_WATI_API_HOST=https://live-mt-server.wati.io');
 putenv('TLIT_WATI_API_TOKEN=offline-test-fixture');
@@ -7,6 +8,15 @@ $GLOBALS['expected_wati_token'] = 'offline-test-fixture';
 
 class WP_Error {
     public function __construct(public $code, public $message, public $data = []) {}
+}
+class WP_REST_Response {
+    public function __construct(public $data, public $status) {}
+}
+function add_action(...$args) {}
+function add_option($key, $value, $deprecated = '', $autoload = null) {
+    if (isset($GLOBALS['locks'][$key])) { return false; }
+    $GLOBALS['locks'][$key] = $value;
+    return true;
 }
 function is_wp_error($value) { return $value instanceof WP_Error; }
 function sanitize_text_field($value) { return trim(strip_tags($value)); }
@@ -27,7 +37,7 @@ function wp_remote_retrieve_response_code($response) { return $response['status'
 function wp_remote_retrieve_body($response) { return json_encode($response['body']); }
 
 function techleadsit_send_vispl_sms($phone, $code, $name, $international = false) {
-    $GLOBALS['calls'][] = ['channel' => 'sms', 'code' => $code];
+    $GLOBALS['calls'][] = ['channel' => 'sms', 'code' => $code, 'international' => $international];
     $outcome = $GLOBALS['sms_outcome'];
     return ['success' => $outcome === 'submitted', 'outcome' => $outcome];
 }
@@ -42,7 +52,7 @@ function wp_safe_remote_post($url, $args) {
 }
 
 require dirname(__DIR__).'/api.php';
-require_once dirname(__DIR__, 2).'/digital-marketing-integration/chat-phone.php';
+require_once dirname(__DIR__, 2).'/digital-marketing-integration/techleadsit-digital-marketing.php';
 require dirname(__DIR__).'/scm-otp.php';
 
 final class SCM_Wati_Test {
@@ -67,7 +77,8 @@ final class SCM_Wati_Test {
     }
 }
 final class SCM_Wati_Request {
-    public function __construct(private array $data) {}
+    public function __construct(private array $data, private string $referer = '') {}
+    public function get_header($name) { return $name === 'referer' ? $this->referer : ''; }
     public function get_body() { return json_encode($this->data); }
     public function get_json_params() { return $this->data; }
 }
@@ -77,6 +88,7 @@ function check($condition, $message) {
     $GLOBALS['assertions'] = ($GLOBALS['assertions'] ?? 0) + 1;
 }
 function fixtures($sms = 'failed', $wati = 'submitted') {
+    unset($GLOBALS['bridge_options'][TLIT_LP_OTP_Delivery::OPTION]);
     $GLOBALS['sms_outcome'] = $sms;
     $GLOBALS['wati_outcome'] = $wati;
     $GLOBALS['cache'] = $GLOBALS['locks'] = $GLOBALS['calls'] = SCM_Wati_Test::$saved = [];
@@ -126,7 +138,49 @@ check(is_wp_error(SCM_Wati_Test::scm_training_otp(scm_wati_request())) && count(
 fixtures('failed', 'rejected');
 check(is_wp_error(SCM_Wati_Test::scm_training_otp(scm_wati_request())) && count($GLOBALS['calls']) === 2 && !SCM_Wati_Test::$saved, 'Wati rejection does not allow an enquiry.');
 fixtures();
-check(is_wp_error(SCM_Wati_Test::scm_otp(scm_wati_request())) && count($GLOBALS['calls']) === 1, 'Other SCM pages do not fall back to Wati.');
+$issued = SCM_Wati_Test::scm_otp(scm_wati_request());
+check(($issued['channel'] ?? '') === 'whatsapp' && count($GLOBALS['calls']) === 2, 'SCM course OTP shares SMS-first fallback.');
+
+fixtures();
+$event = scm_wati_request(['phone'=>'+6581234567']);
+$issued = SCM_Wati_Test::scm_event_otp($event);
+check(($issued['channel'] ?? '') === 'whatsapp' && $GLOBALS['calls'][0]['international'] &&
+    $GLOBALS['calls'][1]['payload']['recipients'][0]['target'] === '6581234567', 'SCM event fallback preserves the international calling code.');
+
+fixtures();
+$GLOBALS['bridge_options'][TLIT_LP_OTP_Delivery::OPTION] = [
+    'default'=>'mixed', 'pages'=>['oracle-fusion-financials-course-online'=>'sms'],
+];
+$financials = new SCM_Wati_Request(['phone'=>'9876543210','name'=>'Offline QA','intent'=>'general','otp_page'=>'/ai-powered-digital-marketing-course'],
+    'https://example.test/oracle-fusion-financials-course-online/');
+check(is_wp_error(SCM_Wati_Test::otp($financials)) && count($GLOBALS['calls']) === 1, 'A known Financials referer uses its SMS-only override.');
+fixtures();
+$digital = new SCM_Wati_Request(['phone'=>'9876543210','name'=>'Offline QA','intent'=>'brochure','otp_page'=>'/ai-powered-digital-marketing-course/'],
+    'https://example.test/');
+$issued = SCM_Wati_Test::otp($digital);
+$key = 'tlit_lp_otp_'.SCM_Wati_Test::hash($issued['challenge']);
+check($issued['channel'] === 'whatsapp' && $issued['expires_in'] === 600 && $GLOBALS['cache'][$key]['ttl'] === 600 &&
+    count($GLOBALS['calls']) === 2, 'Modern Digital Marketing forms use the site default and persist the WhatsApp expiry.');
+fixtures();
+$GLOBALS['bridge_options'][TLIT_LP_OTP_Delivery::OPTION] = [
+    'default'=>'sms', 'pages'=>['ai-powered-digital-marketing'=>'whatsapp'],
+];
+$digital = new SCM_Wati_Request(['phone'=>'9876543210','name'=>'Offline QA'], 'https://example.test/ai-powered-digital-marketing/');
+$issued = tlit_dm_send($digital);
+$key = 'tlit_dm_ch_'.tlit_dm_hash($issued->data['challenge']);
+check($issued->data['channel'] === 'whatsapp' && $issued->data['expires_in'] === 600 && $GLOBALS['cache'][$key]['ttl'] === 600 &&
+    array_column($GLOBALS['calls'], 'channel') === ['whatsapp'], 'WhatsApp-only Digital Marketing never calls VISPL.');
+
+fixtures();
+$GLOBALS['bridge_options'][TLIT_LP_OTP_Delivery::OPTION] = ['default'=>'whatsapp'];
+$unmanaged = new SCM_Wati_Request(['phone'=>'9876543210','name'=>'Offline QA','intent'=>'general','otp_page'=>'/free-sql-training-44819/']);
+check(is_wp_error(SCM_Wati_Test::otp($unmanaged)) && array_column($GLOBALS['calls'], 'channel') === ['sms'], 'Unmanaged callers keep their existing SMS policy.');
+
+$sanitized = TLIT_LP_OTP_Delivery::sanitize(['default'=>['invalid'], 'pages'=>[
+    'oracle-fusion-scm-course-it'=>'sms', 'oracle-fusion-scm-training-course-it'=>'',
+    'ai-powered-digital-marketing'=>['invalid'], 'free-sql-training-44819'=>'whatsapp',
+]]);
+check($sanitized === ['default'=>'mixed','pages'=>['oracle-fusion-scm-course-it'=>'sms']], 'Only known page overrides and delivery modes can be saved.');
 putenv('TLIT_WATI_API_HOST');
 putenv('TLIT_WATI_API_TOKEN');
 require_once dirname(__DIR__, 2).'/conversation-bridge/includes/whatsapp-registration.php';

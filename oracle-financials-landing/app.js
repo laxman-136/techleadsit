@@ -33,9 +33,11 @@ function payload(){
   marketingConsent:false,consent_text:'I agree to be contacted by Tech Leads IT about this demo and course.',contact_consent:v.consent==='on',journey:journeySnapshot()};
 }
 function message(text,error=false){status.textContent=text;status.classList.toggle('error',error)}
-async function api(route,data){const response=await fetch(endpoint+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});let result;try{result=await response.json()}catch{throw Error('Registration is temporarily unavailable. Please call +91 8125 32 32 32.')}if(!response.ok||result.success!==true)throw Error(result.message||'Your request could not be saved. Please try again.');return result}
+async function api(route,data){const response=await fetch(endpoint+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data),signal:AbortSignal.timeout(route==='otp'?30000:20000)});let result;try{result=await response.json()}catch{throw Error('Registration is temporarily unavailable. Please call +91 8125 32 32 32.')}if(!response.ok||result.success!==true)throw Error(result.message||'Your request could not be saved. Please try again.');return result}
 
 const questionSteps=[...form.querySelectorAll('fieldset.qg')];
+let otpChannel = 'SMS';
+let otpMinutes = 5;
 const CONTACT=questionSteps.length, OTP=CONTACT+1;
 const totalSteps=CONTACT+1+(otpRequired?1:0);
 const contactStep=document.querySelector('#contact-step'),otpPanel=document.querySelector('#otp-panel'),backButton=document.querySelector('#form-back');
@@ -50,7 +52,8 @@ function draft(state='incomplete',field='contact',error=''){
  if(complete)return Promise.resolve();
  const p=payload();if(!p.name?.trim()||!p.email||!form.elements.email.checkValidity())return Promise.resolve();
  const v={name:p.name,phone:p.phone,email:p.email,goal:p.goal,...p.details,contact_consent:p.contact_consent,marketing_consent:false,collection_notice:"Name and valid email start live form progress saving; notice v3, 2026-11-10"};const progress=currentStep+1;
- draftQueue=draftQueue.catch(()=>{}).then(async()=>{if(complete)return;const r=await api('draft',{...p,draft_token:draftToken,values:v,lifecycle_status:state,current_step:progress,total_steps:totalSteps,last_field:field,otp_error:error});draftToken=r.draft_token;}).catch(()=>{});
+ const issuedChallenge = state === 'otp_pending' ? challenge : '';
+ draftQueue=draftQueue.catch(()=>{}).then(async()=>{if(complete)return;const r=await api('draft',{...p,draft_token:draftToken,values:v,lifecycle_status:state,current_step:progress,total_steps:totalSteps,last_field:field,otp_error:error,otp_challenge:issuedChallenge});draftToken=r.draft_token;}).catch(()=>{});
  return draftQueue;
 }
 const draftFields=['name','phone','email','fin_state','consent'];
@@ -80,7 +83,7 @@ function showStep(step,focus=true){
  stepBar.style.width=`${(step+1)/totalSteps*100}%`;
  submit.textContent=step<CONTACT?'Continue':step===CONTACT?'Book My Free Demo':'Verify & Book My Free Demo';
  stepNote.textContent=step<CONTACT?'Free to attend · No payment needed':step===CONTACT?(otpRequired?'Next, we send a code to verify your mobile number.':'By booking, you agree to be contacted on WhatsApp and email.'):'Enter the code to confirm your request.';
- if(step===OTP)document.querySelector('.otp-destination').textContent='Enter the 4-digit SMS code sent to +91 '+form.elements.phone.value;
+ if(step===OTP)document.querySelector('.otp-destination').textContent='Enter the 4-digit code sent via '+otpChannel+' to +91 '+form.elements.phone.value;
  if(focus){const target=step<CONTACT?questionSteps[step].querySelector('input:checked,input'):step===CONTACT?form.elements.name:form.elements.otp;target.focus({preventScroll:true})}
 }
 function showEnd(title,text,canChange){
@@ -111,7 +114,7 @@ form.elements.phone.addEventListener('input',()=>{
  challenge='';form.elements.otp.value='';paintOtp();
 });
 form.elements.phone.removeAttribute('maxlength');
-async function sendCode(){const p=payload();await draft();const r=await api('otp',{name:p.name,phone:p.phone,intent:'general'});challenge=r.challenge;cooldownUntil=Date.now()+30000;showStep(OTP);message('We sent a four-digit code to your mobile. Enter it to confirm your request.');await draft('otp_pending','otp')}
+async function sendCode(){const p=payload();await draft();const r=await api('otp',{name:p.name,phone:p.phone,intent:'general',otp_page:location.pathname});challenge=r.challenge;otpChannel=r.channel==='whatsapp'?'WhatsApp':'SMS';otpMinutes=Math.ceil((Number(r.expires_in)||300)/60);cooldownUntil=Date.now()+30000;showStep(OTP);message('Your code is valid for '+otpMinutes+' minutes.');await draft('otp_pending','otp')}
 function finish(receipt){
  const attendance=values().q_attend||'';
  complete=true;message('');

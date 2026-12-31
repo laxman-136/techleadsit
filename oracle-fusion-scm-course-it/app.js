@@ -375,8 +375,8 @@ function attachLeadForm(container, source, closeButton) {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name: body.get('name'), phone: body.get('countryCode') + body.get('mobile'),
-        registrationId: body.get('registrationId'), intent: body.get('intent'), source
-      }), signal: AbortSignal.timeout(20000)
+        registrationId: body.get('registrationId'), intent: body.get('intent'), source, otp_page: location.pathname
+      }), signal: AbortSignal.timeout(30000)
     });
     let result;
     try { result = await response.json(); }
@@ -390,7 +390,9 @@ function attachLeadForm(container, source, closeButton) {
     resendAvailableAt = Date.now() + 30000;
     clearInterval(resendTimer);
     resendTimer = setInterval(updateResend, 1000);
-    otpDestination.textContent = 'Enter the four-digit SMS code sent to +91 ' + body.get('mobile') + '.';
+    const channel = result.channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
+    const minutes = Math.ceil((Number(result.expiresIn) || 300) / 60);
+    otpDestination.textContent = 'Enter the four-digit code sent via ' + channel + ' to +91 ' + body.get('mobile') + '. Valid for ' + minutes + ' minutes.';
     setStep(steps.length);
     showMessage('Code sent. Enter it below to complete your request.', 'success');
   }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechLeadsIT Landing Pages
  * Description: Serves high-performance custom HTML landing pages at clean URLs and handles secure lead routing to TeleCRM.
- * Version: 1.7.80
+ * Version: 1.7.81
  * Author: TechLeadsIT
  */
 
@@ -15,6 +15,8 @@ require_once __DIR__.'/digital-marketing-integration/techleadsit-digital-marketi
 require_once __DIR__.'/digital-marketing-integration/wp-render.php';
 require_once __DIR__.'/landing-page-leads/landing-page-leads.php';
 require_once __DIR__.'/landing-page-leads/sale-payments-admin.php';
+require_once __DIR__.'/admin-settings/otp-integrations.php';
+require_once __DIR__.'/admin-settings/settings-ui.php';
 require_once __DIR__.'/digital-marketing-integration/v2-render.php';
 require_once __DIR__.'/oracle-fusion-technical-oic-live-demo/route.php';
 
@@ -200,7 +202,7 @@ function techleadsit_route_landing_pages() {
                         $config='<script>window.FINANCIALS_FORM_CONFIG={otpRequired:'.(tlit_financials_otp_required()?'true':'false').'};</script>';
                         $html_content=str_replace('</head>',$config.'</head>',$html_content);
                     }
-                    $html_content=str_replace(array('href="styles.css"','href="styles-landing.css"','href="theme.css"','src="app.js"','src="assets/','href="assets/'),array('href="'.$asset_url.'styles.css?v=1.7.18"','href="'.$asset_url.'styles-landing.css?v=1.0.4"','href="'.$asset_url.'theme.css"','src="'.$asset_url.'app.js?v=1.8.4"','src="'.$asset_url.'assets/','href="'.$asset_url.'assets/'),$html_content);
+                    $html_content=str_replace(array('href="styles.css"','href="styles-landing.css"','href="theme.css"','src="app.js"','src="assets/','href="assets/'),array('href="'.$asset_url.'styles.css?v=1.7.18"','href="'.$asset_url.'styles-landing.css?v=1.0.4"','href="'.$asset_url.'theme.css"','src="'.$asset_url.'app.js?v=1.8.5"','src="'.$asset_url.'assets/','href="'.$asset_url.'assets/'),$html_content);
                     $html_content=str_replace('src="tab-attention.js?v=2"','src="'.$asset_url.'tab-attention.js?v=2"',$html_content);
                     $html_content=str_replace('href="policies.css"','href="'.$asset_url.'policies.css"',$html_content);
                     $html_content=str_replace('href="index.html"','href="/oracle-fusion-financials-course-online/"',$html_content);
@@ -264,8 +266,8 @@ function techleadsit_route_landing_pages() {
                 if ($slug === 'oracle-fusion-scm-course-it') {
                     $asset_url = plugin_dir_url(__FILE__) . 'oracle-fusion-scm-course-it/';
                     $html_content = str_replace(
-                        array('href="styles.css?v=1.7.41"', 'src="form-controls.js?v=1.7.41"', 'src="app.js?v=1.7.41"', 'src="assets/', 'href="assets/', 'poster="assets/'),
-                        array('href="'.$asset_url.'styles.css?v=1.7.41"', 'src="'.$asset_url.'form-controls.js?v=1.7.41"', 'src="'.$asset_url.'app.js?v=1.7.41"', 'src="'.$asset_url.'assets/', 'href="'.$asset_url.'assets/', 'poster="'.$asset_url.'assets/'),
+                        array('href="styles.css?v=1.7.41"', 'src="form-controls.js?v=1.7.41"', 'src="app.js?v=1.7.81"', 'src="assets/', 'href="assets/', 'poster="assets/'),
+                        array('href="'.$asset_url.'styles.css?v=1.7.41"', 'src="'.$asset_url.'form-controls.js?v=1.7.41"', 'src="'.$asset_url.'app.js?v=1.7.81"', 'src="'.$asset_url.'assets/', 'href="'.$asset_url.'assets/', 'poster="'.$asset_url.'assets/'),
                         $html_content
                     );
                     $html_content = techleadsit_render_scm_schedule($html_content);
@@ -282,7 +284,7 @@ function techleadsit_route_landing_pages() {
                     $event_style = 'styles.css?v=7';
                     $event_script = $slug === 'scm-batch-80' ? 'app.js?v=13' : 'app.js?v=12';
                     if ($slug === 'rm-smc-788988') {
-                        $event_script = 'verified.js?v=4';
+                        $event_script = 'verified.js?v=5';
                         $html_content = str_replace('href="verified.css?v=5"', 'href="'.$asset_url.'verified.css?v=5"', $html_content);
                         $config = ['otp' => rest_url('tlit-leads/v1/scm-event-otp'), 'submit' => rest_url('tlit-leads/v1/scm-event-registration')];
                         $html_content = str_replace('</head>', '<script>window.scmEventRegistration='.wp_json_encode($config, JSON_HEX_TAG).';</script></head>', $html_content);
@@ -323,7 +325,7 @@ function techleadsit_route_landing_pages() {
                 $html_content = str_replace('href="index.css"', 'href="' . $plugin_url . 'index.css"', $html_content);
                 $html_content = str_replace('src="index.js"', 'src="' . $plugin_url . 'index.js"', $html_content);
                 $html_content = str_replace('href="styles.css"', 'href="' . $plugin_url . 'styles.css?v=12.0"', $html_content);
-                $html_content = str_replace('src="script.js"', 'src="' . $plugin_url . 'script.js?v=12.1"', $html_content);
+                $html_content = str_replace('src="script.js"', 'src="' . $plugin_url . ($folder === 'f-hcm-course' ? 'script.js?v=12.2"' : 'script.js?v=12.1"'), $html_content);
                 $html_content = str_replace('src="logo-dark.png"', 'src="' . $plugin_url . 'logo-dark.png"', $html_content);
                 $html_content = str_replace('src="logo-light.png"', 'src="' . $plugin_url . 'logo-light.png"', $html_content);
                 $html_content = str_replace('src="images/', 'src="' . $plugin_url . 'images/', $html_content);
@@ -1722,24 +1724,25 @@ function techleadsit_handle_send_otp(WP_REST_Request $request) {
     // Generate secure 4-digit OTP
     $otp = sprintf('%04d', wp_rand(1000, 9999));
 
-    // Dispatch SMS via VISPL Gateway
-    $sms_res = techleadsit_send_vispl_sms($clean_phone, $otp, $name);
+    $page = TLIT_LP_OTP_Delivery::request_page($request, $params, TLIT_LP_OTP_Delivery::pages()['hcm']);
+    $delivery = TLIT_LP_OTP_Delivery::send($page, $clean_phone, $otp, $name);
 
-    if (!$sms_res['success']) {
+    if (!$delivery['success']) {
         return new WP_REST_Response(array(
             'success' => false,
-            'message' => $sms_res['message']
+            'message' => $delivery['message'] ?? 'We could not send the verification code. Please try again.'
         ), 500);
     }
 
-    // Store OTP in transient for 5 minutes (300 seconds)
-    set_transient('techleads_otp_' . $phone_hash, $otp, 300);
+    set_transient('techleads_otp_' . $phone_hash, $otp, $delivery['ttl']);
 
     // Set cooldown for 25 seconds to align with 30s UI resend timer
     set_transient('techleads_otp_cooldown_' . $phone_hash, '1', 25);
 
     return new WP_REST_Response(array(
         'success' => true,
+        'channel' => $delivery['channel'],
+        'expires_in' => $delivery['ttl'],
         'message' => 'Verification code sent to +91 ' . substr($clean_phone, 0, 5) . ' ' . substr($clean_phone, 5) . '.'
     ), 200);
 }
@@ -2047,6 +2050,9 @@ function techleadsit_add_admin_menu() {
     );
 }
 
+add_action('admin_enqueue_scripts', [TLIT_LP_Settings_UI::class, 'assets']);
+add_action('admin_menu', [TLIT_LP_OTP_Admin::class, 'menu']);
+add_action('admin_init', [TLIT_LP_OTP_Admin::class, 'register']);
 add_action('admin_init', 'techleadsit_register_multi_course_settings');
 function techleadsit_register_multi_course_settings() {
     $courses = techleadsit_get_courses_registry();
@@ -2142,47 +2148,66 @@ function techleadsit_render_multi_course_settings_page() {
     }
 
     $courses = techleadsit_get_courses_registry();
-    $active_tab = isset($_GET['tab']) && isset($courses[$_GET['tab']]) ? sanitize_key($_GET['tab']) : 'hcm';
+    $tab = is_string($_GET['tab'] ?? null) ? sanitize_key($_GET['tab']) : '';
+    $active_tab = isset($courses[$tab]) ? $tab : 'hcm';
     $current_course = $courses[$active_tab];
     $opts = techleadsit_get_course_options($active_tab);
     $scm_schedule = $active_tab === 'scm' ? techleadsit_get_scm_schedule() : array();
     $scm_errors = $active_tab === 'scm' ? get_settings_errors('techleadsit_course_settings_scm') : array();
-    if ($active_tab === 'digital_marketing' && function_exists('settings_errors')) settings_errors('techleadsit_course_settings_digital_marketing');
     ?>
-<style><?php readfile(__DIR__ . "/admin-settings/settings.css"); ?></style>
-    <div class="wrap tl-settings" data-theme="dark">
-<header class="tl-header"><div><span class="tl-eyebrow">TECHLEADS IT / CAMPAIGN WORKSPACE</span><h1>Landing page settings<span class="tl-heading-dot">.</span></h1><p>Set your schedule. Personalize your message. Keep every page in sync.</p></div><div class="tl-theme" role="group" aria-label="Appearance"><button type="button" data-set-theme="light" aria-pressed="false">☀ Light</button><button type="button" data-set-theme="dark" aria-pressed="true">☾ Dark</button></div></header><div class="tl-course-intro"><span class="tl-eyebrow">01 / CHOOSE A COURSE</span><p>Each course has its own settings. Select one to get started.</p></div>
+    <div class="wrap tl-settings tl-campaign-settings" data-theme="dark">
+        <?php TLIT_LP_Settings_UI::header('campaign'); ?>
+        <div class="tl-settings-layout">
+            <aside class="tl-settings-rail">
+                <nav class="tl-rail-nav" aria-label="Courses">
+                    <h2>Courses</h2>
+                    <?php foreach ($courses as $cid => $cdata) :
+                        $tab_url = add_query_arg(['page' => TLIT_LP_Settings_UI::CAMPAIGN_PAGE, 'tab' => $cid], admin_url('admin.php'));
+                        ?>
+                        <a href="<?php echo esc_url($tab_url); ?>"<?php if ($cid === $active_tab) echo ' aria-current="page"'; ?>>
+                            <span class="dashicons <?php echo esc_attr($cdata['icon']); ?>" aria-hidden="true"></span>
+                            <span><?php echo esc_html($cdata['name']); ?></span>
+                            <span class="tl-course-count"><?php echo count($cdata['slugs']); ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                </nav>
+                <nav class="tl-rail-nav tl-jump-nav" aria-label="Settings sections">
+                    <h2>On this page</h2>
+                    <?php if ($active_tab === 'offer') : ?>
+                        <a href="#tl-offer">Offer settings</a>
+                    <?php else : ?>
+                        <a href="#tl-presets">Schedule presets</a>
+                        <?php if ($active_tab === 'scm') : ?><a href="#tl-scm-live-demo">SCM demo details</a><?php endif; ?>
+                        <?php if ($active_tab === 'financials') : ?><a href="#tl-financials-demo">Financials demo date</a><?php endif; ?>
+                        <?php if ($active_tab === 'digital_marketing') : ?><a href="#tl-marketing">Digital Marketing integration</a><?php endif; ?>
+                        <a href="#tl-countdown">Countdown banner</a>
+                        <a href="#tl-batch">Batch schedule</a>
+                        <a href="#tl-verification">Phone verification</a>
+                        <a href="#tl-pages">Connected pages</a>
+                    <?php endif; ?>
+                </nav>
+            </aside>
+            <div class="tl-settings-content">
+                <div class="tl-context">
+                    <div>
+                        <h2 class="tl-view-title"><?php echo esc_html($current_course['name']); ?></h2>
+                        <p><?php echo $active_tab === 'offer' ? 'Manage the offer, checkout and phone verification.' : 'Manage the schedule and verification across this course’s landing pages.'; ?></p>
+                    </div>
+                    <button type="submit" form="techleadsitForm" class="button button-primary">Save changes</button>
+                </div>
+
+        <?php if ($active_tab === 'digital_marketing') settings_errors('techleadsit_course_settings_digital_marketing'); ?>
         <?php if ($scm_errors) settings_errors('techleadsit_course_settings_scm'); ?>
         <?php if (isset($_GET['settings-updated']) && $_GET['settings-updated'] && !$scm_errors) : ?>
-            <div class="notice notice-success is-dismissible" style=" margin-bottom: 20px">
-                <?php if ($active_tab === 'offer') : ?>
-                    <p>Offer landing page settings saved.</p>
-                <?php else : ?>
-                    <p><strong>Campaign Updated!</strong> Landing pages for <strong><?php echo esc_html($current_course['name']); ?></strong> are now broadcasting your updated schedule.</p>
-                <?php endif; ?>
+            <div class="notice notice-success is-dismissible">
+                <p><?php echo esc_html($active_tab === 'offer' ? 'Offer settings saved.' : 'Settings saved for '.$current_course['name'].'.'); ?></p>
             </div>
         <?php endif; ?>
-
-        <!-- Course Category Tabs -->
-        <nav aria-label="Courses" class="nav-tab-wrapper" style="margin-bottom: 20px">
-            <?php foreach ($courses as $cid => $cdata) : 
-                $is_active = ($cid === $active_tab);
-                $tab_url = add_query_arg(array('page' => 'techleadsit-batch-settings', 'tab' => $cid), admin_url('admin.php'));
-            ?>
-                <a href="<?php echo esc_url($tab_url); ?>" aria-current="<?php echo $is_active ? 'page' : 'false'; ?>" class="nav-tab <?php echo $is_active ? 'nav-tab-active' : ''; ?>" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px">
-                    <span class="dashicons <?php echo esc_attr($cdata['icon']); ?>" style=" width: 18px"></span>
-                    <?php echo esc_html($cdata['name']); ?>
-                    <span style=" padding: 1px 7px">
-                        <?php echo count($cdata['slugs']); ?>
-                    </span>
-                </a>
-            <?php endforeach; ?>
-        </nav>
 
         <?php if ($active_tab === 'offer') : ?>
             <?php $offer_url = home_url('/'.TLIT_LP_Leads::SCM_SALE_PUBLIC_SLUG.'/'); ?>
             <section class="tl-panel" id="tl-offer" aria-labelledby="tl-offer-title">
-                <h2 id="tl-offer-title">Offer Landing Page</h2>
+                <h3 id="tl-offer-title">Offer settings</h3>
                 <p>Live URL <a href="<?php echo esc_url($offer_url); ?>"><?php echo esc_html($offer_url); ?></a></p>
                 <p>Offer window 20–31 December 2026, India Standard Time.</p>
                 <form id="techleadsitForm" method="post" action="options.php">
@@ -2191,7 +2216,7 @@ function techleadsit_render_multi_course_settings_page() {
                     <p><label><input type="checkbox" name="techleadsit_course_settings_offer[countdown_enabled]" value="1" <?php checked(1, (int) $opts['countdown_enabled']); ?>> Show offer countdown</label></p>
                     <p><label><input type="checkbox" name="techleadsit_course_settings_offer[checkout_enabled]" value="1" <?php checked(1, (int) $opts['checkout_enabled']); ?>> Enable plan checkout during the offer window</label></p>
                     <p class="description">Confirm each checkout accepts its coupon at the advertised price and grants the stated access before enabling payment links.</p>
-                    <p><label><input type="checkbox" name="techleadsit_course_settings_offer[sms_verification_enabled]" value="1" <?php checked(1, (int) $opts['sms_verification_enabled']); ?>> Require SMS verification for Indian enquiries</label></p>
+                    <p><label><input type="checkbox" name="techleadsit_course_settings_offer[sms_verification_enabled]" value="1" <?php checked(1, (int) $opts['sms_verification_enabled']); ?>> Require phone verification for Indian enquiries</label></p>
                     <p id="tl-feedback" role="status"></p>
                     <div class="tl-save">
                         <span></span>
@@ -2199,51 +2224,66 @@ function techleadsit_render_multi_course_settings_page() {
                     </div>
                 </form>
             </section>
-            <script><?php readfile(__DIR__ . "/admin-settings/settings.js"); ?></script>
+            </div>
+        </div>
     </div>
             <?php return; ?>
         <?php endif; ?>
 
-        <!-- 🚀 Marketing Strategy Quick Presets Panel -->
-        <div class="tl-presets" style=" padding: 18px 24px; margin-bottom: 24px">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 12px">
-                <div>
-                    <h3 style="margin: 0; display: flex; align-items: center; gap: 8px">
-                        <span class="dashicons dashicons-superhero-alt" style=" width: 18px"></span>
-                        Start with a schedule
-                    </h3>
-                    <p style="margin: 3px 0 0">Optional: choose a starting point, review the dates and seats, then save your changes.</p>
-                </div>
-            </div>
-            
-            <div style="display: flex; gap: 10px; flex-wrap: wrap">
-                <button type="button" class="button" onclick="applyCampaignPreset('sprint3d')" style=" padding: 4px 12px">
-                    <strong>In 3 days ↗</strong><small>Evening batch · 8:30 PM</small>
-                </button>
-                <button type="button" class="button" onclick="applyCampaignPreset('weekend')" style=" padding: 4px 12px">
-                    <strong>Next weekend ↗</strong><small>Saturday · 10:00 AM</small>
-                </button>
-                <button type="button" class="button" onclick="applyCampaignPreset('upcoming_weekday')" style=" padding: 4px 12px">
-                    <strong>Next weekday ↗</strong><small>Monday or Wednesday · 8:30 PM</small>
-                </button>
-                <button type="button" class="button" onclick="restoreCampaignSettings()" style=" padding: 4px 12px">
-                    <strong>Restore saved ↺</strong><small>Discard edits to this form</small>
-                </button>
-            </div>
+        <div class="tl-campaign-overview" aria-label="Saved campaign settings">
+            <?php if ($scm_schedule) : ?>
+                <a class="tl-overview-card" href="#tl-scm-live-demo">
+                    <span><span class="dashicons dashicons-calendar-alt" aria-hidden="true"></span> Free demo</span>
+                    <strong><?php echo esc_html($scm_schedule['scm_demo_datetime']->format('j M Y')); ?></strong>
+                    <small><?php echo esc_html($scm_schedule['scm_demo_datetime']->format('g:i A').' IST · Edit demo'); ?></small>
+                </a>
+            <?php else : ?>
+                <a class="tl-overview-card" href="#tl-countdown">
+                    <span><span class="dashicons dashicons-clock" aria-hidden="true"></span> Countdown banner</span>
+                    <strong><?php echo empty($opts['countdown_enabled']) ? 'Off' : 'On'; ?></strong>
+                    <small>Edit countdown</small>
+                </a>
+            <?php endif; ?>
+            <a class="tl-overview-card" href="<?php echo $scm_schedule ? '#tl-scm-live-demo' : '#tl-batch'; ?>">
+                <span><span class="dashicons dashicons-calendar" aria-hidden="true"></span> Next batch</span>
+                <strong><?php echo esc_html($scm_schedule ? $scm_schedule['scm_batch_datetime']->format('j M Y') : ($opts['batch_start_date'] ?: 'Set a date')); ?></strong>
+                <small><?php echo esc_html($scm_schedule ? $scm_schedule['scm_batch_datetime']->format('g:i A').' IST · Edit schedule' : 'Edit schedule'); ?></small>
+            </a>
+            <a class="tl-overview-card" href="#tl-pages">
+                <span><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Connected pages</span>
+                <strong><?php echo count($current_course['slugs']); ?></strong>
+                <small>View landing pages</small>
+            </a>
         </div>
 
-        <p id="tl-feedback" class="tl-feedback" role="status" aria-live="polite">Choose a preset or edit the settings below.</p>
-        <nav class="tl-section-nav" aria-label="Settings sections">
-            <?php if ($active_tab === 'scm') : ?><a href="#tl-scm-live-demo">SCM landing page demo details</a><?php endif; ?>
-            <?php if ($active_tab === 'financials') : ?><a href="#tl-financials-demo">Financials course demo date</a><?php endif; ?>
-            <a href="#tl-countdown">Countdown banner</a><a href="#tl-batch">Batch schedule</a><a href="#tl-verification">Phone verification</a><a href="#tl-pages">Connected pages</a>
-        </nav>
+        <section class="tl-panel tl-presets" id="tl-presets" aria-labelledby="tl-presets-title">
+            <div class="tl-panel-heading">
+                <div>
+                    <h3 id="tl-presets-title">Schedule presets</h3>
+                    <p>Apply a starting schedule, then review the dates and seats.</p>
+                </div>
+                <button type="button" class="button" onclick="restoreCampaignSettings()">Restore saved</button>
+            </div>
+            <div class="tl-preset-grid">
+                <button type="button" class="button" onclick="applyCampaignPreset('sprint3d')">
+                    <strong>In 3 days</strong><small>Evening batch · 8:30 PM</small>
+                </button>
+                <button type="button" class="button" onclick="applyCampaignPreset('weekend')">
+                    <strong>Next weekend</strong><small>Saturday · 10:00 AM</small>
+                </button>
+                <button type="button" class="button" onclick="applyCampaignPreset('upcoming_weekday')">
+                    <strong>Next weekday</strong><small>Monday or Wednesday · 8:30 PM</small>
+                </button>
+            </div>
+            <p id="tl-feedback" class="tl-feedback" role="status"></p>
+        </section>
+
         <form method="post" action="options.php" id="techleadsitForm">
             <?php settings_fields('techleadsit_course_group_' . $active_tab); ?>
             <?php if($active_tab==='digital_marketing'): ?>
-            <fieldset style="padding:20px;margin:20px 0"><legend><strong>Digital Marketing integration</strong></legend>
+            <fieldset id="tl-marketing"><legend><strong>Digital Marketing integration</strong></legend>
             <p>Connected URL: <a href="<?php echo esc_url(home_url('/ai-powered-digital-marketing/')); ?>">AI Powered Digital Marketing</a> · <a href="<?php echo esc_url(home_url('/ai-powered-digital-marketing-course/')); ?>">AI Powered Digital Marketing Course (V2)</a> · <a href="<?php echo esc_url(home_url('/ai-powered-digital-marketing-training/')); ?>">AI Powered Digital Marketing Training (V3)</a>. Banner visibility/date/seats and schedule controls are below. Zero seats means full.</p>
-            <?php foreach(array('dm_chat_enabled'=>'Show course chatbot','dm_chat_otp_required'=>'Require SMS OTP for chatbot brochure leads (turning off accepts unverified phone numbers)','dm_live_enabled'=>'Enable live enquiries (requires SMS OTP and WordPress lead storage)','dm_seats_enabled'=>'Show seats remaining','dm_gtm_enabled'=>'Load existing GTM4WP container','dm_geo_enabled'=>'Detect approximate city/state through existing ipapi provider when the demo opens','dm_clarity_enabled'=>'Load existing Clarity project (leave off if GTM already loads Clarity)') as $field=>$label): ?>
+            <?php foreach(array('dm_chat_enabled'=>'Show course chatbot','dm_chat_otp_required'=>'Require phone verification for chatbot brochure leads (turning off accepts unverified phone numbers)','dm_live_enabled'=>'Enable live enquiries (requires phone verification and WordPress lead storage)','dm_seats_enabled'=>'Show seats remaining','dm_gtm_enabled'=>'Load existing GTM4WP container','dm_geo_enabled'=>'Detect approximate city/state through existing ipapi provider when the demo opens','dm_clarity_enabled'=>'Load existing Clarity project (leave off if GTM already loads Clarity)') as $field=>$label): ?>
             <p><label><input type="checkbox" name="techleadsit_course_settings_digital_marketing[<?php echo esc_attr($field); ?>]" value="1" <?php checked(1,(int)($opts[$field]??0)); ?>> <?php echo esc_html($label); ?></label></p>
             <?php endforeach; ?><p>Demo and brochure-popup enquiries require OTP. The chatbot has its own OTP switch; when off, its phone numbers are marked unverified. Counsellor enrolment/payment fields remain untouched.</p></fieldset>
             <?php tlit_dm_ai_course_key_field(); ?>
@@ -2268,7 +2308,7 @@ function techleadsit_render_multi_course_settings_page() {
                 <h2 id="tl-scm-live-demo-title" style="margin: 0">SCM landing page demo details</h2>
                 <p id="tl-scm-live-demo-help">Enter the dates and times in India Standard Time (IST) for <a href="<?php echo esc_url(home_url('/oracle-fusion-scm-course-it')); ?>">/oracle-fusion-scm-course-it</a>. These details update its countdown, registration messages, and demo schedule.</p>
                 <p>The <a href="<?php echo esc_url(home_url('/scm-batch-80')); ?>">/scm-batch-80 event page</a> keeps its separate schedule and registration.</p>
-                <p>On this course form, Indian (+91) numbers require SMS OTP; international numbers submit without OTP and are marked unverified. The legacy OTP switches below apply to the older templates.</p>
+                <p>On this course form, Indian (+91) numbers require phone verification. International numbers submit without a code and are marked unverified. The legacy OTP switches below apply to the older templates.</p>
                 <table class="form-table" style="margin-top: 0">
                     <?php foreach (array('scm_demo_datetime' => 'Free demo date and time', 'scm_batch_datetime' => 'Regular batch start date and time') as $key => $label) : ?>
                     <tr>
@@ -2398,9 +2438,9 @@ function techleadsit_render_multi_course_settings_page() {
                             <span class="dashicons dashicons-smartphone"></span>
                             Phone verification
                         </h2>
-                        <p style="margin: 4px 0 0">Choose where visitors verify their phone number with a four-digit SMS code.</p>
+                        <p style="margin: 4px 0 0">Choose where visitors verify their phone number with a four-digit code. <a href="<?php echo esc_url(TLIT_LP_OTP_Admin::url()); ?>">Manage SMS and WhatsApp delivery</a>.</p>
                     </div>
-                    <span style=" padding: 3px 12px">SMS verification settings</span>
+                    <span style=" padding: 3px 12px">Verification rules</span>
                 </div>
 
                 <table class="form-table" style="margin-top: 0">
@@ -2409,7 +2449,7 @@ function techleadsit_render_multi_course_settings_page() {
                         <td>
                             <label style="display: inline-flex; align-items: center; gap: 8px">
                                 <input type="checkbox" id="field_otp_verification_enabled" name="techleadsit_course_settings_<?php echo esc_attr($active_tab); ?>[otp_verification_enabled]" value="1" <?php checked(!empty($opts['otp_verification_enabled'])); ?> style="width: 18px">
-                                Require 4-Digit SMS OTP Verification for <?php echo esc_html($current_course['name']); ?>
+                                Require phone verification for <?php echo esc_html($current_course['name']); ?>
                             </label>
                             <p class="description" style=" margin-top: 5px">If unchecked, OTP verification is turned off across all landing pages in this course (leads submit directly with 1-click).</p>
                         </td>
@@ -2480,7 +2520,7 @@ function techleadsit_render_multi_course_settings_page() {
             <div class="tl-panel" id="tl-pages" style=" padding: 20px; margin-bottom: 24px">
                 <h3 style=" margin: 0 0 12px 0; display: flex; align-items: center; gap: 8px">
                     <span class="dashicons dashicons-admin-links"></span>
-                    Connected Landing Pages for <?php echo esc_html($current_course['name']); ?> (<?php echo count($current_course['slugs']); ?> URLs auto-updated)
+                    Connected landing pages
                 </h3>
                 <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px">
                     <?php foreach ($current_course['slugs'] as $slug => $file) : 
@@ -2496,11 +2536,11 @@ function techleadsit_render_multi_course_settings_page() {
                 </div>
             </div>
 
-            <div class="tl-save" style="position: sticky; bottom: 20px; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between">
+            <div class="tl-save">
                 <span>
                     Changes will apply to all <strong><?php echo count($current_course['slugs']); ?> pages</strong> under <strong><?php echo esc_html($current_course['name']); ?></strong>.
                 </span>
-                <?php submit_button('Save changes', 'primary', 'submit', false, array('style' => 'background: #4f46e5; border-color: #4338ca; padding: 8px 24px; font-weight: 800; font-size: 14px; border-radius: 8px; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25); cursor: pointer;')); ?>
+                <?php submit_button('Save changes', 'primary', 'submit', false); ?>
             </div>
         </form>
 
@@ -2631,7 +2671,8 @@ function techleadsit_render_multi_course_settings_page() {
             }
         }
         </script>
-        <script><?php readfile(__DIR__ . "/admin-settings/settings.js"); ?></script>
+            </div>
+        </div>
     </div>
     <?php
 }

@@ -2,7 +2,7 @@
 if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/sale-payments.php';
 require_once dirname(__DIR__).'/conversation-bridge/includes/self-paced.php';
-require_once dirname(__DIR__).'/conversation-bridge/includes/wati-api.php';
+require_once __DIR__.'/otp-delivery.php';
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
@@ -209,24 +209,6 @@ trait TLIT_LP_SCM_OTP {
         return str_starts_with($phone, '+91') ? substr($phone, 3) : $phone;
     }
 
-    private static function scm_training_send_whatsapp($phone, $code) {
-        $connection = class_exists('TLIT_CB_WhatsApp_Registration')
-            ? TLIT_CB_WhatsApp_Registration::connection() : TLIT_Wati_API::connection();
-        if (!$connection) { return false; }
-        $message_id = wp_generate_uuid4();
-        $response = TLIT_Wati_API::send_template($connection, [
-            'channel' => '918499977721',
-            'template_name' => 'ads_otp',
-            'broadcast_name' => 'scm-training-otp',
-            'recipients' => [[
-                'target' => '91'.$phone,
-                'local_message_id' => $message_id,
-                'custom_params' => [['name' => '1', 'value' => $code]],
-            ]],
-        ], 8);
-        return TLIT_Wati_API::outcome($response, $message_id) === 'submitted';
-    }
-
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
         $international_enabled = $scope === 'rm-smc-788988';
@@ -251,9 +233,6 @@ trait TLIT_LP_SCM_OTP {
             ($intent === 'brochure' && $placement !== 'popup')) {
             return self::error($international_enabled ? 'Enter your name and a valid mobile number for the selected country.' : 'Enter your name and a valid Indian (+91) mobile number.');
         }
-        if (!function_exists('techleadsit_send_vispl_sms')) {
-            return self::error('SMS verification is unavailable. Please contact the course advisor.', 503);
-        }
         if (!self::rate('ip-'.($_SERVER['REMOTE_ADDR'] ?? ''), 10, 3600) || !self::rate('phone-'.$phone, 3, 600)) {
             return self::error('Too many code requests. Please try again later.', 429);
         }
@@ -272,22 +251,20 @@ trait TLIT_LP_SCM_OTP {
                 'hash' => self::hash($challenge.'|'.$code), 'tries' => 0, 'expires' => time() + 300,
             ];
             if (!set_transient($key, $state, 300)) return self::error('We could not prepare verification. Please try again.', 503);
-            $sent = techleadsit_send_vispl_sms($phone, $code, $name, $international_enabled && str_starts_with($phone, '+'));
-            $channel = 'sms';
-            $ttl = 300;
-            if (empty($sent['success'])) {
-                if (!$scm_training_page || ($sent['outcome'] ?? '') !== 'failed' || !self::scm_training_send_whatsapp($phone, $code)) {
-                    delete_transient($key);
-                    return self::error('We could not send the verification code. Please try again or contact the course advisor.', 502);
-                }
-                $channel = 'whatsapp';
-                $ttl = 600;
-                $state['channel'] = $channel;
-                $state['expires'] = time() + $ttl;
-                if (!set_transient($key, $state, $ttl)) {
-                    delete_transient($key);
-                    return self::error('We could not prepare verification. Please try again.', 503);
-                }
+            $routes = $sale ? TLIT_LP_OTP_Delivery::pages()['offer'] : [$scope => $scope];
+            $page = TLIT_LP_OTP_Delivery::request_page($request, $p, $routes, $scope);
+            $delivery = TLIT_LP_OTP_Delivery::send($page, $phone, $code, $name, $international_enabled && str_starts_with($phone, '+'));
+            if (!$delivery['success']) {
+                delete_transient($key);
+                return self::error('We could not send the verification code. Please try again or contact the course advisor.', 502);
+            }
+            $channel = $delivery['channel'];
+            $ttl = $delivery['ttl'];
+            $state['channel'] = $channel;
+            $state['expires'] = time() + $ttl;
+            if (!set_transient($key, $state, $ttl)) {
+                delete_transient($key);
+                return self::error('We could not prepare verification. Please try again.', 503);
             }
             $active = 'tlit_lp_scm_active_'.self::hash($phone);
             $old = get_transient($active);

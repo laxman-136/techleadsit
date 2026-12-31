@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="coupon-flow.css?v=1.7.71">
   <script defer src="course-offers.js?v=1.7.72"></script>
   <script defer src="assets/dial-codes.js"></script>
-  <script defer src="page.js?v=1.7.73"></script>
+  <script defer src="page.js?v=1.7.81"></script>
   <script defer src="success-stories.js"></script>
   <link rel="stylesheet" href="offer-hero.css?v=1.7.72">
   <link rel="stylesheet" href="wordpress.css">
@@ -731,8 +731,8 @@
 </div>
 </fieldset>
 <fieldset id="sale-verification" hidden disabled>
-<p>Enter the four-digit SMS code sent to <strong id="sale-otp-number"></strong>.</p>
-<label>SMS verification code<input name="otp_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" required></label>
+<p>Enter the four-digit code sent via <strong id="sale-otp-channel"></strong> to <strong id="sale-otp-number"></strong>. <span id="sale-otp-expiry"></span></p>
+<label>Verification code<input name="otp_code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{4}" maxlength="4" required></label>
 <div class="sale-otp-actions"><button type="button" id="sale-edit">Edit details</button><button type="button" id="sale-resend">Resend code</button></div>
 </fieldset>
 <button id="sale-submit" type="submit"><span class="valid-offer">Next</span><span class="expired-only">Next</span> <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: none;">

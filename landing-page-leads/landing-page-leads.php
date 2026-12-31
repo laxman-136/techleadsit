@@ -18,7 +18,7 @@ require_once __DIR__.'/financials-bant.php';
 require_once __DIR__.'/dropoff-review.php';
 final class TLIT_LP_Leads {
     use TLIT_LP_API, TLIT_LP_Integration, TLIT_LP_SCM_OTP, TLIT_LP_Dropoff_Review, TLIT_LP_Sale_Journey;
-    const VERSION = '0.5.5';
+    const VERSION = '0.5.6';
     const OPTION = 'tlit_lp_integration';
     static function table() { global $wpdb; return $wpdb->prefix.'tlit_landing_leads'; }
     static function draft_table() { global $wpdb; return $wpdb->prefix.'tlit_form_drafts'; }
@@ -82,6 +82,7 @@ final class TLIT_LP_Leads {
             last_field varchar(40) NOT NULL DEFAULT '',
             payload longtext NOT NULL,
             otp_requested_at datetime DEFAULT NULL,
+            otp_expires_at datetime DEFAULT NULL,
             otp_failed_at datetime DEFAULT NULL,
             otp_error varchar(255) NOT NULL DEFAULT '',
             otp_attempts smallint unsigned NOT NULL DEFAULT 0,
@@ -229,11 +230,30 @@ final class TLIT_LP_Leads {
     static function draft_status($row) {
         $status=is_object($row)?($row->lifecycle_status??'incomplete'):($row['lifecycle_status']??'incomplete');
         $requested=is_object($row)?($row->otp_requested_at??''):($row['otp_requested_at']??'');
-        if($status==='otp_pending'&&$requested&&strtotime($requested.' UTC')<time()-300) { return 'otp_failed'; }
+        $expires = is_object($row) ? ($row->otp_expires_at ?? '') : ($row['otp_expires_at'] ?? '');
+        $expires_at = $expires ? strtotime($expires.' UTC') : ($requested ? strtotime($requested.' UTC') + TLIT_LP_OTP_Delivery::SMS_TTL : null);
+        if ($status === 'otp_pending' && $expires_at && $expires_at <= time()) { return 'otp_failed'; }
         return isset(self::draft_statuses()[$status])?$status:'incomplete';
     }
+    private static function draft_otp_deadline($challenge, $phone, $source, $otp_source) {
+        if (!is_string($challenge) || !preg_match('/^[a-f0-9]{48}$/D', $challenge) || !str_starts_with($phone, '+91')) {
+            return null;
+        }
+        $national = substr($phone, 3);
+        $modern = $otp_source !== 'dm';
+        $active_prefix = $modern ? 'tlit_lp_active_' : 'tlit_dm_active_';
+        if (get_transient($active_prefix.self::hash($national)) !== $challenge) { return null; }
+        $challenge_prefix = $modern ? 'tlit_lp_otp_' : 'tlit_dm_ch_';
+        $state = get_transient($challenge_prefix.self::hash($challenge));
+        if (!is_array($state) || ($state['phone'] ?? '') !== $national || ($modern && ($state['intent'] ?? '') !== $source) ||
+            !is_int($state['expires'] ?? null)) {
+            return null;
+        }
+        return gmdate('Y-m-d H:i:s', $state['expires']);
+    }
+
     /** Progressively stores a form session. Drafts never trigger TeleCRM. */
-    static function save_draft(array $p) {
+    static function save_draft(array $p, $otp_source = 'leads') {
         global $wpdb;
         $request_id=self::clean($p['request_id']??'',80);
         if(!preg_match('/^[a-f0-9-]{36}$/D',$request_id)) { return self::error('A valid form session is required.'); }
@@ -271,9 +291,14 @@ final class TLIT_LP_Leads {
         $payload=['values'=>$safe_values,'tracking'=>$tracking,'details'=>self::clean_details($p['details']??[]),'last_event'=>self::clean($p['last_event']??'step_saved',40)];
         $journey=tlit_journey_clean($p['journey']??null);if($journey) { $payload['journey']=$journey; }
         $now=current_time('mysql',true);$otp_requested=$row->otp_requested_at??null;$otp_failed=$row->otp_failed_at??null;$otp_error='';$attempts=(int)($row->otp_attempts??0);
-        if($status==='otp_pending'&&!$otp_requested) { $otp_requested=$now; }
+        $otp_expires = $row->otp_expires_at ?? null;
+        if ($status === 'otp_pending') {
+            $deadline = self::draft_otp_deadline($p['otp_challenge'] ?? null, $phone, $source, $otp_source);
+            if (!$otp_requested || ($deadline && $deadline !== $otp_expires)) { $otp_requested = $now; }
+            $otp_expires = $deadline ?? $otp_expires;
+        }
         if($status==='otp_failed') { $otp_failed=$now;$incoming_error=self::clean($p['otp_error']??'',255);$otp_error=$incoming_error!==''?$incoming_error:(string)($row->otp_error??'');if(!$row||$row->lifecycle_status!=='otp_failed'||$incoming_error!==''){$attempts++;} }
-        $data=['updated_at'=>$now,'name'=>$name,'phone'=>$phone,'email'=>$email,'source'=>$source,'page_variant'=>$variant,'submission_url'=>$url,'lifecycle_status'=>$status,'current_step'=>$current,'total_steps'=>$total,'last_field'=>self::clean($p['last_field']??'',40),'payload'=>wp_json_encode($payload),'otp_requested_at'=>$otp_requested,'otp_failed_at'=>$otp_failed,'otp_error'=>$otp_error,'otp_attempts'=>$attempts];
+        $data=['updated_at'=>$now,'name'=>$name,'phone'=>$phone,'email'=>$email,'source'=>$source,'page_variant'=>$variant,'submission_url'=>$url,'lifecycle_status'=>$status,'current_step'=>$current,'total_steps'=>$total,'last_field'=>self::clean($p['last_field']??'',40),'payload'=>wp_json_encode($payload),'otp_requested_at'=>$otp_requested,'otp_expires_at'=>$otp_expires,'otp_failed_at'=>$otp_failed,'otp_error'=>$otp_error,'otp_attempts'=>$attempts];
         if($row) {
             if($row->lifecycle_status==='verified') { return ['success'=>true,'draft_token'=>$token,'status'=>'verified']; }
             if($wpdb->update(self::draft_table(),$data,['id'=>$row->id])===false) { return self::error('Form progress could not be saved.',503); }
@@ -298,8 +323,8 @@ final class TLIT_LP_Leads {
         global $wpdb;$input=is_array($input)?$input:[];$sql=' WHERE 1=1';$values=[];
         foreach(['source','page_variant'] as $key) { $value=self::clean($input[$key]??'',80);if($value!==''){$sql.=" AND $key=%s";$values[]=$value;} }
         $status=self::clean($input['lifecycle_status']??'',24);
-        if($status==='otp_failed') { $sql.=" AND (lifecycle_status='otp_failed' OR (lifecycle_status='otp_pending' AND otp_requested_at < UTC_TIMESTAMP() - INTERVAL 5 MINUTE))"; }
-        elseif($status==='otp_pending') { $sql.=" AND lifecycle_status='otp_pending' AND otp_requested_at >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE"; }
+        if($status==='otp_failed') { $sql.=" AND (lifecycle_status='otp_failed' OR (lifecycle_status='otp_pending' AND COALESCE(otp_expires_at, otp_requested_at + INTERVAL 5 MINUTE) <= UTC_TIMESTAMP()))"; }
+        elseif($status==='otp_pending') { $sql.=" AND lifecycle_status='otp_pending' AND COALESCE(otp_expires_at, otp_requested_at + INTERVAL 5 MINUTE) > UTC_TIMESTAMP()"; }
         elseif(isset(self::draft_statuses()[$status])) { $sql.=' AND lifecycle_status=%s';$values[]=$status; }
         foreach(['from'=>'>=','to'=>'<'] as $key=>$op) { $value=self::clean($input[$key]??'',10);if($value!==''){$bound=self::date_bound($value,$key==='to');if($bound===null){$sql.=' AND 1=0';}else{$sql.=" AND created_at $op %s";$values[]=$bound;}} }
         $search=self::clean($input['search']??'',200);if($search!==''){$sql.=' AND (name LIKE %s OR phone LIKE %s OR email LIKE %s OR request_id LIKE %s)';$like='%'.$wpdb->esc_like($search).'%';array_push($values,$like,$like,$like,$like);}
@@ -315,7 +340,7 @@ final class TLIT_LP_Leads {
     static function get_draft($id) { global $wpdb;return $wpdb->get_row($wpdb->prepare('SELECT * FROM '.self::draft_table().' WHERE id=%d',absint($id))); }
     static function draft_counts() {
         global $wpdb;$counts=array_fill_keys(array_keys(self::draft_statuses()),0);
-        $rows=$wpdb->get_results("SELECT CASE WHEN lifecycle_status='otp_pending' AND otp_requested_at < UTC_TIMESTAMP() - INTERVAL 5 MINUTE THEN 'otp_failed' ELSE lifecycle_status END AS state,COUNT(*) AS total FROM ".self::draft_table()." GROUP BY state");
+        $rows=$wpdb->get_results("SELECT CASE WHEN lifecycle_status='otp_pending' AND COALESCE(otp_expires_at, otp_requested_at + INTERVAL 5 MINUTE) <= UTC_TIMESTAMP() THEN 'otp_failed' ELSE lifecycle_status END AS state,COUNT(*) AS total FROM ".self::draft_table()." GROUP BY state");
         foreach((array)$rows as $row) { if(isset($counts[$row->state]))$counts[$row->state]=(int)$row->total; }
         return $counts;
     }

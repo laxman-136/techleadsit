@@ -501,7 +501,7 @@
         const payload = sendOtp
           ? {name: enquiry.name, email: enquiry.email, phone: enquiry.phone,
              registrationId: enquiry.registrationId, source: enquiry.source, intent: enquiry.intent,
-             course: enquiry.course, consent: enquiry.consent, website: enquiry.website}
+             course: enquiry.course, consent: enquiry.consent, website: enquiry.website, otp_page: location.pathname}
           : {...enquiry, ...(challenge ? {challenge, otp: otp.value} : {})};
         const request = await fetch(endpoint, {
           method: 'POST', credentials: 'same-origin',
@@ -517,7 +517,10 @@
           if (!/^[a-f0-9]{48}$/.test(result.challenge)) throw new Error('Missing verification challenge');
           challenge = result.challenge;
           otp.value = '';
+          const minutes = Math.ceil((Number(result.expiresIn) || 300) / 60);
+          get('#sale-otp-channel').textContent = result.channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
           get('#sale-otp-number').textContent = enquiry.phone;
+          get('#sale-otp-expiry').textContent = 'Valid for ' + minutes + ' minutes.';
           resendAt = Date.now() + (Number(result.resendAfter) || 30) * 1000;
           clearInterval(timerId);
           timerId = setInterval(() => {
