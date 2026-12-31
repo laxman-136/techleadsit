@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="testimonials/stories.css">
 <script defer src="testimonials/stories.js?v=1.7.70"></script>
 <script defer src="assets/dial-codes.js"></script>
-<script defer src="landing.js?v=1.7.74"></script>
+<script defer src="landing.js?v=1.7.75"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">Skip to the course</a>
@@ -66,14 +66,14 @@
         </select></label>
       </fieldset>
       <div class="otp-step" hidden>
-        <p>Enter the 4-digit code we sent by SMS to <strong class="otp-number"></strong>.</p>
-        <div class="otp-digits" role="group" aria-label="4-digit SMS code">
+        <p>Enter the 4-digit code we sent by <span class="otp-channel">SMS</span> to <strong class="otp-number"></strong>.</p>
+        <div class="otp-digits" role="group" aria-label="4-digit verification code">
           <input class="otp-digit" aria-label="Digit 1 of 4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]" maxlength="4" required disabled>
           <input class="otp-digit" aria-label="Digit 2 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 3 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 4 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
         </div>
-        <div class="otp-help"><span>Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
+        <div class="otp-help"><span class="otp-expiry">Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
       </div>
       <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>
@@ -364,14 +364,14 @@
         </select></label>
       </fieldset>
       <div class="otp-step" hidden>
-        <p>Enter the 4-digit code we sent by SMS to <strong class="otp-number"></strong>.</p>
-        <div class="otp-digits" role="group" aria-label="4-digit SMS code">
+        <p>Enter the 4-digit code we sent by <span class="otp-channel">SMS</span> to <strong class="otp-number"></strong>.</p>
+        <div class="otp-digits" role="group" aria-label="4-digit verification code">
           <input class="otp-digit" aria-label="Digit 1 of 4" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]" maxlength="4" required disabled>
           <input class="otp-digit" aria-label="Digit 2 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 3 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
           <input class="otp-digit" aria-label="Digit 4 of 4" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="1" required disabled>
         </div>
-        <div class="otp-help"><span>Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
+        <div class="otp-help"><span class="otp-expiry">Valid for 5 minutes</span><button class="resend" type="button">Resend code</button></div>
       </div>
       <p class="form-status" role="status" aria-live="polite" tabindex="-1"></p>
       <button class="button primary" type="submit"><span class="action-label">Request a free demo</span> <span aria-hidden="true">→</span></button>

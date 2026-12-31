@@ -1661,36 +1661,34 @@ function techleadsit_send_vispl_sms($phone, $otp, $name = 'Learner', $internatio
 
     $endpoint = 'https://pgapi.vispl.in/fe/api/v1/multiSend?' . http_build_query($query_params);
 
-    $response = wp_remote_get($endpoint, array(
-        'timeout'   => 15,
-        'sslverify' => true
-    ));
-
+    $response = wp_remote_get($endpoint, array('timeout' => 15, 'sslverify' => true));
     if (is_wp_error($response)) {
-        error_log('VISPL SMS Error: ' . $response->get_error_message());
-        return array('success' => false, 'message' => 'SMS gateway communication failure: ' . $response->get_error_message());
+        return array('success' => false, 'outcome' => 'unknown', 'message' => 'The SMS gateway did not confirm the send.');
     }
 
-    $body = wp_remote_retrieve_body($response);
-    $data = json_decode($body, true);
-
-    $first_res = $data['submitResponses'][0] ?? null;
-    $status_code = $first_res['statusCode'] ?? null;
+    $http_status = (int) wp_remote_retrieve_response_code($response);
+    $http_ok = $http_status >= 200 && $http_status < 300;
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    $first_res = $data['submitResponses'][0] ?? array();
+    $status_code = (int) ($first_res['statusCode'] ?? 0);
     $state = $first_res['state'] ?? '';
-    $desc = $first_res['description'] ?? '';
-
-    if ($status_code == 200 || $state === 'SUBMIT_ACCEPTED' || stripos($desc, 'accepted') !== false) {
+    $description = is_string($first_res['description'] ?? null) ? trim($first_res['description']) : '';
+    $rejected = ($http_status >= 400 && $http_status < 500 && $http_status !== 408)
+        || ($http_ok && (in_array($state, array('SUBMIT_REJECTED', 'SUBMIT_FAILED'), true)
+            || ($status_code >= 400 && $status_code < 500 && $status_code !== 408)));
+    if ($http_ok && !$rejected && ($status_code === 200 || $state === 'SUBMIT_ACCEPTED'
+        || preg_match('/\A(?:message |request )?accepted(?: successfully)?\.?\z/i', $description))) {
         return array(
-            'success'        => true,
+            'success' => true,
             'transaction_id' => $first_res['transactionId'] ?? '',
-            'message'        => 'SMS OTP dispatched successfully.'
+            'message' => 'SMS OTP dispatched successfully.',
         );
     }
 
-    error_log('VISPL Gateway Rejected: ' . $body);
     return array(
         'success' => false,
-        'message' => !empty($desc) ? $desc : 'SMS could not be delivered by carrier.'
+        'outcome' => $rejected ? 'failed' : 'unknown',
+        'message' => $rejected ? 'The SMS gateway rejected the code.' : 'The SMS gateway did not confirm the send.',
     );
 }
 

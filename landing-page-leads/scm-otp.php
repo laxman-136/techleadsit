@@ -2,6 +2,7 @@
 if (!defined('ABSPATH')) { exit; }
 require_once __DIR__.'/sale-payments.php';
 require_once dirname(__DIR__).'/conversation-bridge/includes/self-paced.php';
+require_once dirname(__DIR__).'/conversation-bridge/includes/wati-api.php';
 
 // SCM course and event forms share SMS limits. Each challenge belongs to its issuing page.
 trait TLIT_LP_SCM_OTP {
@@ -208,11 +209,29 @@ trait TLIT_LP_SCM_OTP {
         return str_starts_with($phone, '+91') ? substr($phone, 3) : $phone;
     }
 
+    private static function scm_training_send_whatsapp($phone, $code) {
+        $connection = TLIT_Wati_API::connection();
+        if (!$connection) { return false; }
+        $message_id = wp_generate_uuid4();
+        $response = TLIT_Wati_API::send_template($connection, [
+            'channel' => '918499977721',
+            'template_name' => 'ads_otp',
+            'broadcast_name' => 'scm-training-otp',
+            'recipients' => [[
+                'target' => '91'.$phone,
+                'local_message_id' => $message_id,
+                'custom_params' => [['name' => '1', 'value' => $code]],
+            ]],
+        ], 8);
+        return TLIT_Wati_API::outcome($response, $message_id) === 'submitted';
+    }
+
     private static function scm_issue_otp($request, $scope) {
         $p = self::body($request);
         $international_enabled = $scope === 'rm-smc-788988';
         $sale = $scope === self::SCM_SALE_SLUG;
-        $training = $sale || $scope === 'oracle-fusion-scm-training-course-it';
+        $scm_training_page = $scope === 'oracle-fusion-scm-training-course-it';
+        $training = $sale || $scm_training_page;
         if ($training && (!is_string($p['email'] ?? null) || strlen($p['email']) > 254 || !is_email($p['email']))) {
             return self::error('Enter a valid email address for your enquiry.');
         }
@@ -253,18 +272,30 @@ trait TLIT_LP_SCM_OTP {
             ];
             if (!set_transient($key, $state, 300)) return self::error('We could not prepare verification. Please try again.', 503);
             $sent = techleadsit_send_vispl_sms($phone, $code, $name, $international_enabled && str_starts_with($phone, '+'));
+            $channel = 'sms';
+            $ttl = 300;
             if (empty($sent['success'])) {
-                delete_transient($key);
-                return self::error('We could not send the SMS code. Please try again or contact the course advisor.', 502);
+                if (!$scm_training_page || ($sent['outcome'] ?? '') !== 'failed' || !self::scm_training_send_whatsapp($phone, $code)) {
+                    delete_transient($key);
+                    return self::error('We could not send the verification code. Please try again or contact the course advisor.', 502);
+                }
+                $channel = 'whatsapp';
+                $ttl = 600;
+                $state['channel'] = $channel;
+                $state['expires'] = time() + $ttl;
+                if (!set_transient($key, $state, $ttl)) {
+                    delete_transient($key);
+                    return self::error('We could not prepare verification. Please try again.', 503);
+                }
             }
             $active = 'tlit_lp_scm_active_'.self::hash($phone);
             $old = get_transient($active);
-            if (!set_transient($active, $challenge, 300)) {
+            if (!set_transient($active, $challenge, $ttl)) {
                 delete_transient($key);
                 return self::error('We could not prepare verification. Please try again.', 503);
             }
             if (is_string($old) && $old !== '') delete_transient('tlit_lp_scm_otp_'.self::hash($old));
-            return ['success' => true, 'challenge' => $challenge, 'expiresIn' => 300, 'resendAfter' => 30];
+            return ['success' => true, 'challenge' => $challenge, 'channel' => $channel, 'expiresIn' => $ttl, 'resendAfter' => 30];
         } finally { delete_option($lock); }
     }
 
@@ -305,7 +336,7 @@ trait TLIT_LP_SCM_OTP {
         $code = $form['otp'] ?? '';
         if (!is_string($challenge) || !preg_match('/^[a-f0-9]{48}$/D', $challenge) ||
             !is_string($code) || !preg_match('/^[0-9]{4}$/D', $code)) {
-            return self::error('Enter the four-digit SMS code to verify your mobile number.');
+            return self::error('Enter the four-digit code to verify your mobile number.');
         }
         $lock = self::lock('scm-verify'.$challenge);
         if (!$lock) return self::error('Verification is in progress. Please wait.', 409);
@@ -323,9 +354,10 @@ trait TLIT_LP_SCM_OTP {
             if (!hash_equals($state['hash'], self::hash($challenge.'|'.$code))) {
                 $state['tries']++;
                 set_transient($key, $state, max(1, $state['expires'] - time()));
-                return self::error('Incorrect code. Please check the SMS and try again.');
+                return self::error('Incorrect code. Please check the message and try again.');
             }
-            $payload['details']['phone_verification'] = 'OTP verified via four-digit SMS';
+            $payload['details']['phone_verification'] = ($state['channel'] ?? '') === 'whatsapp'
+                ? 'OTP verified via four-digit WhatsApp code' : 'OTP verified via four-digit SMS';
             // The challenge authorizes one registration ID only. Keep it until
             // expiry so a lost response/database failure can be retried; ingest
             // rejects changed payloads and returns the same receipt for exact retries.

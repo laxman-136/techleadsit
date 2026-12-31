@@ -43,9 +43,12 @@ function wp_remote_get($url, $args = []) {
     }
     parse_str(parse_url($url, PHP_URL_QUERY), $params);
     $GLOBALS['test_sms_recipients'][] = $params['to'] ?? null;
-    return ['body' => '{"submitResponses":[{"statusCode":200}]}'];
+    return $GLOBALS['test_vispl_response'] ?? ['status' => 200, 'body' => '{"submitResponses":[{"statusCode":200}]}'];
 }
 function wp_remote_retrieve_body($response) { return $response['body']; }
+if (!function_exists('wp_remote_retrieve_response_code')) {
+    function wp_remote_retrieve_response_code($response) { return $response['status']; }
+}
 function is_wp_error($response) { return $response instanceof WP_Error; }
 
 include 'techleadsit.php';
@@ -97,7 +100,14 @@ $singapore_sms = techleadsit_send_vispl_sms('+6581234567', '1234', 'QA', true);
 if (!$india_sms['success'] || !$singapore_sms['success'] || $test_sms_recipients !== ['919876543210', '6581234567']) {
     throw new RuntimeException('VISPL must receive the complete phone number with its own calling code, once.');
 }
-unset($test_sms_recipients);
+$test_vispl_response = ['status' => 200, 'body' => '{"submitResponses":[{"statusCode":200,"state":"SUBMIT_REJECTED","description":"Not accepted"}]}'];
+$rejected_sms = techleadsit_send_vispl_sms('9876543210', '1234', 'QA');
+$test_vispl_response = ['status' => 503, 'body' => '{}'];
+$unknown_sms = techleadsit_send_vispl_sms('9876543210', '1234', 'QA');
+if ($rejected_sms['success'] || $rejected_sms['outcome'] !== 'failed' || $unknown_sms['success'] || $unknown_sms['outcome'] !== 'unknown') {
+    throw new RuntimeException('VISPL should distinguish a confirmed rejection from an uncertain send.');
+}
+unset($test_sms_recipients, $test_vispl_response);
 echo "SUCCESS: Mocked VISPL requests retained the Indian and international calling codes.\n";
 
 $scm_option = 'techleadsit_course_settings_scm';
