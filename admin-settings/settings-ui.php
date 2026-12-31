@@ -29,8 +29,8 @@ final class TLIT_LP_Settings_UI {
                 <a href="<?php echo esc_url(TLIT_LP_OTP_Admin::url()); ?>"<?php if ($current === 'otp') echo ' aria-current="page"'; ?>>OTP Integrations</a>
             </nav>
             <div class="tl-theme" role="group" aria-label="Appearance">
-                <button type="button" data-set-theme="dark" aria-pressed="true" aria-label="Dark theme" title="Dark theme"><span class="dashicons dashicons-moon" aria-hidden="true"></span></button>
-                <button type="button" data-set-theme="light" aria-pressed="false" aria-label="Light theme" title="Light theme"><span class="dashicons dashicons-lightbulb" aria-hidden="true"></span></button>
+                <button type="button" data-set-theme="dark" aria-pressed="true" aria-label="Dark theme">Dark</button>
+                <button type="button" data-set-theme="light" aria-pressed="false" aria-label="Light theme">Light</button>
             </div>
         </header>
         <?php
