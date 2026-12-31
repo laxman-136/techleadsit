@@ -35,4 +35,11 @@ foreach (['phone'=>'', 'name'=>'', 'email'=>'invalid', 'source'=>'unsupported'] 
     $invalid=clone $draft; $invalid->$key=$value;
     draft_contract(TLIT_LP_Leads::draft_review_candidate($invalid) instanceof WP_Error, 'Reject invalid '.$key.' before a handoff.');
 }
+$pending = ['lifecycle_status'=>'otp_pending', 'otp_requested_at'=>gmdate('Y-m-d H:i:s', time()-360)];
+draft_contract(TLIT_LP_Leads::draft_status($pending) === 'otp_failed', 'Existing drafts keep their five-minute expiry.');
+$pending['otp_expires_at'] = gmdate('Y-m-d H:i:s', time()+240);
+draft_contract(TLIT_LP_Leads::draft_status($pending) === 'otp_pending', 'A WhatsApp challenge is still pending at six minutes.');
+$pending['otp_expires_at'] = gmdate('Y-m-d H:i:s', time()-1);
+draft_contract(TLIT_LP_Leads::draft_status($pending) === 'otp_failed', 'The server-recorded deadline expires the draft.');
+
 echo "PASS: drop-off candidate preserves contact, OTP state, answers and all attribution; no database or network.\n";

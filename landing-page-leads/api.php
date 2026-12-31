@@ -1,6 +1,7 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 require_once dirname(__DIR__).'/conversation-bridge/includes/attribution.php';
+require_once __DIR__.'/otp-delivery.php';
 trait TLIT_LP_API {
     static function permission($request) {
         $origin=rtrim($request->get_header('origin'),'/');$url=wp_parse_url(home_url());
@@ -167,16 +168,28 @@ trait TLIT_LP_API {
     static function otp($request) {
         $p=self::body($request);$phone=self::phone($p['phone']??'');$name=self::clean($p['name']??'',81);
         if(!$phone||strlen($name)<2||strlen($name)>80||!in_array($p['intent']??'',['general','popup','brochure'],true)) { return self::error('Check your name and mobile number.'); }
-        if(!function_exists('techleadsit_send_vispl_sms')) { return self::error('SMS verification is not configured. Please call the career advisor.',503); }
         if(!self::rate('ip-'.($_SERVER['REMOTE_ADDR']??''),10,3600)||!self::rate('phone-'.$phone,3,600)) { return self::error('Too many code requests. Please try later.',429); }
         $lock=self::lock('sms'.$phone);if(!$lock) { return self::error('A code request is already in progress.',409); }
         try {
             $cool='tlit_lp_cool_'.self::hash($phone);if(get_transient($cool)) { return self::error('Wait 30 seconds before requesting another code.',429); }
             set_transient($cool,1,30);$code=(string)random_int(1000,9999);$challenge=bin2hex(random_bytes(24));
-            $sent=techleadsit_send_vispl_sms($phone,$code,$name);if(empty($sent['success'])) { return self::error('We could not send the code. Please try again.',502); }
-            $active='tlit_lp_active_'.self::hash($phone);$old=get_transient($active);if($old) { delete_transient('tlit_lp_otp_'.self::hash($old)); }
-            set_transient('tlit_lp_otp_'.self::hash($challenge),['phone'=>$phone,'intent'=>$p['intent'],'hash'=>self::hash($challenge.'|'.$code),'tries'=>0,'expires'=>time()+300],300);
-            set_transient($active,$challenge,300);return ['success'=>true,'challenge'=>$challenge];
+            $pages = TLIT_LP_OTP_Delivery::pages();
+            $routes = $pages['digital_marketing'] + $pages['financials'];
+            unset($routes['ai-powered-digital-marketing']);
+            $page = TLIT_LP_OTP_Delivery::request_page($request, $p, $routes);
+            $delivery = TLIT_LP_OTP_Delivery::send($page, $phone, $code, $name);
+            if (!$delivery['success']) { return self::error('We could not send the code. Please try again.', 502); }
+            $ttl = $delivery['ttl'];
+            $active = 'tlit_lp_active_'.self::hash($phone);
+            $old = get_transient($active);
+            $key = 'tlit_lp_otp_'.self::hash($challenge);
+            $state = ['phone'=>$phone, 'intent'=>$p['intent'], 'hash'=>self::hash($challenge.'|'.$code), 'tries'=>0, 'expires'=>time()+$ttl];
+            if (!set_transient($key, $state, $ttl) || !set_transient($active, $challenge, $ttl)) {
+                delete_transient($key);
+                return self::error('We could not prepare verification. Please try again.', 503);
+            }
+            if ($old) { delete_transient('tlit_lp_otp_'.self::hash($old)); }
+            return ['success'=>true, 'challenge'=>$challenge, 'channel'=>$delivery['channel'], 'expires_in'=>$ttl];
         } finally { delete_option($lock); }
     }
     static function submit($request) {

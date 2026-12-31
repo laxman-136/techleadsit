@@ -1,7 +1,7 @@
 (()=>{
 window.enhanceOtpInput=function(input){
  if(!input||input.dataset.boxes)return;input.dataset.boxes='1';
- const group=document.createElement('div');group.className='otp-boxes';group.setAttribute('role','group');group.setAttribute('aria-label','Four-digit SMS verification code');
+ const group=document.createElement('div');group.className='otp-boxes';group.setAttribute('role','group');group.setAttribute('aria-label','Four-digit verification code');
  const boxes=Array.from({length:4},(_,i)=>{const box=document.createElement('input');box.type='text';box.inputMode='numeric';box.autocomplete=i===0?'one-time-code':'off';box.maxLength=i===0?4:1;box.pattern='[0-9]';box.required=true;box.setAttribute('aria-label',`OTP digit ${i+1} of 4`);group.append(box);return box;});
  input.hidden=true;input.required=false;input.after(group);
  function sync(){input.value=boxes.map(b=>b.value).join('');input.dispatchEvent(new Event('input',{bubbles:true}));}

@@ -28,7 +28,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&amp;family=Sora:wght@600..800&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=1.7.41">
   <script src="form-controls.js?v=1.7.41" defer></script>
-  <script src="app.js?v=1.7.41" defer></script>
+  <script src="app.js?v=1.7.81" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -174,9 +174,9 @@
             </fieldset>
             <fieldset data-form-step="4" hidden disabled>
               <legend>Check your messages</legend>
-              <p class="otp-destination" data-otp-destination>Enter the four-digit code sent by SMS.</p>
+              <p class="otp-destination" data-otp-destination>Enter your four-digit verification code.</p>
               <p class="otp-label">Verification code <span aria-hidden="true">*</span></p>
-              <div class="otp-code" role="group" aria-label="4-digit SMS code">
+              <div class="otp-code" role="group" aria-label="4-digit verification code">
                 <input data-otp-digit type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]" maxlength="4" aria-label="Digit 1 of 4" required>
                 <input data-otp-digit type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="4" aria-label="Digit 2 of 4" required>
                 <input data-otp-digit type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]" maxlength="4" aria-label="Digit 3 of 4" required>
@@ -184,7 +184,7 @@
               </div>
               <input name="otp" type="hidden" hidden>
               <div class="otp-actions"><button type="button" data-resend-otp>Resend code</button><button type="button" data-change-phone>Change mobile number</button></div>
-              <p class="phone-verification-note">The code expires in 5 minutes. Verify your Indian mobile number to confirm the demo or download the brochure.</p>
+              <p class="phone-verification-note">Verify your Indian mobile number to confirm the demo or download the brochure.</p>
             </fieldset>
             <label hidden aria-hidden="true">Leave this blank<input name="website" tabindex="-1" autocomplete="off"></label>
             <div class="form-actions">
