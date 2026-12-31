@@ -216,6 +216,8 @@ function updateForms() {
     edit.disabled = busy;
     form.querySelector('.otp-step').hidden = !sent;
     form.querySelector('.otp-number').textContent = sent ? '+91 ••••••' + draft.request.phone.slice(-4) : '';
+    form.querySelector('.otp-channel').textContent = draft?.channel === 'whatsapp' ? 'WhatsApp' : 'SMS';
+    form.querySelector('.otp-expiry').textContent = 'Valid for ' + Math.ceil((draft?.expiresIn ?? 300) / 60) + ' minutes';
     for (const box of codeBoxes(form)) box.disabled = busy || !sent;
     submit.hidden = done;
     submit.disabled = busy || done;
@@ -237,7 +239,7 @@ async function submitDemo(form, resend = false) {
   if (resend) {
     for (const field of [fields.fullname, fields.email, fields.phone]) if (!field.reportValidity()) return;
   } else if (!form.reportValidity()) return;
-  // Reuse the SMS when returning from Edit details with the same phone number.
+  // Reuse the code when returning from Edit details with the same phone number.
   if (draft?.challenge && draft.editing && draft.request.phone === phone) {
     draft.editing = false;
     showStatus('');
@@ -269,7 +271,7 @@ async function submitDemo(form, resend = false) {
     : request;
   busy = true;
   updateForms();
-  showStatus(sendCode ? 'Sending your SMS code…' : 'Submitting your request…');
+  showStatus(sendCode ? 'Sending your verification code…' : 'Submitting your request…');
   try {
     const response = await fetch(sendCode ? window.scmTraining.otp : window.scmTraining.submit, {
       method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload), signal:AbortSignal.timeout(30000)
@@ -286,6 +288,8 @@ async function submitDemo(form, resend = false) {
       if (!/^[a-f0-9]{48}$/.test(result.challenge)) throw new Error();
       clearCodes();
       draft.challenge = result.challenge;
+      draft.channel = result.channel;
+      draft.expiresIn = result.expiresIn;
       draft.resendAt = Date.now() + (result.resendAfter ?? 30) * 1000;
       resendTimer = setInterval(updateResend, 1000);
       showStatus(resend ? 'A new code has been sent.' : '');
