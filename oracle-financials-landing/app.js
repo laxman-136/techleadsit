@@ -55,7 +55,29 @@ try{sessionStorage.setItem('financials-attribution',JSON.stringify(tracking))}ca
 function values(){return Object.fromEntries(new FormData(form))}
 function payload(){tracking.fbp=cookie('_fbp')||tracking.fbp;tracking.fbc=cookie('_fbc')||tracking.fbc;tracking.ga_client_id=cookie('_ga').split('.').slice(-2).join('.')||tracking.ga_client_id;const v=values();return {request_id:requestId,intent:'general',page_variant:'oracle_financials',submission_url:cleanUrl(location.href),tracking,name:v.name,phone:v.phone,email:v.email,goal:v.goal,status:v.goal,timeline:v.bant_timeline,question:v.bant_need,details:{student_status:v.goal,bant_need:v.bant_need,bant_timeline:v.bant_timeline,bant_budget:v.bant_budget,bant_authority:v.bant_authority},marketingConsent:false,consent_text:'I agree to be contacted by Tech Leads IT about this demo and course.',contact_consent:v.consent==='on'}}
 function message(text,error=false){status.textContent=text;status.classList.toggle('error',error)}
-async function api(route,data){const response=await fetch(endpoint+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data),signal:AbortSignal.timeout(20000)});let result;try{result=await response.json()}catch{throw Error('Registration is temporarily unavailable. Please call +91 8125 32 32 32.')}if(!response.ok||result.success!==true)throw Error(result.message||'Your request could not be saved. Please try again.');return result}
+async function api(route,data){const response=await fetch(endpoint+route,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify(data),signal:AbortSignal.timeout(25000)});let result;try{result=await response.json()}catch{throw Error('Registration is temporarily unavailable. Please call +91 8125 32 32 32.')}if(!response.ok||result.success!==true){const error=Error(result.message||'Your request could not be saved. Please try again.');error.whatsappAvailable=result.data?.whatsapp_available===true;throw error}return result}
+
+function addWhatsAppButton(anchor, onClick) {
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='text-button';
+ button.textContent='Send code on WhatsApp';
+ button.hidden=true;
+ button.addEventListener('click',onClick);
+ anchor.after(button);
+ return button;
+}
+
+async function requestVerification(payload, channel, whatsappButton) {
+ try {
+  const result=await api('otp',{...payload,channel});
+  whatsappButton.hidden=!result.whatsapp_available;
+  return result;
+ } catch(error) {
+  if(error.whatsappAvailable) whatsappButton.hidden=false;
+  throw error;
+ }
+}
 
 function draft(state='incomplete',field='contact',error=''){
  if(complete)return Promise.resolve();
@@ -76,7 +98,6 @@ function showStep(step,focus=true){
  stepItems.forEach((item,i)=>{item.classList.toggle('is-active',i===step-1);if(i===step-1)item.setAttribute('aria-current','step');else item.removeAttribute('aria-current')});
  submit.innerHTML=step===1?'Continue to Learning Plans <span>→</span>':step===2?(otpRequired?'Continue to Verify Mobile <span>→</span>':'Continue to Review <span>→</span>'):(otpRequired?'Verify & Reserve My Free Seat':'Reserve My Free Seat <span>↗</span>');
  if(step===3&&!otpRequired)renderReview();
- if(step===3)document.querySelector('.otp-destination').textContent='Enter the 4-digit SMS code sent to +91 '+form.elements.phone.value;
  if(focus)(step===1?form.elements.name:step===2?form.elements.bant_need:otpRequired?form.elements.otp:document.querySelector('#submission-review')).focus();
 }
 function validStep(step){if(step===3&&!otpRequired)return true;return [...(step===1?detailsStep:step===2?plansStep:otpPanel).querySelectorAll('input,select')].every(field=>field.reportValidity())}
@@ -86,9 +107,21 @@ function renderReview(){
 }
 if(!otpRequired){form.querySelector('.micro').textContent='After you submit, our team will share your demo joining details.';stepItems[2].innerHTML='<span>3</span> Review & submit';document.querySelector('.registration-intro').textContent='Share your details, tell us your learning plans, then review and reserve your free seat.'}
 showStep(1,false);
-backButton.addEventListener('click',()=>{if(busy||complete)return;challenge='';form.elements.otp.value='';showStep(currentStep-1);message('');draft('incomplete','back')});
-form.elements.phone.addEventListener('input',()=>{challenge='';form.elements.otp.value=''});
-async function sendCode(){const p=payload();await draft();const r=await api('otp',{name:p.name,phone:p.phone,intent:'general'});challenge=r.challenge;cooldownUntil=Date.now()+30000;showStep(3);message('We sent a four-digit code to your mobile. Enter it to confirm your request.');form.elements.otp.focus();await draft('otp_pending','otp')}
+backButton.addEventListener('click',()=>{if(busy||complete)return;challenge='';form.elements.otp.value='';whatsappButton.hidden=true;showStep(currentStep-1);message('');draft('incomplete','back')});
+form.elements.phone.addEventListener('input',()=>{challenge='';form.elements.otp.value='';whatsappButton.hidden=true});
+async function sendCode(channel='sms'){
+ const p=payload();
+ await draft();
+ const r=await requestVerification({name:p.name,phone:p.phone,intent:'general'},channel,whatsappButton);
+ challenge=r.challenge;
+ cooldownUntil=Date.now()+30000;
+ form.elements.otp.value='';
+ showStep(3);
+ document.querySelector('.otp-destination').textContent='Enter the four-digit code sent by '+(r.channel==='whatsapp'?'WhatsApp':'SMS')+'.';
+ message('');
+ form.elements.otp.focus();
+ await draft('otp_pending','otp');
+}
 form.addEventListener('submit',async event=>{
  event.preventDefault();if(busy||complete||!validStep(currentStep))return;
  if(currentStep===1){showStep(2);message('');draft('incomplete','bant_need');return}
@@ -102,7 +135,14 @@ form.addEventListener('submit',async event=>{
  finally{busy=false;if(!complete){submit.disabled=false;backButton.disabled=false}}
 });
 
-document.querySelector('#resend').addEventListener('click',async()=>{if(busy)return;if(Date.now()<cooldownUntil){message('Please wait 30 seconds before requesting another code.',true);return}busy=true;submit.disabled=true;try{await sendCode()}catch(error){message(error.message,true)}finally{busy=false;submit.disabled=false}});
+async function resendCode(channel) {
+ if(busy||complete)return;
+ if(Date.now()<cooldownUntil){message('Please wait 30 seconds before requesting another code.',true);return}
+ busy=true;submit.disabled=true;
+ try{await sendCode(channel)}catch(error){message(error.message,true)}finally{busy=false;submit.disabled=false}
+}
+document.querySelector('#resend').addEventListener('click',()=>resendCode('sms'));
+const whatsappButton=addWhatsAppButton(submit,()=>resendCode('whatsapp'));
 document.querySelectorAll('a[href="#reserve"]').forEach(a=>a.addEventListener('click',()=>{setTimeout(()=>{if(!complete)(currentStep===3?(otpRequired?form.elements.otp:document.querySelector('#submission-review')):currentStep===2?form.elements.bant_need:form.elements.name).focus({preventScroll:true})},400)}));
 
 const logoMotion=document.querySelector('#logo-motion');
@@ -133,14 +173,30 @@ const logoMotion=document.querySelector('#logo-motion');
   queue=queue.catch(()=>{}).then(async()=>{if(finished)return;const r=await api('draft',{...p,draft_token:token,values:{name:p.name,email:p.email,phone:p.phone,goal:p.goal},lifecycle_status:state,current_step:code?2:1,total_steps:2,last_field:code?'otp':'contact'});token=r.draft_token}).catch(()=>{});return queue;
  }
  function download(){again.hidden=false;again.click();if(receipt?.download_token)api('download',{receipt:receipt.receipt,download_token:receipt.download_token}).catch(()=>{});}
- async function send(){await saveDraft();const p=data();const r=await api('otp',{name:p.name,phone:p.phone,intent:'brochure'});code=r.challenge;cooldown=Date.now()+30000;otpPanel.hidden=false;downloadForm.elements.otp.required=true;button.textContent='Verify & Download Curriculum';say('Enter the four-digit SMS code to download your curriculum.');downloadForm.elements.otp.focus();await saveDraft('otp_pending');}
+ async function send(channel='sms'){
+  await saveDraft();
+  const p=data(),r=await requestVerification({name:p.name,phone:p.phone,intent:'brochure'},channel,whatsappButton);
+  code=r.challenge;cooldown=Date.now()+30000;otpPanel.hidden=false;
+  downloadForm.elements.otp.required=true;downloadForm.elements.otp.value='';
+  button.textContent='Verify & Download Curriculum';
+  say('Enter the four-digit code sent by '+(r.channel==='whatsapp'?'WhatsApp':'SMS')+'.');
+  downloadForm.elements.otp.focus();
+  await saveDraft('otp_pending');
+ }
  triggers.forEach(el=>{el.setAttribute('aria-haspopup','dialog');el.addEventListener('click',event=>{event.preventDefault();trigger=el;dialog.showModal();document.body.classList.add('curriculum-modal-open');if(!finished)downloadForm.elements.name.focus();else again.focus()})});
  dialog.querySelector('.curriculum-close').addEventListener('click',()=>dialog.close());
  dialog.addEventListener('click',event=>{const r=dialog.getBoundingClientRect();if(event.target===dialog&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom))dialog.close()});
  dialog.addEventListener('close',()=>{document.body.classList.remove('curriculum-modal-open');trigger?.focus()});
  // Curriculum drafts begin only when its submit button is clicked.
- downloadForm.elements.phone.addEventListener('input',()=>{if(code){code='';otpPanel.hidden=true;downloadForm.elements.otp.required=false;downloadForm.elements.otp.value='';button.textContent='Get My Curriculum';say('Mobile number changed. Request a new verification code.')}});
- downloadForm.querySelector('#curriculum-resend').addEventListener('click',async()=>{if(locked||finished)return;if(Date.now()<cooldown){say('Please wait 30 seconds before requesting another code.',true);return}locked=true;button.disabled=true;try{await send()}catch(e){say(e.message,true)}finally{locked=false;button.disabled=false}});
+ downloadForm.elements.phone.addEventListener('input',()=>{whatsappButton.hidden=true;if(code){code='';otpPanel.hidden=true;downloadForm.elements.otp.required=false;downloadForm.elements.otp.value='';button.textContent='Get My Curriculum';say('Mobile number changed. Request a new verification code.')}});
+ async function resendCode(channel){
+  if(locked||finished)return;
+  if(Date.now()<cooldown){say('Please wait 30 seconds before requesting another code.',true);return}
+  locked=true;button.disabled=true;
+  try{await send(channel)}catch(e){say(e.message,true)}finally{locked=false;button.disabled=false}
+ }
+ downloadForm.querySelector('#curriculum-resend').addEventListener('click',()=>resendCode('sms'));
+ const whatsappButton=addWhatsAppButton(button,()=>resendCode('whatsapp'));
  downloadForm.addEventListener('submit',async event=>{
   event.preventDefault();if(locked||finished||!downloadForm.reportValidity())return;
   locked=true;button.disabled=true;say(code?'Verifying and saving your request…':'Sending your verification code…');

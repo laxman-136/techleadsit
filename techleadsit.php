@@ -14,6 +14,7 @@ require_once __DIR__.'/conversation-bridge/techleadsit-chat-bridge.php';
 require_once __DIR__.'/digital-marketing-integration/techleadsit-digital-marketing.php';
 require_once __DIR__.'/digital-marketing-integration/wp-render.php';
 require_once __DIR__.'/landing-page-leads/landing-page-leads.php';
+require_once __DIR__.'/landing-page-leads/otp-delivery.php';
 require_once __DIR__.'/digital-marketing-integration/v2-render.php';
 
 // Shared tracking for every HTML landing/policy route, including early returns.
@@ -182,7 +183,7 @@ function techleadsit_route_landing_pages() {
                         $config='<script>window.FINANCIALS_FORM_CONFIG={otpRequired:'.(tlit_financials_otp_required()?'true':'false').'};</script>';
                         $html_content=str_replace('</head>',$config.'</head>',$html_content);
                     }
-                    $html_content=str_replace(array('href="styles.css"','href="theme.css"','src="app.js"','src="assets/','href="assets/'),array('href="'.$asset_url.'styles.css?v=1.7.16"','href="'.$asset_url.'theme.css"','src="'.$asset_url.'app.js?v=1.7.16"','src="'.$asset_url.'assets/','href="'.$asset_url.'assets/'),$html_content);
+                    $html_content=str_replace(array('href="styles.css"','href="theme.css"','src="app.js"','src="assets/','href="assets/'),array('href="'.$asset_url.'styles.css?v=1.7.16"','href="'.$asset_url.'theme.css"','src="'.$asset_url.'app.js?v=1.7.17"','src="'.$asset_url.'assets/','href="'.$asset_url.'assets/'),$html_content);
                     $html_content=str_replace('src="tab-attention.js?v=2"','src="'.$asset_url.'tab-attention.js?v=2"',$html_content);
                     $html_content=str_replace('href="policies.css"','href="'.$asset_url.'policies.css"',$html_content);
                     $html_content=str_replace('href="index.html"','href="/oracle-fusion-financials-course-online/"',$html_content);
@@ -232,7 +233,7 @@ function techleadsit_route_landing_pages() {
                 $html_content = str_replace('href="index.css"', 'href="' . $plugin_url . 'index.css"', $html_content);
                 $html_content = str_replace('src="index.js"', 'src="' . $plugin_url . 'index.js"', $html_content);
                 $html_content = str_replace('href="styles.css"', 'href="' . $plugin_url . 'styles.css?v=12.0"', $html_content);
-                $html_content = str_replace('src="script.js"', 'src="' . $plugin_url . 'script.js?v=12.0"', $html_content);
+                $html_content = str_replace('src="script.js"', 'src="' . $plugin_url . 'script.js?v=12.1"', $html_content);
                 $html_content = str_replace('src="logo-dark.png"', 'src="' . $plugin_url . 'logo-dark.png"', $html_content);
                 $html_content = str_replace('src="logo-light.png"', 'src="' . $plugin_url . 'logo-light.png"', $html_content);
                 $html_content = str_replace('src="images/', 'src="' . $plugin_url . 'images/', $html_content);
@@ -1520,37 +1521,26 @@ function techleadsit_send_vispl_sms($phone, $otp, $name = 'Learner') {
 
     $endpoint = 'https://pgapi.vispl.in/fe/api/v1/multiSend?' . http_build_query($query_params);
 
-    $response = wp_remote_get($endpoint, array(
-        'timeout'   => 15,
-        'sslverify' => true
-    ));
-
+    $response = wp_remote_get($endpoint, array('timeout' => 10, 'sslverify' => true, 'redirection' => 0));
     if (is_wp_error($response)) {
-        error_log('VISPL SMS Error: ' . $response->get_error_message());
-        return array('success' => false, 'message' => 'SMS gateway communication failure: ' . $response->get_error_message());
+        return array('success' => false, 'outcome' => 'unknown');
     }
 
-    $body = wp_remote_retrieve_body($response);
-    $data = json_decode($body, true);
-
-    $first_res = $data['submitResponses'][0] ?? null;
-    $status_code = $first_res['statusCode'] ?? null;
-    $state = $first_res['state'] ?? '';
-    $desc = $first_res['description'] ?? '';
-
-    if ($status_code == 200 || $state === 'SUBMIT_ACCEPTED' || stripos($desc, 'accepted') !== false) {
-        return array(
-            'success'        => true,
-            'transaction_id' => $first_res['transactionId'] ?? '',
-            'message'        => 'SMS OTP dispatched successfully.'
-        );
+    $http_code = (int) wp_remote_retrieve_response_code($response);
+    $data = json_decode(wp_remote_retrieve_body($response), true);
+    $first = $data['submitResponses'][0] ?? array();
+    $status_code = (int) ($first['statusCode'] ?? 0);
+    $state = $first['state'] ?? '';
+    $description = is_string($first['description'] ?? null) ? trim($first['description']) : '';
+    $http_ok = $http_code >= 200 && $http_code < 300;
+    $rejected = ($http_code >= 400 && $http_code < 500 && $http_code !== 408)
+        || ($http_ok && (in_array($state, array('SUBMIT_REJECTED', 'SUBMIT_FAILED'), true)
+            || ($status_code >= 400 && $status_code < 500 && $status_code !== 408)));
+    if ($http_ok && !$rejected && ($state === 'SUBMIT_ACCEPTED' || $status_code === 200
+        || preg_match('/\A(?:message |request )?accepted(?: successfully)?\.?\z/i', $description))) {
+        return array('success' => true, 'transaction_id' => $first['transactionId'] ?? '');
     }
-
-    error_log('VISPL Gateway Rejected: ' . $body);
-    return array(
-        'success' => false,
-        'message' => !empty($desc) ? $desc : 'SMS could not be delivered by carrier.'
-    );
+    return array('success' => false, 'outcome' => $rejected ? 'failed' : 'unknown');
 }
 
 function techleadsit_handle_send_otp(WP_REST_Request $request) {
@@ -1570,39 +1560,38 @@ function techleadsit_handle_send_otp(WP_REST_Request $request) {
         ), 400);
     }
 
+    $channel = TLIT_LP_OTP_Delivery::channel($params['channel'] ?? 'sms');
+    if (!$channel) { return new WP_Error('tlit_otp_channel', 'Choose a valid verification channel.', array('status' => 400)); }
     $phone_hash = md5($clean_phone);
+    $lock = TLIT_LP_Leads::lock('legacy-otp-' . $phone_hash);
+    if (!$lock) { return new WP_Error('tlit_otp_busy', 'A code request is already in progress.', array('status' => 429)); }
+    try {
+        $cooldown = 'techleads_otp_cooldown_' . $phone_hash;
+        if (get_transient($cooldown)) {
+            return new WP_Error('tlit_otp_cooldown', 'Please wait 30 seconds before requesting a new OTP.', array('status' => 429));
+        }
+        if (!TLIT_LP_Leads::rate('legacy-otp-ip-' . ($_SERVER['REMOTE_ADDR'] ?? ''), 10, 3600)
+            || !TLIT_LP_Leads::rate('legacy-otp-phone-' . $phone_hash, 3, 600)) {
+            return new WP_Error('tlit_otp_rate', 'Too many code requests. Please try later.', array('status' => 429));
+        }
+        set_transient($cooldown, 1, TLIT_LP_OTP_Delivery::COOLDOWN);
+        $otp = (string) random_int(1000, 9999);
+        $sent = TLIT_LP_OTP_Delivery::send($clean_phone, $otp, $name, $channel, 'legacy');
+        if (is_wp_error($sent)) { return $sent; }
 
-    // Rate-limiting: prevent spam (minimum 25s cooldown between sends)
-    if (get_transient('techleads_otp_cooldown_' . $phone_hash)) {
-        return new WP_REST_Response(array(
-            'success' => false,
-            'message' => 'Please wait 30 seconds before requesting a new OTP.'
-        ), 429);
+        $saved = set_transient('techleads_otp_' . $phone_hash, array(
+            'hash' => hash_hmac('sha256', $phone_hash . '|' . $otp, wp_salt('auth')),
+            'expires' => time() + $sent['expires_in'],
+            'tries' => 0,
+        ), $sent['expires_in']);
+        if (!$saved) { return new WP_Error('tlit_otp_storage', 'We could not start verification. Please request a new code.', array('status' => 503)); }
+        return new WP_REST_Response(array_merge($sent, array(
+            'success' => true,
+            'message' => 'Verification code sent by ' . ($sent['channel'] === 'whatsapp' ? 'WhatsApp' : 'SMS') . '.'
+        )), 200);
+    } finally {
+        delete_option($lock);
     }
-
-    // Generate secure 4-digit OTP
-    $otp = sprintf('%04d', wp_rand(1000, 9999));
-
-    // Dispatch SMS via VISPL Gateway
-    $sms_res = techleadsit_send_vispl_sms($clean_phone, $otp, $name);
-
-    if (!$sms_res['success']) {
-        return new WP_REST_Response(array(
-            'success' => false,
-            'message' => $sms_res['message']
-        ), 500);
-    }
-
-    // Store OTP in transient for 5 minutes (300 seconds)
-    set_transient('techleads_otp_' . $phone_hash, $otp, 300);
-
-    // Set cooldown for 25 seconds to align with 30s UI resend timer
-    set_transient('techleads_otp_cooldown_' . $phone_hash, '1', 25);
-
-    return new WP_REST_Response(array(
-        'success' => true,
-        'message' => 'Verification code sent to +91 ' . substr($clean_phone, 0, 5) . ' ' . substr($clean_phone, 5) . '.'
-    ), 200);
 }
 
 function techleadsit_handle_verify_otp(WP_REST_Request $request) {
@@ -1615,7 +1604,7 @@ function techleadsit_handle_verify_otp(WP_REST_Request $request) {
     $otp = sanitize_text_field($params['otp'] ?? '');
     $clean_phone = techleadsit_clean_phone($raw_phone);
 
-    if (empty($clean_phone) || empty($otp)) {
+    if (!preg_match('/^[6-9]\d{9}$/D', $clean_phone) || !preg_match('/^\d{4}$/D', $otp)) {
         return new WP_REST_Response(array(
             'success' => false,
             'message' => 'Phone number and 4-digit code are required.'
@@ -1623,32 +1612,33 @@ function techleadsit_handle_verify_otp(WP_REST_Request $request) {
     }
 
     $phone_hash = md5($clean_phone);
-    $stored_otp = get_transient('techleads_otp_' . $phone_hash);
-
-    if ($stored_otp === false) {
-        return new WP_REST_Response(array(
-            'success' => false,
-            'message' => 'OTP has expired. Please request a new code.'
-        ), 400);
+    $lock = TLIT_LP_Leads::lock('legacy-otp-' . $phone_hash);
+    if (!$lock) { return new WP_Error('tlit_otp_busy', 'Verification is in progress. Please try again.', array('status' => 429)); }
+    try {
+        $key = 'techleads_otp_' . $phone_hash;
+        $state = get_transient($key);
+        if ($state === false || (is_array($state) && ($state['expires'] <= time() || $state['tries'] >= 5))) {
+            return new WP_REST_Response(array('success' => false, 'message' => 'OTP has expired. Please request a new code.'), 400);
+        }
+        if (is_array($state)) {
+            $matches = hash_equals($state['hash'], hash_hmac('sha256', $phone_hash . '|' . $otp, wp_salt('auth')));
+            if (!$matches) {
+                $state['tries']++;
+                set_transient($key, $state, max(1, $state['expires'] - time()));
+            }
+        } else {
+            // Codes already issued before this update use the original scalar transient.
+            $matches = hash_equals((string) $state, $otp);
+        }
+        if (!$matches) {
+            return new WP_REST_Response(array('success' => false, 'message' => 'Invalid OTP code. Please check and try again.'), 400);
+        }
+        set_transient('techleads_verified_' . $phone_hash, '1', 1800);
+        delete_transient($key);
+        return new WP_REST_Response(array('success' => true, 'message' => 'Mobile number verified successfully.'), 200);
+    } finally {
+        delete_option($lock);
     }
-
-    if (strval($stored_otp) !== strval(trim($otp))) {
-        return new WP_REST_Response(array(
-            'success' => false,
-            'message' => 'Invalid OTP code. Please check and try again.'
-        ), 400);
-    }
-
-    // Mark mobile number as verified for 30 minutes
-    set_transient('techleads_verified_' . $phone_hash, '1', 1800);
-
-    // Invalidate the OTP transient to prevent replay
-    delete_transient('techleads_otp_' . $phone_hash);
-
-    return new WP_REST_Response(array(
-        'success' => true,
-        'message' => 'Mobile number verified successfully.'
-    ), 200);
 }
 
 
@@ -1842,6 +1832,10 @@ function techleadsit_add_admin_menu() {
 
 add_action('admin_init', 'techleadsit_register_multi_course_settings');
 function techleadsit_register_multi_course_settings() {
+    register_setting(TLIT_LP_OTP_Delivery::GROUP, TLIT_LP_OTP_Delivery::OPTION, array(
+        'type' => 'array',
+        'sanitize_callback' => array('TLIT_LP_OTP_Delivery', 'sanitize_settings'),
+    ));
     $courses = techleadsit_get_courses_registry();
     foreach ($courses as $course_id => $course) {
         register_setting('techleadsit_course_group_' . $course_id, 'techleadsit_course_settings_' . $course_id, 'techleadsit_sanitize_course_settings');
@@ -1911,7 +1905,7 @@ function techleadsit_render_multi_course_settings_page() {
 <style><?php readfile(__DIR__ . "/admin-settings/settings.css"); ?></style>
     <div class="wrap tl-settings" data-theme="dark">
 <header class="tl-header"><div><span class="tl-eyebrow">TECHLEADS IT / CAMPAIGN WORKSPACE</span><h1>Landing page settings<span class="tl-heading-dot">.</span></h1><p>Set your schedule. Personalize your message. Keep every page in sync.</p></div><div class="tl-theme" role="group" aria-label="Appearance"><button type="button" data-set-theme="light" aria-pressed="false">☀ Light</button><button type="button" data-set-theme="dark" aria-pressed="true">☾ Dark</button></div></header><div class="tl-course-intro"><span class="tl-eyebrow">01 / CHOOSE A COURSE</span><p>Each course has its own settings. Select one to get started.</p></div>
-        <?php if (isset($_GET['settings-updated']) && $_GET['settings-updated']) : ?>
+        <?php if (isset($_GET['settings-updated']) && $_GET['settings-updated'] && ($_GET['section'] ?? '') !== 'integrations') : ?>
             <div class="notice notice-success is-dismissible" style=" margin-bottom: 20px">
                 <p><strong>Campaign Updated!</strong> Landing pages for <strong><?php echo esc_html($current_course['name']); ?></strong> are now broadcasting your updated schedule.</p>
             </div>
@@ -1961,7 +1955,9 @@ function techleadsit_render_multi_course_settings_page() {
             </div>
         </div>
 
-        <p id="tl-feedback" class="tl-feedback" role="status" aria-live="polite">Choose a preset or edit the settings below.</p><nav class="tl-section-nav" aria-label="Settings sections"><a href="#tl-countdown">Countdown banner</a><a href="#tl-batch">Batch schedule</a><a href="#tl-verification">Phone verification</a><a href="#tl-pages">Connected pages</a></nav><form method="post" action="options.php" id="techleadsitForm">
+        <p id="tl-feedback" class="tl-feedback" role="status" aria-live="polite">Choose a preset or edit the settings below.</p><nav class="tl-section-nav" aria-label="Settings sections"><a href="#tl-integrations">Integrations</a><a href="#tl-countdown">Countdown banner</a><a href="#tl-batch">Batch schedule</a><a href="#tl-verification">Phone verification</a><a href="#tl-pages">Connected pages</a></nav>
+        <?php TLIT_LP_OTP_Delivery::render_settings($active_tab); ?>
+        <form method="post" action="options.php" id="techleadsitForm">
             <?php settings_fields('techleadsit_course_group_' . $active_tab); ?>
             <?php if($active_tab==='digital_marketing'): ?>
             <fieldset style="padding:20px;margin:20px 0"><legend><strong>Digital Marketing integration</strong></legend>

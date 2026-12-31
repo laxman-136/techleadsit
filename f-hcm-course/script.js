@@ -1601,6 +1601,13 @@ function initFormValidation() {
                 formConfig.otpResendBtn.addEventListener('click', () => {
                     handleResendOtp(type);
                 });
+                const whatsapp = formConfig.otpResendBtn.cloneNode(false);
+                whatsapp.removeAttribute('id');
+                whatsapp.textContent = 'Send code on WhatsApp';
+                whatsapp.style.display = 'none';
+                whatsapp.addEventListener('click', () => handleResendOtp(type, 'whatsapp'));
+                formConfig.otpResendBtn.after(whatsapp);
+                formConfig.otpWhatsAppBtn = whatsapp;
             }
 
             // Wire Verify OTP button
@@ -1667,7 +1674,7 @@ function initFormValidation() {
         requestOtpDispatch(type);
     }
 
-    async function requestOtpDispatch(type) {
+    async function requestOtpDispatch(type, channel = 'sms') {
         const formConfig = forms[type];
         if (!formConfig) return;
 
@@ -1678,10 +1685,22 @@ function initFormValidation() {
             const res = await fetch('/wp-json/techleadsit/v1/send-otp', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone: phone, name: name })
+                body: JSON.stringify({ phone, name, channel })
             });
             const data = await res.json();
+            if (formConfig.otpWhatsAppBtn) {
+                formConfig.whatsappAvailable = data.success
+                    ? data.whatsapp_available === true
+                    : formConfig.whatsappAvailable || data.data?.whatsapp_available === true;
+                if (formConfig.otpResendBtn.style.display !== 'none') {
+                    formConfig.otpWhatsAppBtn.style.display = formConfig.whatsappAvailable ? 'inline-block' : 'none';
+                }
+            }
             if (data && data.success) {
+                const subtitle = formConfig.otpState?.querySelector('.otp-subtitle');
+                if (subtitle) {
+                    subtitle.textContent = 'Enter the 4-digit code sent via ' + (data.channel === 'whatsapp' ? 'WhatsApp' : 'SMS') + ' to';
+                }
                 if (formConfig.otpError) {
                     formConfig.otpError.style.color = '#0D9488';
                     formConfig.otpError.textContent = data.message || 'OTP dispatched to your mobile.';
@@ -1711,7 +1730,7 @@ function initFormValidation() {
                     }, 4000);
                 }
             } else {
-                showOtpError(type, 'Could not connect to SMS server. Please check your network.');
+                showOtpError(type, 'Could not connect to the verification service. Please check your network.');
             }
         }
     }
@@ -1725,6 +1744,7 @@ function initFormValidation() {
 
         if (formConfig.otpTimerText) formConfig.otpTimerText.style.display = 'inline';
         if (formConfig.otpResendBtn) formConfig.otpResendBtn.style.display = 'none';
+        if (formConfig.otpWhatsAppBtn) formConfig.otpWhatsAppBtn.style.display = 'none';
         if (formConfig.otpCountdown) formConfig.otpCountdown.textContent = countdown;
 
         otpTimers[type] = setInterval(() => {
@@ -1733,6 +1753,7 @@ function initFormValidation() {
                 clearInterval(otpTimers[type]);
                 if (formConfig.otpTimerText) formConfig.otpTimerText.style.display = 'none';
                 if (formConfig.otpResendBtn) formConfig.otpResendBtn.style.display = 'inline-block';
+                if (formConfig.otpWhatsAppBtn && formConfig.whatsappAvailable) formConfig.otpWhatsAppBtn.style.display = 'inline-block';
             } else {
                 if (formConfig.otpCountdown) formConfig.otpCountdown.textContent = countdown;
             }
@@ -1744,6 +1765,8 @@ function initFormValidation() {
         if (!formConfig) return;
 
         clearInterval(otpTimers[type]);
+        formConfig.whatsappAvailable = false;
+        if (formConfig.otpWhatsAppBtn) formConfig.otpWhatsAppBtn.style.display = 'none';
         if (formConfig.otpState) formConfig.otpState.style.display = 'none';
         if (formConfig.form) {
             formConfig.form.style.display = 'block';
@@ -1769,7 +1792,7 @@ function initFormValidation() {
         }
     }
 
-    function handleResendOtp(type) {
+    function handleResendOtp(type, channel = 'sms') {
         const formConfig = forms[type];
         if (!formConfig) return;
 
@@ -1783,7 +1806,7 @@ function initFormValidation() {
             if (formConfig.otpInputs[0]) formConfig.otpInputs[0].focus();
         }
 
-        requestOtpDispatch(type);
+        requestOtpDispatch(type, channel);
     }
 
     function showOtpError(type, message) {

@@ -41,6 +41,14 @@ After a new insert, `tlit_lp_lead_created` receives the saved ID. Teams notifica
 
 The existing `/tlit-leads/v1/otp` and `/submit` routes preserve V2/V3 phone verification and response contracts. Existing saved V2 receipts remain replayable after the schema upgrade.
 
+### OTP delivery
+
+Open **Landing Page Settings → Integrations** to enable either automatic WhatsApp fallback after a confirmed VISPL rejection or the customer's WhatsApp resend option. Both switches default to off. The resend option shares the SMS cooldown and request limits. A confirmed WhatsApp send uses the approved `ads_otp` template and a 10-minute verification window. SMS codes have a five-minute window.
+
+Configure `TLIT_WATI_API_HOST` and `TLIT_WATI_API_TOKEN` privately in the WordPress environment or `wp-config.php`. The credential needs permission to send templates from Wati workspace `10247878`. An ambiguous VISPL outcome, such as a timeout, does not trigger a second automatic send.
+
+Run `php landing-page-leads/tests/otp-delivery-test.php` for the offline provider and OTP checks.
+
 ## Verification
 
 Run against an isolated localhost WordPress database with `WP_HTTP_BLOCK_EXTERNAL` enabled:

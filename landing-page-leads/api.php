@@ -28,16 +28,26 @@ trait TLIT_LP_API {
     static function otp($request) {
         $p=self::body($request);$phone=self::phone($p['phone']??'');$name=self::clean($p['name']??'',81);
         if(!$phone||strlen($name)<2||strlen($name)>80||!in_array($p['intent']??'',['general','popup','brochure'],true)) { return self::error('Check your name and mobile number.'); }
-        if(!function_exists('techleadsit_send_vispl_sms')) { return self::error('SMS verification is not configured. Please call the career advisor.',503); }
-        if(!self::rate('ip-'.($_SERVER['REMOTE_ADDR']??''),10,3600)||!self::rate('phone-'.$phone,3,600)) { return self::error('Too many code requests. Please try later.',429); }
+        if(!class_exists('TLIT_LP_OTP_Delivery')) { return self::error('Phone verification is not configured. Please call the career advisor.',503); }
+        $channel=TLIT_LP_OTP_Delivery::channel($p['channel']??'sms');
+        if(!$channel) { return self::error('Choose a valid verification channel.'); }
         $lock=self::lock('sms'.$phone);if(!$lock) { return self::error('A code request is already in progress.',409); }
         try {
             $cool='tlit_lp_cool_'.self::hash($phone);if(get_transient($cool)) { return self::error('Wait 30 seconds before requesting another code.',429); }
-            set_transient($cool,1,30);$code=(string)random_int(1000,9999);$challenge=bin2hex(random_bytes(24));
-            $sent=techleadsit_send_vispl_sms($phone,$code,$name);if(empty($sent['success'])) { return self::error('We could not send the code. Please try again.',502); }
-            $active='tlit_lp_active_'.self::hash($phone);$old=get_transient($active);if($old) { delete_transient('tlit_lp_otp_'.self::hash($old)); }
-            set_transient('tlit_lp_otp_'.self::hash($challenge),['phone'=>$phone,'intent'=>$p['intent'],'hash'=>self::hash($challenge.'|'.$code),'tries'=>0,'expires'=>time()+300],300);
-            set_transient($active,$challenge,300);return ['success'=>true,'challenge'=>$challenge];
+            if(!self::rate('ip-'.($_SERVER['REMOTE_ADDR']??''),10,3600)||!self::rate('phone-'.$phone,3,600)) { return self::error('Too many code requests. Please try later.',429); }
+            set_transient($cool,1,TLIT_LP_OTP_Delivery::COOLDOWN);$code=(string)random_int(1000,9999);$challenge=bin2hex(random_bytes(24));
+            $sent=TLIT_LP_OTP_Delivery::send($phone,$code,$name,$channel,'landing-'.$p['intent']);
+            if(is_wp_error($sent)) { return $sent; }
+            $ttl=$sent['expires_in'];
+            $active='tlit_lp_active_'.self::hash($phone);$old=get_transient($active);
+            $key='tlit_lp_otp_'.self::hash($challenge);
+            if(!set_transient($key,['phone'=>$phone,'intent'=>$p['intent'],'hash'=>self::hash($challenge.'|'.$code),'tries'=>0,'expires'=>time()+$ttl],$ttl)
+                || !set_transient($active,$challenge,$ttl)) {
+                delete_transient($key);
+                return self::error('We could not start verification. Please request a new code.',503);
+            }
+            if($old) { delete_transient('tlit_lp_otp_'.self::hash($old)); }
+            return array_merge($sent,['success'=>true,'challenge'=>$challenge]);
         } finally { delete_option($lock); }
     }
     static function submit($request) {
@@ -68,9 +78,9 @@ trait TLIT_LP_API {
             if($otp_required) {
                 $challenge=$p['challenge']??'';$code=$p['otp']??'';
                 if(!is_string($challenge)||!preg_match('/^[a-f0-9]{48}$/D',$challenge)||!is_string($code)||!preg_match('/^[0-9]{4}$/D',$code)) { return self::error('Enter the four-digit verification code.'); }
-                $otp_lock=self::lock('verify'.$challenge);if(!$otp_lock) { return self::error('Verification in progress.',409); }
+                $otp_lock=self::lock('sms'.$phone);if(!$otp_lock) { return self::error('Verification in progress.',409); }
                 $key='tlit_lp_otp_'.self::hash($challenge);$state=get_transient($key);
-                if(!$state||$state['phone']!==$phone||$state['intent']!==$source||$state['expires']<time()||$state['tries']>=5) { return self::error('Code expired. Request a new code.'); }
+                if(!$state||$state['phone']!==$phone||$state['intent']!==$source||$state['expires']<=time()||$state['tries']>=5) { return self::error('Code expired. Request a new code.'); }
                 if(!hash_equals($state['hash'],self::hash($challenge.'|'.$code))) {
                     $state['tries']++;set_transient($key,$state,max(1,$state['expires']-time()));return self::error('Incorrect code. Please check and try again.');
                 }

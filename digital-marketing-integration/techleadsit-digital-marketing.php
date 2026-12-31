@@ -66,7 +66,7 @@ add_action('rest_api_init', function() {
 function tlit_dm_draft($request) {
     $p=tlit_dm_body($request);
     if(!$p||!is_callable(array('TLIT_LP_Leads','save_draft')))return tlit_dm_error('Form progress storage is unavailable.',503);
-    $result=TLIT_LP_Leads::save_draft($p);
+    $result=TLIT_LP_Leads::save_draft($p,'digital-marketing');
     return is_wp_error($result)?$result:new WP_REST_Response($result,200);
 }
 function tlit_dm_hash($value) { return hash_hmac('sha256', $value, wp_salt('auth')); }
@@ -95,20 +95,28 @@ function tlit_dm_send($request) {
     $phone=tlit_dm_phone($p['phone']??'');$name=is_string($p['name']??null)?sanitize_text_field($p['name']):'';
     if(!$phone||strlen($name)<2||strlen($name)>80)return tlit_dm_error('Enter your name and a valid Indian mobile number.');
     $ip=$_SERVER['REMOTE_ADDR']??'unknown';
-    if(!tlit_dm_rate('sms-ip-'.$ip,10,3600)||!tlit_dm_rate('sms-phone-'.$phone,3,600))return tlit_dm_error('Too many code requests. Please try later.',429);
+    $channel=TLIT_LP_OTP_Delivery::channel($p['channel']??'sms');
+    if(!$channel)return tlit_dm_error('Choose a valid verification channel.');
     $lock=tlit_dm_lock('sms-'.$phone);if(!$lock)return tlit_dm_error('Please wait before requesting another code.',429);
     try {
         $key='tlit_dm_cooldown_'.tlit_dm_hash($phone);
         if(get_transient($key))return tlit_dm_error('Wait 30 seconds before requesting another code.',429);
-        set_transient($key,1,30);
+        if(!tlit_dm_rate('sms-ip-'.$ip,10,3600)||!tlit_dm_rate('sms-phone-'.$phone,3,600))return tlit_dm_error('Too many code requests. Please try later.',429);
+        set_transient($key,1,TLIT_LP_OTP_Delivery::COOLDOWN);
         $code=(string)random_int(1000,9999);$challenge=bin2hex(random_bytes(24));
-        $sent=techleadsit_send_vispl_sms($phone,$code,$name);
-        if(empty($sent['success']))return tlit_dm_error('The SMS could not be sent. Please try again later.',502);
+        $sent=TLIT_LP_OTP_Delivery::send($phone,$code,$name,$channel,'digital-marketing');
+        if(is_wp_error($sent))return $sent;
+        $ttl=$sent['expires_in'];
         // A resend invalidates the previous code for this number.
-        $active='tlit_dm_active_'.tlit_dm_hash($phone);$old=get_transient($active);if($old)delete_transient('tlit_dm_ch_'.tlit_dm_hash($old));
-        set_transient('tlit_dm_ch_'.tlit_dm_hash($challenge),array('phone'=>$phone,'code'=>tlit_dm_hash($challenge.'|'.$code),'tries'=>0,'expires'=>time()+300),300);
-        set_transient($active,$challenge,300);
-        return new WP_REST_Response(array('success'=>true,'challenge'=>$challenge),200);
+        $active='tlit_dm_active_'.tlit_dm_hash($phone);$old=get_transient($active);
+        $challenge_key='tlit_dm_ch_'.tlit_dm_hash($challenge);
+        if(!set_transient($challenge_key,array('phone'=>$phone,'code'=>tlit_dm_hash($challenge.'|'.$code),'tries'=>0,'expires'=>time()+$ttl),$ttl)
+            || !set_transient($active,$challenge,$ttl)) {
+            delete_transient($challenge_key);
+            return tlit_dm_error('We could not start verification. Please request a new code.',503);
+        }
+        if($old)delete_transient('tlit_dm_ch_'.tlit_dm_hash($old));
+        return new WP_REST_Response(array_merge($sent,array('success'=>true,'challenge'=>$challenge)),200);
     } finally {delete_option($lock);}
 }
 function tlit_dm_crm($fields,$note) {
@@ -125,7 +133,7 @@ function tlit_dm_submit($request) {
     $name=is_string($p['name']??null)?sanitize_text_field($p['name']):'';$email=is_string($p['email']??null)?sanitize_email($p['email']):'';
     $goal=is_string($p['goal']??null)?sanitize_text_field($p['goal']):'';
     if(strlen($name)<2||strlen($name)>80||!is_email($email)||strlen($email)>254||strlen($goal)>160||$goal==='')return tlit_dm_error('Check your name, email and learning goal.');
-    $lock=tlit_dm_lock('submit-'.$challenge);if(!$lock)return tlit_dm_error('Your request is being processed. Please try again shortly.',409);
+    $lock=tlit_dm_lock('sms-'.$phone);if(!$lock)return tlit_dm_error('Your request is being processed. Please try again shortly.',409);
     try {
         $key='tlit_dm_ch_'.tlit_dm_hash($challenge);$state=get_transient($key);
         if(!$state||$state['phone']!==$phone)return tlit_dm_error('Code expired. Request a new code.');
@@ -133,8 +141,8 @@ function tlit_dm_submit($request) {
             if(!hash_equals($state['code'],tlit_dm_hash($challenge.'|'.$otp)))return tlit_dm_error('Invalid verification code.');
             return new WP_REST_Response(array('success'=>true,'receipt'=>$state['receipt'],'leadToken'=>$state['token'],'bridgeReceipt'=>$state['bridge_receipt']??'','downloadToken'=>$state['download_token']??''),200);
         }
-        if($state['expires']<time()||$state['tries']>=5)return tlit_dm_error('Code expired or attempt limit reached. Request a new code.');
-        if(!hash_equals($state['code'],tlit_dm_hash($challenge.'|'.$otp))){$state['tries']++;set_transient($key,$state,max(1,$state['expires']-time()));return tlit_dm_error('Incorrect code. Check the SMS or request a new code.');}
+        if($state['expires']<=time()||$state['tries']>=5)return tlit_dm_error('Code expired or attempt limit reached. Request a new code.');
+        if(!hash_equals($state['code'],tlit_dm_hash($challenge.'|'.$otp))){$state['tries']++;set_transient($key,$state,max(1,$state['expires']-time()));return tlit_dm_error('Incorrect code. Check the message or request a new code.');}
         $consent=($p['emailMarketing']??false)===true;
         $reference='DM-'.strtoupper(substr(tlit_dm_hash($challenge),0,10));
         $fields=array('name'=>$name,'phone'=>'+91'.$phone,'email'=>$email);
