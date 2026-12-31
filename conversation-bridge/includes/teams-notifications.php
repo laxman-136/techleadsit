@@ -124,6 +124,8 @@ final class TLIT_Teams_Notifications {
         }
     }
     private static function enabled($type) {
+        // Form drop-offs stay in Conversion Bridge only. They are never sent to Teams.
+        if($type==='dropoff') { return false; }
         $o=self::options();
         if($type==='chatbot') { return !empty($o['enabled'])&&!empty($o['chatbot']); }
         // A form-type alert also covers self-paced leads, which have their own switch (see row_allowed).
@@ -323,12 +325,6 @@ final class TLIT_Teams_Notifications {
             if($wpdb->last_error!=='') { $ok=false; }
             else { foreach($ids as $id) { if(!self::queue('form',(int)$id)) { $ok=false; } } }
         }
-        if(!empty($o['forms'])&&!empty($o['dropoffs_started_at'])&&is_callable(array('TLIT_LP_Leads','draft_table'))) {
-            $drafts=TLIT_LP_Leads::draft_table();
-            $ids=$wpdb->get_col($wpdb->prepare("SELECT d.id FROM $drafts d LEFT JOIN $table n ON n.identity_key=CONCAT('FD-',d.id) WHERE d.updated_at>=%s AND d.updated_at<=%s AND d.lifecycle_status<>'verified' AND d.name<>'' AND d.phone REGEXP '^[+][1-9][0-9]{6,14}$' AND NOT ($excluded) AND n.id IS NULL ORDER BY d.id ASC LIMIT 25",$o['dropoffs_started_at'],gmdate('Y-m-d H:i:s',time()-self::DROPOFF_SECONDS)));
-            if($wpdb->last_error!=='') { $ok=false; }
-            else { foreach($ids as $id) { if(!self::queue('dropoff',(int)$id)) { $ok=false; } } }
-        }
         if(!empty($o['chatbot'])&&!empty($o['chat_started_at'])&&class_exists('TLIT_CB_Store')) {
             $conversations=$wpdb->prefix.'tlit_cb_conversations';
             $ids=$wpdb->get_col($wpdb->prepare("SELECT c.id FROM $conversations c LEFT JOIN $table n ON n.identity_key=CONCAT('CB-',c.id) WHERE c.course='digital_marketing' AND c.updated_at>=%s AND c.phone REGEXP '^[+][1-9][0-9]{6,14}$' AND c.name<>'' AND n.id IS NULL ORDER BY c.id ASC LIMIT 25",$o['chat_started_at']));
@@ -388,7 +384,7 @@ final class TLIT_Teams_Notifications {
         self::form('save');
         echo '<label class="tlit-integration-field" for="tlit-teams-url">Webhook URL<input id="tlit-teams-url" type="password" name="webhook_url" value="" autocomplete="new-password" placeholder="'.esc_attr($configured?'Saved — leave blank to keep':'Paste your Power Automate URL').'"></label>';
         if($configured) { echo '<label class="tlit-integration-check"><input type="checkbox" name="remove_url" value="1"><span>Remove saved connection</span></label>'; }
-        echo '<fieldset class="tlit-integration-sources"><legend>Notify for</legend><label class="tlit-integration-check"><input type="checkbox" name="forms" value="1" '.checked(!empty($o['forms']),true,false).'><span>Forms and drop-offs<small>Drop-offs after 3 minutes, with a name and valid mobile.</small></span></label><label class="tlit-integration-check"><input type="checkbox" name="chatbot" value="1" '.checked(!empty($o['chatbot']),true,false).'><span>Chatbot leads<small>After a valid mobile is captured.</small></span></label></fieldset><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" '.checked(!empty($o['enabled']),true,false).'><span>Enable Teams notifications</span></label><div class="tlit-integration-actions"><button class="button button-primary tlit-cb-button">Save notification settings</button></div></form><div class="tlit-integration-test">';
+        echo '<fieldset class="tlit-integration-sources"><legend>Notify for</legend><label class="tlit-integration-check"><input type="checkbox" name="forms" value="1" '.checked(!empty($o['forms']),true,false).'><span>Forms<small>Submitted forms only. Drop-offs are not sent to Teams.</small></span></label><label class="tlit-integration-check"><input type="checkbox" name="chatbot" value="1" '.checked(!empty($o['chatbot']),true,false).'><span>Chatbot leads<small>After a valid mobile is captured.</small></span></label></fieldset><label class="tlit-integration-check"><input type="checkbox" name="enabled" value="1" '.checked(!empty($o['enabled']),true,false).'><span>Enable Teams notifications</span></label><div class="tlit-integration-actions"><button class="button button-primary tlit-cb-button">Save notification settings</button></div></form><div class="tlit-integration-test">';
         self::form('test');echo '<button class="button"'.(!$configured?' disabled aria-describedby="tlit-teams-test-help"':'').'>Send test notification</button></form><span id="tlit-teams-test-help" class="tlit-integration-caption">'.($configured?'Uses sample details.':'Save a webhook URL first.').'</span></div>';
         echo '<details class="tlit-integration-help"><summary>Teams setup guide</summary><ol><li>In Power Automate, choose <strong>When a Teams webhook request is received</strong>.</li><li>Allow <strong>Anyone</strong> to trigger it. Keep the URL private.</li><li>Add <strong>Apply to each</strong> with <code>triggerBody()?[\'attachments\']</code>, then <strong>Post card in a chat or channel</strong>.</li><li>Use <code>string(item()?[\'content\'])</code> for the card. Save and copy the webhook URL.</li></ol><p>Send a test and confirm it appears in Teams.</p><a target="_blank" rel="noopener noreferrer" href="https://learn.microsoft.com/en-us/connectors/teams/#when-a-teams-webhook-request-is-received">Microsoft setup documentation ↗</a></details></section>';
         $page=max(1,absint($_GET['teams_paged']??1));$limit=20;$table=self::table();$rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM $table ORDER BY id DESC LIMIT %d OFFSET %d",$limit,($page-1)*$limit),ARRAY_A);$read_error=$wpdb->last_error!=='';

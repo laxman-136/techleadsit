@@ -42,8 +42,8 @@ const contactStep=document.querySelector('#contact-step'),otpPanel=document.quer
 const stepLabel=document.querySelector('#step-label'),stepBar=document.querySelector('#step-bar'),stepNote=document.querySelector('#step-note');
 const formSteps=document.querySelector('#form-steps'),formEnd=document.querySelector('#form-end');
 const blockedText={
- q_english:'This training needs you to understand and speak English, so we cannot book this demo for you.',
- q_payment:'The demo is free, but the complete course is paid, so we cannot book this demo for you.'
+ q_english:'As our training is conducted in English, the ability to understand and speak English is required. We regret that we are unable to register you for this demo.',
+ q_payment:'While the demo is complimentary, the complete course is a paid programme. We regret that we are unable to register you for this demo.'
 };
 
 function draft(state='incomplete',field='contact',error=''){
@@ -86,10 +86,12 @@ function showStep(step,focus=true){
 function showEnd(title,text,canChange){
  formSteps.hidden=true;formEnd.hidden=false;
  formEnd.querySelector('.end-title').textContent=title;formEnd.querySelector('.end-text').textContent=text;
+ formEnd.classList.toggle('blocked',canChange);
  document.querySelector('#form-edit').hidden=!canChange;
  stepLabel.textContent=canChange?'Demo booking':'All done';formEnd.focus({preventScroll:true});
 }
-document.querySelector('#form-edit').addEventListener('click',()=>{formEnd.hidden=true;formSteps.hidden=false;message('');showStep(currentStep)});
+// A disqualified visitor starts again from the first question with the answers cleared.
+document.querySelector('#form-edit').addEventListener('click',()=>{questionSteps.forEach(set=>set.querySelectorAll('input:checked').forEach(input=>input.checked=false));note('back');formEnd.hidden=true;formSteps.hidden=false;message('');showStep(0)});
 
 function validStep(){
  if(currentStep<CONTACT){
