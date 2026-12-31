@@ -81,10 +81,11 @@
         <p>Please do not share your login details, instance or profile with anyone else.</p>
         <p>If we notice any suspicious activity, such as use by more than one person or sharing of the instance, Tech Leads IT reserves the right to take appropriate action, including suspending or withdrawing the access.</p>
         <p class="an-accept">By selecting OK, you confirm that you have read and accepted this note.</p>
-        <button class="btn btn-green btn-lg btn-block" type="button" autofocus>OK</button>`;
+        <button class="btn btn-green btn-lg btn-block" type="button" autofocus>OK</button>
+        <p class="an-gst">Prices shown exclude GST. GST is added at payment.</p>`;
       document.body.appendChild(box);
     }
-    if (typeof box.showModal !== "function") { window.alert(box.textContent.replace(/\s*OK\s*$/, "").replace(/\n\s+/g, "\n\n")); proceed(); return; }
+    if (typeof box.showModal !== "function") { window.alert(box.textContent.replace(/\s*OK\s*(?=Prices shown)/, "\n\n").replace(/\n\s+/g, "\n\n")); proceed(); return; }
     $("button", box).onclick = () => { box.close(); ev("access_note_accepted", {}); proceed(); };
     box.showModal();
   }
