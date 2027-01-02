@@ -21,6 +21,7 @@ final class TLIT_CB_WhatsApp_Registration {
         add_action('init', array(__CLASS__, 'schedule'), 12);
         add_action('shutdown', array(__CLASS__, 'wake'));
         add_action('admin_post_tlit_cb_whatsapp_settings', array(__CLASS__, 'save'));
+        add_action('wp_ajax_tlit_cb_wati_copy_token', array(__CLASS__, 'copy_token'));
     }
     public static function table() { global $wpdb; return $wpdb->prefix . 'tlit_cb_whatsapp_receipts'; }
     public static function intervals($items) { $items['tlit_whatsapp_minute']=array('interval'=>60,'display'=>'WhatsApp queue every minute'); return $items; }
@@ -266,6 +267,41 @@ final class TLIT_CB_WhatsApp_Registration {
         if (is_wp_error($result)) { wp_die(esc_html($result->get_error_message()),'',array('response'=>400)); }
         wp_safe_redirect(admin_url('admin.php?page=tlit-chat-bridge&view=integrations&whatsapp_saved=1')); exit;
     }
+    // The saved token is sent only when an administrator presses Copy; the page itself never contains it.
+    public static function copy_token() {
+        nocache_headers();
+        if (!current_user_can('manage_options') || ($_SERVER['REQUEST_METHOD']??'')!=='POST' || !check_ajax_referer('tlit_cb_wati_copy_token','nonce',false)) {
+            wp_send_json_error(array('message'=>'Administrator access required. Reload the page and try again.'),403);
+        }
+        // Credentials set in server configuration stay there.
+        $connection=self::server_connection()===null ? self::connection() : false;
+        if (!$connection) { wp_send_json_error(array('message'=>'No saved token can be copied.'),404); }
+        wp_send_json_success(array('token'=>$connection['token']));
+    }
+    private static function copy_button() {
+        echo '<p><button type="button" class="button" id="tlit-wa-copy" data-url="'.esc_url(admin_url('admin-ajax.php')).'" data-nonce="'.esc_attr(wp_create_nonce('tlit_cb_wati_copy_token')).'">Copy saved token</button> <span id="tlit-wa-copy-status" role="status"></span></p>';
+        echo <<<'HTML'
+<script>
+(function () {
+  var button = document.getElementById('tlit-wa-copy'), status = document.getElementById('tlit-wa-copy-status');
+  button.addEventListener('click', function () {
+    status.textContent = 'Copying…';
+    var form = new URLSearchParams({ action: 'tlit_cb_wati_copy_token', nonce: button.dataset.nonce });
+    fetch(button.dataset.url, { method: 'POST', credentials: 'same-origin', body: form })
+      .then(function (response) { return response.json(); })
+      .then(function (result) {
+        if (!result.success) { status.textContent = result.data.message; return; }
+        var token = result.data.token;
+        var manual = function () { status.textContent = ''; window.prompt('Press Ctrl+C to copy the token, then close this box.', token); };
+        if (!navigator.clipboard) { manual(); return; }
+        navigator.clipboard.writeText(token).then(function () { status.textContent = 'Copied. Paste it only where Wati access is needed.'; }, manual);
+      })
+      .catch(function () { status.textContent = 'Could not copy. Reload the page and try again.'; });
+  });
+})();
+</script>
+HTML;
+    }
     public static function render() {
         $o = self::options();
         echo '<section class="tlit-cb-side-panel tlit-integration-card"><header class="tlit-integration-heading"><div><p class="tlit-cb-eyebrow">WHATSAPP</p><h2>Registration confirmation</h2></div><span class="tlit-integration-badge">' . (!empty($o['enabled']) ? 'On' : 'Off') . '</span></header><p class="tlit-integration-description">Send a confirmation after a completed form is saved, with or without OTP verification. Form drop-offs are excluded.</p><p class="tlit-integration-sender">Sending number <strong>+91 84999 77721</strong></p>';
@@ -282,8 +318,9 @@ final class TLIT_CB_WhatsApp_Registration {
             echo '<label class="tlit-integration-field" for="tlit-wa-host">Wati API host<input type="url" id="tlit-wa-host" name="api_host" value="'.esc_attr($o['api_host']??'').'" maxlength="255" placeholder="https://your-api-host.wati.io" autocomplete="off" spellcheck="false" aria-describedby="tlit-wa-host-help"></label>';
             echo '<p id="tlit-wa-host-help" class="tlit-integration-caption">Copy your API endpoint from Wati. A trailing workspace ID is removed automatically.</p>';
             echo '<label class="tlit-integration-field" for="tlit-wa-token">Wati API token<input type="password" id="tlit-wa-token" name="api_token" value="" maxlength="8192" autocomplete="new-password" spellcheck="false" placeholder="'.($stored?'Saved — leave blank to keep':'Paste your Wati API token').'" aria-describedby="tlit-wa-token-help"></label>';
-            echo '<p id="tlit-wa-token-help" class="tlit-integration-caption">The token is encrypted when saved and never shown here. Leave it blank to keep the saved token. Saving settings does not send a test message.</p>';
+            echo '<p id="tlit-wa-token-help" class="tlit-integration-caption">The token is encrypted when saved and is not shown here. Leave it blank to keep the saved token. Saving settings does not send a test message.</p>';
             if ($stored) {
+                if (self::connection()) { self::copy_button(); }
                 echo '<label class="tlit-integration-check"><input type="checkbox" name="remove_connection" value="1"><span>Remove saved Wati connection and turn off confirmations</span></label>';
                 if (!self::connection()) { echo '<p class="tlit-integration-notice" role="alert">The saved connection is unavailable. Enter your token again and save.</p>'; }
             }
