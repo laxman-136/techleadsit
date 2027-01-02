@@ -27,6 +27,11 @@ function esc_html($value){return htmlspecialchars((string)$value,ENT_QUOTES,'UTF
 function esc_attr($value){return esc_html($value);}
 function esc_url($value){return esc_html($value);}
 function admin_url($value){return 'https://example.invalid/wp-admin/'.$value;}
+function wp_create_nonce($action){return 'fixture-nonce';}
+function nocache_headers(){}
+function check_ajax_referer($action,$arg,$die){return $GLOBALS['nonce'];}
+function wp_send_json_error($data,$status){throw new RuntimeException('json '.$status);}
+function wp_send_json_success($data){throw new RuntimeException('token '.$data['token']);}
 function wp_nonce_field($value){echo '<input name="_wpnonce" value="fixture">';}
 function checked($a,$b,$echo=false){return $a===$b?'checked':'';}
 class TLIT_LP_Leads {static function table(){return 'wp_leads';}}
@@ -107,5 +112,17 @@ foreach([['admin'=>false,'method'=>'POST','nonce'=>true],['admin'=>true,'method'
     try{TLIT_CB_WhatsApp_Registration::save();throw new LogicException('Missing permission check');}
     catch(LogicException $e){throw $e;}catch(RuntimeException $e){check(snapshot()===$before,'Denied request never changes credentials');}
 }
+$admin=true;$nonce=true;
+function copy_result(){try{TLIT_CB_WhatsApp_Registration::copy_token();}catch(RuntimeException $e){return $e->getMessage();}return '';}
+$_SERVER['REQUEST_METHOD']='POST';
+check(save_wa(['api_host'=>$host,'api_token'=>'synthetic-copy'])===true,'Save token for copy checks');
+ob_start();TLIT_CB_WhatsApp_Registration::render();$page=ob_get_clean();
+check(str_contains($page,'id="tlit-wa-copy"')&&!str_contains($page,'synthetic-copy'),'Page offers Copy without containing the token');
+check(copy_result()==='token synthetic-copy','Administrator can copy the saved token');
+foreach([[false,'POST',true],[true,'GET',true],[true,'POST',false]] as [$admin,$method,$nonce]){$_SERVER['REQUEST_METHOD']=$method;check(copy_result()==='json 403','Copy refused without permission');}
+$admin=true;$nonce=true;$_SERVER['REQUEST_METHOD']='POST';
+putenv('TLIT_WATI_API_HOST=https://eu-api.wati.io');putenv('TLIT_WATI_API_TOKEN=synthetic-server');
+check(copy_result()==='json 404','Server-managed token is never returned');
+putenv('TLIT_WATI_API_HOST');putenv('TLIT_WATI_API_TOKEN');
 check($http===0,'Saving and rendering never send HTTP');
 echo "WhatsApp connection settings checks passed ($checks assertions).\n";
